@@ -1,24 +1,25 @@
 {
-  "title": "Cookie Policy | BulkTechStack",
-  "description": "See how cookie choices affect your checks and how to withdraw consent for optional analytics.",
-  "h1": "Cookie policy",
-  "heroText": "BulkTechStack keeps optional analytics off unless you agree to them.",
+  "title": "Cookie Policy — BulkTechStack",
+  "description": "Cookie Policy for BulkTechStack: data practices, commitments, and how to reach the operator.",
+  "h1": "Cookie Policy",
+  "heroText": "This page states the cookie policy for BulkTechStack. Practices change only after this page is updated.",
   "ctas": [],
   "sections": [
     {
-      "id": "essential",
-      "title": "Essential site functions",
-      "body": "You can decline optional cookies and still check a list and download your results. Essential storage helps the site remember your privacy choice."
+      "id": "cookies",
+      "title": "Cookies",
+      "body": "This site uses no non-essential cookies, so no consent banner is required. If analytics or advertising cookies are ever introduced, this policy will be updated first and consent collected as described. To learn which pages help visitors, the live site counts page views and clicks in aggregate. These counts use no cookies, no visitor or session identifier and no storage on your device; individual counts are not linked to each other or to you, and browsers that send Do Not Track or Global Privacy Control are not counted."
     },
     {
-      "id": "choices",
-      "title": "Change your choice",
-      "body": "Reopen cookie preferences to review what each optional tool collects or withdraw consent for future collection. For questions about the contents of a CSV, see [list privacy](/privacy/)."
+      "id": "non-affiliation",
+      "title": "Non-Affiliation",
+      "body": "This site is an independent, unofficial reference and is not affiliated with, sponsored by, or endorsed by any product or trademark holder it describes. All trademarks belong to their respective owners."
     }
   ],
   "schema": {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "Cookie policy"
+    "name": "Cookie Policy",
+    "dateModified": "2026-12-25"
   }
 }

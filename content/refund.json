@@ -1,24 +1,25 @@
 {
-  "title": "Request a Refund | BulkTechStack",
-  "description": "Find out what to include when asking BulkTechStack to review a charge or a paid batch that failed.",
-  "h1": "Request a refund",
-  "heroText": "For the policy on past charges and future renewals, read [refunds and cancellation](/refunds/).",
+  "title": "Refund Policy — BulkTechStack",
+  "description": "Refund Policy for BulkTechStack: data practices, commitments, and how to reach the operator.",
+  "h1": "Refund Policy",
+  "heroText": "This page states the refund policy for BulkTechStack. Practices change only after this page is updated.",
   "ctas": [],
   "sections": [
     {
-      "id": "charge",
-      "title": "Identify the charge",
-      "body": "Use the [contact support form](/contact/) to request a refund. Include the receipt reference, purchase date and amount charged, but leave out card numbers and passwords."
+      "id": "refund",
+      "title": "Refund",
+      "body": "Payments are taken by a hosted payment provider; this site never sees or stores your card details. Prices and any tax that applies are shown at checkout. A subscription is billed in advance for the period you choose and renews until you cancel. You can cancel at any time from your account: no further charge is made, and what you paid for stays available until the end of the period already paid. Refunds: within 14 days of a charge, if you have not used the paid allowance that charge covers, ask through the site's contact options for a full refund. A period or allowance already used is not refunded, except where the law requires it. If a fault of ours keeps a paid feature from working, ask for a refund in proportion. Nothing here limits the rights you have under the consumer law of where you live."
     },
     {
-      "id": "problem",
-      "title": "Explain what happened",
-      "body": "For a failed batch, include the job reference if available and the error message, without attaching your prospect list. For a duplicate charge, give both transaction references so the owner can compare them."
+      "id": "non-affiliation",
+      "title": "Non-Affiliation",
+      "body": "This site is an independent, unofficial reference and is not affiliated with, sponsored by, or endorsed by any product or trademark holder it describes. All trademarks belong to their respective owners."
     }
   ],
   "schema": {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "Request a refund"
+    "name": "Refund Policy",
+    "dateModified": "2026-12-25"
   }
 }

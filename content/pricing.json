@@ -8,41 +8,6 @@
       "label": "Check a free sample",
       "href": "/",
       "primary": false
-    },
-    {
-      "label": "Buy one CSV batch",
-      "href": "/pricing/",
-      "primary": false,
-      "action": "checkout",
-      "product": "csv_pack"
-    },
-    {
-      "label": "Subscribe to Pro monthly",
-      "href": "/pricing/",
-      "primary": true,
-      "action": "checkout",
-      "product": "pro"
-    },
-    {
-      "label": "Subscribe to Pro yearly",
-      "href": "/pricing/",
-      "primary": false,
-      "action": "checkout",
-      "product": "pro_yearly"
-    },
-    {
-      "label": "Subscribe to Agency monthly",
-      "href": "/pricing/",
-      "primary": false,
-      "action": "checkout",
-      "product": "agency"
-    },
-    {
-      "label": "Subscribe to Agency yearly",
-      "href": "/pricing/",
-      "primary": false,
-      "action": "checkout",
-      "product": "agency_yearly"
     }
   ],
   "sections": [

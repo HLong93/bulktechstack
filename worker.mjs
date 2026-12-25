@@ -196,12 +196,34 @@ async function retainedStyle(request, response, env, ctx) {
   return response;
 }
 
+import {handleShipsiteAuth} from './lib/shipsite-auth.mjs';
+import {handleShipsiteRelay} from './lib/shipsite-relay.mjs';
+const visits=new Map();
+async function contact(request,env){
+ const fail=status=>Response.json({ok:false},{status});
+ if(request.method!=='POST')return fail(405);
+ if(request.headers.has('origin')&&request.headers.get('origin')!==new URL(request.url).origin)return fail(403);
+ const ip=request.headers.get('cf-connecting-ip')||'local';
+ const now=Date.now();for(const [key,v] of visits)if(v.until<now)visits.delete(key);
+ const v=visits.get(ip)||{count:0,until:now+60000};visits.set(ip,v);if(++v.count>8)return fail(429);
+ const body=await request.json().catch(()=>null);
+ const {name='',email,message,path='/contact/'}=body||{};
+ if(![name,email,message,path].every(x=>typeof x==='string'&&x.length<=5000)||!message.trim()||!/^\S+@\S+\.\S+$/.test(email))return fail(400);
+ const id='msg_'+crypto.randomUUID().replaceAll('-','').slice(0,16);
+ await env.DB.prepare('INSERT INTO shipsite_contact_messages(id,path,payload,created_at) VALUES(?,?,?,?)').bind(id,path,JSON.stringify({name,email,message}),new Date().toISOString()).run();
+ return Response.json({ok:true,id});
+}
 export default {
   async fetch(request, env, ctx) {
     const secureUrl = httpsRedirectFor(request.url);
     if (secureUrl) return new Response(null, { status: httpsRedirectStatus(request.method), headers: { Location: secureUrl, "Cache-Control": "public, max-age=3600" } });
     const canonical = publicHostRedirect(request, env);
     if (canonical) return Response.redirect(canonical, 308);
+    const kit=await handleShipsiteRelay(request,env)||await handleShipsiteAuth(request,env); if(kit)return kit;
+    const path=new URL(request.url).pathname;
+    if(path==="/api/_site/contact")return contact(request,env);
+    if(path==="/api/pay/status")return Response.json({keysBound:false,ready:false,mode:"setup",project:env.SHIPSITE_PROJECT_ID,products:[]});
+    if(path.startsWith("/api/"))return Response.json({ok:false},{status:404});
     const response = await retainedStyle(request, await env.ASSETS.fetch(request), env, ctx);
     const headers = new Headers(response.headers);
     const cacheControl = cacheControlFor(new URL(request.url).pathname, response.status);
