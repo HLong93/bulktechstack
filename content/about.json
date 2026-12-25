@@ -8,31 +8,31 @@
     {
       "id": "method",
       "title": "From domain to evidence",
-      "body": "The [free bulk tech stack checker](/) runs in your browser. Both preview and paid checks use only Google and Cloudflare public DNS resolvers.",
+      "body": "The [free bulk tech stack checker](/) runs in your browser. It sends up to ten distinct domain names to Google Public DNS. The rest of your spreadsheet stays on your device.",
       "steps": [
         {
           "title": "Read public records",
-          "body": "Check TXT, MX, NS and CNAME records plus TXT at _dmarc. Parse SPF for authorized senders and DMARC for mail policy."
+          "body": "The preview asks for TXT, MX, NS and CNAME records. These can show mail routing or service configuration that isn’t visible on the company’s homepage."
         },
         {
-          "title": "Match a signature",
-          "body": "A provider-specific verification prefix can link a domain to a service. The confidence score describes the strength of that match, not the probability of active use."
+          "title": "Read the match",
+          "body": "A provider name in a text record is a clue, not proof of a subscription. Confidence describes the match to a rule, not the likelihood of active use."
         },
         {
           "title": "Review the row",
-          "body": "Read the record type, matched excerpt and UTC scan timestamp together. A failed lookup leaves the result unknown."
+          "body": "Read the matched text and record type alongside the UTC check time. Look for failed queries before treating a blank result as meaningful."
         }
       ]
     },
     {
       "id": "scope",
       "title": "What stays outside",
-      "body": "We do not fetch website pages or execute scripts. A tag installed only through Google Tag Manager can go undetected."
+      "body": "We don’t fetch website pages or execute scripts. Tags installed only on a page won’t show up. The preview also cannot tell you whether employees use an AI assistant through personal accounts."
     },
     {
       "id": "owner",
       "title": "Who runs BulkTechStack",
-      "body": "BulkTechStack is an independent site run by its owner, unaffiliated with the vendors named in results. To challenge a match, [contact support](/contact/) with the domain and expected result."
+      "body": "BulkTechStack is independent of the vendors named in results. To question a match, [contact support](/contact/) with the public domain, check time and expected result. Leave private account details out."
     }
   ],
   "schema": {
