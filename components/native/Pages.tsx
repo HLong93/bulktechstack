@@ -18,5 +18,5 @@ export function BuiltWith(p:Props){return <Page {...p}><a href="/">Preview a lis
 export function Wappalyzer(p:Props){return <Page {...p}><a href="/csv-tech-stack-checker/">Check a CSV</a></Page>}
 export {Page};
 import {Checker} from './Checker';
-export function Home(p:Props){return <Page {...p}><Checker/></Page>}
-export function Csv(p:Props){return <Page {...p}><Checker csv/></Page>}
+export function Home(p:Props){return <Page {...p}><Checker t={t}/></Page>}
+export function Csv(p:Props){return <Page {...p}><Checker csv t={t}/></Page>}

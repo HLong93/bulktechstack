@@ -221,6 +221,7 @@ export default {
     if (canonical) return Response.redirect(canonical, 308);
     const kit=await handleShipsiteRelay(request,env)||await handleShipsiteAuth(request,env); if(kit)return kit;
     const path=new URL(request.url).pathname;
+    if(path==="/api/_site/events")return recordEvent(request,env);
     if(path==="/api/_site/contact")return contact(request,env);
     if(path==="/api/pay/status")return Response.json({keysBound:false,ready:false,mode:"setup",project:env.SHIPSITE_PROJECT_ID,products:[]});
     if(path.startsWith("/api/"))return Response.json({ok:false},{status:404});
@@ -269,3 +270,19 @@ export default {
     return new Response(response.body, { status, statusText: status === response.status ? response.statusText : "Permanent Redirect", headers });
   },
 };
+
+async function recordEvent(request,env){
+ const bad=()=>Response.json({ok:false},{status:400});
+ if(request.method!=='POST'||Number(request.headers.get('content-length'))>8192)return bad();
+ const body=await request.json().catch(()=>null);
+ if(!body||!['page_view','file_selected','file_ready','stylesheet_error','stylesheet_recovered','task_start','task_complete','task_error','download','export','cta_click','paywall_shown','price_view'].includes(body.name)||!/^\/[a-z0-9/-]{0,100}$/.test(body.path))return bad();
+ const props={};
+ for(const key of ['site_version_id','format','entrance','probe','retry','reason','where','moment','variant','experiment','tier','offer','tool','operation','capability','error','utm_source','utm_medium','utm_campaign','utm_content']){
+  const v=body.props?.[key];
+  if(typeof v==='boolean'||typeof v==='number'||(typeof v==='string'&&/^[\w .:-]{1,100}$/.test(v)))props[key]=v;
+ }
+ if(request.headers.get('x-shipsite-probe')==='1'||request.headers.has('x-shipsite-qa-visit'))props.probe=1;
+ const id='evt_'+crypto.randomUUID().replaceAll('-','').slice(0,16);
+ await env.DB.prepare('INSERT INTO shipsite_events(id,name,path,props,sid,created_at) VALUES(?,?,?,?,?,?)').bind(id,body.name,body.path,JSON.stringify(props),'',new Date().toISOString()).run();
+ return Response.json({ok:true});
+}

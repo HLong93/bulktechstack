@@ -17,6 +17,7 @@
 
 /** Every string the site's code uses, in the primary language. */
 const primary = {
+  domainColumn:"Domain column", chooseColumn:"Choose column", autoColumn:"Detect from headers", firstColumn:"Column 1", secondColumn:"Column 2",
   checkList: "Check a list",
   brand: "BulkTechStack", skip: "Skip to content", paused: "Orders paused", start: "Start free",
   // toolStart: "Start",
