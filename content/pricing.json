@@ -1,0 +1,177 @@
+{
+  "title": "Bulk Tech Stack Checker Pricing | BulkTechStack",
+  "description": "Compare bulk tech stack checker pricing for a single CSV export, recurring account checks and API access. See batch limits and annual costs.",
+  "h1": "Bulk Tech Stack Checker Pricing",
+  "heroText": "Choose a plan for your sales list based on how often you need fresh technology evidence.",
+  "ctas": [
+    {
+      "label": "Check a free sample",
+      "href": "/",
+      "primary": false
+    },
+    {
+      "label": "Buy one CSV batch",
+      "href": "/pricing/",
+      "primary": false,
+      "action": "checkout",
+      "product": "csv_pack"
+    },
+    {
+      "label": "Subscribe to Pro monthly",
+      "href": "/pricing/",
+      "primary": true,
+      "action": "checkout",
+      "product": "pro"
+    },
+    {
+      "label": "Subscribe to Pro yearly",
+      "href": "/pricing/",
+      "primary": false,
+      "action": "checkout",
+      "product": "pro_yearly"
+    },
+    {
+      "label": "Subscribe to Agency monthly",
+      "href": "/pricing/",
+      "primary": false,
+      "action": "checkout",
+      "product": "agency"
+    },
+    {
+      "label": "Subscribe to Agency yearly",
+      "href": "/pricing/",
+      "primary": false,
+      "action": "checkout",
+      "product": "agency_yearly"
+    }
+  ],
+  "sections": [
+    {
+      "id": "plans",
+      "title": "Monthly or yearly",
+      "body": "No signup for the free preview.",
+      "items": [
+        {
+          "title": "Free",
+          "body": "$0 · Preview up to 10 domains. Inspect matches, filter rows and download your sample."
+        },
+        {
+          "title": "One-Time CSV Pack",
+          "body": "$29 once · Get a full CSV export with original fields and dated evidence. One job, up to 1,000 domains per batch."
+        },
+        {
+          "title": "Pro",
+          "body": "$49 a month · Weekly alerts for 250 watchlist domains, CSV exports and 5,000 scans per month. Up to 5,000 domains per batch."
+        },
+        {
+          "title": "Pro (yearly)",
+          "body": "$40.83/month · Save 16.7%, billed $490 yearly. Weekly alerts for 250 watchlist domains, CSV exports and 5,000 scans per month. Up to 5,000 domains per batch."
+        },
+        {
+          "title": "Agency",
+          "body": "$99 a month · API access for 20,000 domains per month, CSV exports and weekly alerts for 1,000 watchlist domains. 20,000 scans per month, up to 20,000 domains per batch."
+        },
+        {
+          "title": "Agency (yearly)",
+          "body": "$82.50/month · Save 16.7%, billed $990 yearly. API access for 20,000 domains per month, CSV exports and weekly alerts for 1,000 watchlist domains. 20,000 scans per month, up to 20,000 domains per batch."
+        }
+      ]
+    },
+    {
+      "id": "comparison",
+      "title": "Compare workflows",
+      "body": "Match the plan to the handoff after each check.",
+      "table": {
+        "caption": "What each plan supports",
+        "columns": [
+          "Task",
+          "Free",
+          "One-Time CSV Pack",
+          "Pro",
+          "Agency"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Download results",
+              "Sample",
+              "Full batch",
+              "Full batch",
+              "Full batch"
+            ]
+          },
+          {
+            "cells": [
+              "Track changes",
+              "No",
+              "No",
+              "Yes",
+              "Yes"
+            ]
+          },
+          {
+            "cells": [
+              "Connect your own software by API",
+              "No",
+              "No",
+              "No",
+              "Yes"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq",
+      "title": "Billing questions",
+      "body": "For help with a charge, [contact support](/contact/) with your receipt reference."
+    }
+  ],
+  "faq": [
+    {
+      "question": "When am I charged?",
+      "answer": "You pay at checkout. Subscriptions renew at the listed rate for the selected billing period until cancelled."
+    },
+    {
+      "question": "Can I use a year's scans at once?",
+      "answer": "No. Scan limits apply monthly even when you pay annually."
+    },
+    {
+      "question": "How do I stop renewal?",
+      "answer": "Follow the [cancellation instructions](/refunds/) before your next billing date."
+    },
+    {
+      "question": "What if my paid export never arrives?",
+      "answer": "If BulkTechStack cannot deliver the purchased result, you get a refund. See the [service terms](/terms/) for what counts as a completed check."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Pricing",
+            "item": "https://site.example/pricing/"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can I use a year's scans at once?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. Scan limits apply monthly even when you pay annually."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

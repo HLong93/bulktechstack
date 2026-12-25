@@ -1,0 +1,228 @@
+{
+  "title": "Free Bulk Tech Stack Checker for Sales Lists | BulkTechStack",
+  "description": "Try the free bulk tech stack checker on up to 10 domains without signing up. Download a CSV with dated evidence for each technology match.",
+  "h1": "Bulk Tech Stack Checker",
+  "heroText": "Check up to 10 domains per batch for free, with no signup. This bulk tech stack checker shows which technologies leave a public trace across your sales list, so you can shortlist accounts without opening every website.",
+  "ctas": [
+    {
+      "label": "Check my domains",
+      "href": "/#tool",
+      "primary": true
+    },
+    {
+      "label": "See a row example",
+      "href": "/#rows",
+      "primary": false
+    }
+  ],
+  "sections": [
+    {
+      "id": "preview",
+      "title": "Choose a useful sample",
+      "body": "Paste your domain list, one site per line, or choose the domain column in a CSV. For a longer file, pick a subset that tests the assumptions behind your campaign.",
+      "steps": [
+        {
+          "title": "Start with familiar accounts",
+          "body": "Include a customer whose setup you know and a prospect you have yet to research. Compare the first result with your own notes before deciding how much weight to give the second."
+        },
+        {
+          "title": "Check the website field",
+          "body": "For a file with Company, Website and Partner Website, choose Website to research the company itself. A reseller’s site could show a different checkout service from the one its clients use."
+        },
+        {
+          "title": "Leave out private notes",
+          "body": "The free preview processes your file in your browser. Public lookups send the sites you check to DNS services and make requests to those websites. Review [list privacy](/privacy/) before using a client file."
+        }
+      ]
+    },
+    {
+      "id": "rows",
+      "title": "Two rows, one website",
+      "body": "Suppose your sample contains two opportunities at the same company. BulkTechStack scans each unique site once and returns duplicate rows in input order, with your original fields intact.",
+      "steps": [
+        {
+          "title": "Try a shared domain",
+          "body": "Give two opportunities at example.com different owners. Label A17 as a renewal and B42 as an expansion so you can spot an accidental swap."
+        },
+        {
+          "title": "Inspect the handoff",
+          "body": "Download the CSV preview and look up B42. The expansion owner should appear beside the result for example.com. A17 should still carry the renewal owner."
+        },
+        {
+          "title": "Test the import",
+          "body": "Match on opportunity ID in a copy of your Clay table or HubSpot export. Website alone leaves two possible destinations. See the [CSV field mapping example](/csv-tech-stack-checker/)."
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Read the evidence",
+      "body": "Each match includes the exact text that triggered it, a scan timestamp and a confidence score. Confidence describes how closely the evidence fits the technology, not how likely the company is to buy.",
+      "items": [
+        {
+          "title": "DNS records",
+          "body": "The [DNS specification](https://www.rfc-editor.org/rfc/rfc1035.html) distinguishes mail routing records (MX), aliases (CNAME) and text records (TXT). A vendor verification string in TXT can point to a service invisible on the homepage."
+        },
+        {
+          "title": "HTTP headers",
+          "body": "A header comes back with the web response. If it identifies a delivery network, attribute the finding to the service delivering the page rather than the software that built it."
+        },
+        {
+          "title": "HTML and script signatures",
+          "body": "A script address in readable HTML can identify a form provider. Inspect the matched address before treating a vendor name in a page’s customer story as evidence of an integration."
+        },
+        {
+          "title": "Observation date",
+          "body": "Use the time of the check to decide whether the result is fresh enough for your campaign. A record seen today could have been published years ago."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "When evidence is missing",
+      "body": "The bulk tech stack checker reads public responses without running page scripts. A tag manager such as Google Tag Manager can load additional services after the page opens, leaving those services out of the initial HTML.",
+      "items": [
+        {
+          "title": "No match",
+          "body": "A completed check found no recognizable signal in the material it could read. Keep the account eligible for discovery rather than marking it as a confirmed competitor replacement opportunity."
+        },
+        {
+          "title": "Partial coverage",
+          "body": "Your browser may be unable to read a website’s response even when you can visit it normally. Keep any DNS findings, but leave questions about page content open."
+        },
+        {
+          "title": "Failed check",
+          "body": "Read the error reason before retrying. Correct a malformed domain in the source sheet first. For a timeout, try again later. See [how detection works](/about/) for the limits of each source."
+        }
+      ]
+    },
+    {
+      "id": "outreach",
+      "title": "Questions for your shortlist",
+      "body": "Filter the preview for the technology relevant to your offer. Give the account owner a question they can use on a call, especially when several explanations fit the same evidence.",
+      "items": [
+        {
+          "title": "Marketing integrations",
+          "body": "If a HubSpot form appears on a campaign site, ask where submissions go after capture. The marketing team might pass leads to a separate sales system."
+        },
+        {
+          "title": "AI governance",
+          "body": "An AI vendor’s verification record could remain after a pilot. Ask who reviews new AI workspaces before proposing a policy rollout across departments."
+        },
+        {
+          "title": "Mail migration",
+          "body": "If incoming mail passes through a filtering service, ask where employees read their mail. The gateway and the mailbox provider may be different companies."
+        },
+        {
+          "title": "Payments",
+          "body": "For a payment script on a store, ask which checkout paths use that provider. A separate process may handle subscriptions or invoices for business customers."
+        }
+      ]
+    },
+    {
+      "id": "watch",
+      "title": "Track changes over time",
+      "body": "Paid weekly watchlists offer change alerts for new signals and require two consecutive successful checks showing a previously seen signal missing before reporting a drop. A timeout does not count toward confirmation.",
+      "items": [
+        {
+          "title": "Choose a baseline",
+          "body": "Start with accounts where a change would affect an upcoming conversation. Save your first export alongside the campaign brief so the next rep can see which evidence informed the original pitch."
+        },
+        {
+          "title": "Investigate a drop",
+          "body": "Check whether the company moved its forms to another site during a redesign. A missing script on the old page could reflect that move rather than a cancelled contract."
+        }
+      ]
+    },
+    {
+      "id": "pricing",
+      "title": "One file or recurring work?",
+      "body": "The One-Time CSV Pack costs $29 once for one job of up to 1,000 domains, without renewal. Paid batches add server checks for web responses the browser couldn’t read.",
+      "items": [
+        {
+          "title": "Regular deliveries",
+          "body": "Two separate packs cost $58. Pro costs $49 a month for 5,000 scans, making it the lower monthly cost if you have two qualifying client files due in the same billing period."
+        },
+        {
+          "title": "Automated jobs",
+          "body": "Agency includes API access for teams sending domains from their own systems. Compare [plan limits and billing periods](/pricing/) against your busiest month."
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Ready with your list?",
+      "body": "[Check your domains](#tool)"
+    }
+  ],
+  "faq": [
+    {
+      "question": "Can I find new companies by technology?",
+      "answer": "No. BulkTechStack checks companies you supply on demand. It doesn’t offer a searchable directory of companies or contact details."
+    },
+    {
+      "question": "Does a match on a subdomain apply to the parent company?",
+      "answer": "Keep the finding tied to the host you checked. For example, an outsourced help center at support.example.com can use a different platform from the main company site."
+    },
+    {
+      "question": "Can I use a result to assess software support status?",
+      "answer": "No. A product name alone doesn't establish which release is installed. Ask the site administrator for the deployed version before comparing it with the vendor’s support schedule."
+    },
+    {
+      "question": "How should I report coverage to a client?",
+      "answer": "Report the number of distinct sites with usable results alongside the total attempted. For example, if eight of ten sites returned usable results and four matched your target, report four matches among eight assessed sites and two unresolved sites."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "BulkTechStack",
+    "url": "https://site.example/",
+    "applicationCategory": "BusinessApplication",
+    "operatingSystem": "Web",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "@graph": [
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Can I find new companies by technology?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. BulkTechStack checks companies you supply on demand. It doesn’t offer a searchable directory of companies or contact details."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Does a match on a subdomain apply to the parent company?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Keep the finding tied to the host you checked. For example, an outsourced help center at support.example.com can use a different platform from the main company site."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I use a result to assess software support status?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "No. A product name alone doesn't establish which release is installed. Ask the site administrator for the deployed version before comparing it with the vendor’s support schedule."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How should I report coverage to a client?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Report the number of distinct sites with usable results alongside the total attempted. For example, if eight of ten sites returned usable results and four matched your target, report four matches among eight assessed sites and two unresolved sites."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

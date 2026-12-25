@@ -1,0 +1,41 @@
+{
+  "title": "Refunds and Cancellation | BulkTechStack",
+  "description": "Find out how to stop a subscription renewal or request review of a missing paid result or duplicate charge.",
+  "h1": "Refunds and cancellation",
+  "heroText": "Cancellation stops future renewals. To dispute a charge already made, request a refund review separately.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "cancel",
+      "title": "Stop a subscription",
+      "body": "Before your next renewal, send a cancellation request through the [support form](/contact/) with your billing email and plan name. The One-Time CSV Pack has no renewal to stop."
+    },
+    {
+      "id": "review",
+      "title": "Request a refund",
+      "body": "If BulkTechStack cannot deliver the paid service, you receive a refund. Check the [service terms](/terms/) if your batch returned no technology matches.",
+      "items": [
+        {
+          "title": "Missing result",
+          "body": "Include the receipt reference, batch date and any error message. Leave out your prospect list."
+        },
+        {
+          "title": "Possible duplicate charge",
+          "body": "Give both transaction dates, amounts and receipt references so the owner can compare them. Never send card numbers."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Refunds and cancellation",
+        "item": "https://site.example/refunds/"
+      }
+    ]
+  }
+}

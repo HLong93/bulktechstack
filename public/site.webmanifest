@@ -1,0 +1,16 @@
+{
+  "name": "BulkTechStack",
+  "short_name": "BulkTechStack",
+  "description": "Check a list of domains for public technology signals. Review evidence, keep duplicate rows and export a CSV for your sales workflow.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#82e2c1",
+  "theme_color": "#82e2c1",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

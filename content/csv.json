@@ -1,0 +1,169 @@
+{
+  "title": "CSV Tech Stack Checker for Sales Lists | BulkTechStack",
+  "description": "Use the CSV tech stack checker to enrich sales rows with dated technology evidence. Download a free preview for up to 10 domains without signing up.",
+  "h1": "CSV Tech Stack Checker",
+  "heroText": "Use the CSV tech stack checker to add technology matches to your sales list without rebuilding it by hand. Filter and download a free preview for up to 10 domains without signing up.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "mapping",
+      "title": "Map the company website",
+      "body": "Start with a small sample that includes more than one contact at the same company. That gives you a way to check how the results line up with your source file.",
+      "steps": [
+        {
+          "title": "Identify the domain column",
+          "body": "Suppose your CSV headers are Contact ID, Website and Campaign. For a row like C17,example.com,Spring, choose Website. If a second column contains a booking link, leave it out of the check or you may end up researching the scheduling provider."
+        },
+        {
+          "title": "Check the company scope",
+          "body": "Look for subsidiaries that share a parent website. If the account you sell to has its own public site, use that address instead of attributing the parent company’s software to every division."
+        },
+        {
+          "title": "Trace duplicate rows",
+          "body": "Now add C18,example.com,Renewal. BulkTechStack checks the unique site once and keeps both rows in input order with their original fields. Expect the same site evidence beside C17 and C18, but a different campaign on each line."
+        }
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": "Read the exceptions",
+      "body": "Before counting accounts that qualify for a campaign, separate incomplete checks from completed checks with no match. The distinction matters most when you plan to exclude companies that already use a particular tool.",
+      "items": [
+        {
+          "title": "Invalid entry",
+          "body": "Use the row’s error reason to find the source cell. If it contains a company name, confirm the official website before replacing the value rather than guessing a domain from the name."
+        },
+        {
+          "title": "Partial result",
+          "body": "A website timeout can leave public DNS records as your only evidence. A mail routing record can help identify a mail provider but tells you little about the software serving the homepage."
+        },
+        {
+          "title": "No visible match",
+          "body": "Readable HTTP headers and HTML can miss script signatures added by a tag manager after the page loads. Keep these accounts in an unknown group rather than marking them as nonusers."
+        },
+        {
+          "title": "Unexpected match",
+          "body": "Read the exact matched text alongside the confidence score. Even a strong domain verification match cannot tell you whether the company still pays for the service. See [how detection works](/about/)."
+        }
+      ]
+    },
+    {
+      "id": "import",
+      "title": "Test your CSV import",
+      "body": "Keep an untouched copy of the CSV export. Use a working copy to test how Clay or HubSpot will associate the new information with existing records.",
+      "steps": [
+        {
+          "title": "Choose the record to update",
+          "body": "For a contact list, match on the original contact ID. For a company update, group the results by company ID first. If one company has several websites, decide which site belongs on the account before combining the rows."
+        },
+        {
+          "title": "Protect verified fields",
+          "body": "Map the detected technology to a separate field such as Observed software. Keep a salesperson’s confirmed installation notes in their existing field so a later scan with an empty result cannot erase them."
+        },
+        {
+          "title": "Preserve the observation date",
+          "body": "Store the scan timestamp separately from the date of import. If a list sits in a spreadsheet for a month, a rep can still tell how old the observation was when it entered the sales pipeline."
+        },
+        {
+          "title": "Reconcile the trial records",
+          "body": "Import a small sample into a test list. Compare the number of updated records with the number you intended to change. If new contacts appeared instead, check whether your spreadsheet stripped leading zeros from the IDs before importing the rest."
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Try your sample list",
+      "body": "[Check my CSV](#tool)"
+    }
+  ],
+  "faq": [
+    {
+      "question": "Should I include personal details?",
+      "answer": "Leave out personal details you don’t need for matching. A reference ID can stand in for names and phone numbers. Review [list privacy](/privacy/) before preparing a client file."
+    },
+    {
+      "question": "Can I start without a spreadsheet?",
+      "answer": "Yes. Paste your domain list into the [bulk tech stack checker](/) if you only have website addresses."
+    },
+    {
+      "question": "Can I pay for one larger batch?",
+      "answer": "Yes. The One-Time CSV Pack covers one job without a subscription. Compare your file size with the batch limits on the [pricing page](/pricing/)."
+    },
+    {
+      "question": "Which accounts belong on a weekly watchlist?",
+      "answer": "Start with accounts where a technology change would alter your next conversation, such as prospects waiting for a migration before evaluating an integration."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "BulkTechStack",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "url": "https://site.example/csv-tech-stack-checker/",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "name": "Free preview"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "BulkTechStack",
+            "item": "https://site.example/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "CSV Tech Stack Checker",
+            "item": "https://site.example/csv-tech-stack-checker/"
+          }
+        ]
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Should I include personal details?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Leave out personal details you don’t need for matching. A reference ID can stand in for names and phone numbers."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I start without a spreadsheet?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. Paste your domain list into the bulk tech stack checker if you only have website addresses."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I pay for one larger batch?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Yes. The One-Time CSV Pack covers one job without a subscription."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Which accounts belong on a weekly watchlist?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Start with accounts where a technology change would alter your next conversation, such as prospects waiting for a migration before evaluating an integration."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

@@ -1,0 +1,50 @@
+{
+  "title": "How Detection Works | BulkTechStack",
+  "description": "Learn how BulkTechStack matches public records to technologies and why a strong match can still leave questions about actual use.",
+  "h1": "How detection works",
+  "heroText": "BulkTechStack helps sales and revenue operations teams decide which accounts merit a closer look before outreach.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "method",
+      "title": "From domain to evidence",
+      "body": "The [bulk tech stack checker](/) runs online and checks each unique site against fixed rules. Each match includes the exact evidence, a scan timestamp and a confidence score for the match, not the likelihood of a sale.",
+      "items": [
+        {
+          "title": "Public DNS records",
+          "body": "A verification record can link a domain to a service even when the website says nothing about it. That record can outlast a subscription."
+        },
+        {
+          "title": "HTTP headers and HTML",
+          "body": "The checker reads the response without running page scripts. A tag manager may load tools later, so a missing match does not rule them out."
+        },
+        {
+          "title": "Failed checks",
+          "body": "A timeout leaves the result unresolved. The row gives the failure reason so you can separate it from a readable response with no match."
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "title": "Which sites get checked",
+      "body": "BulkTechStack checks submitted lists and watchlists rather than crawling the web to build a prospect database."
+    },
+    {
+      "id": "owner",
+      "title": "Who runs BulkTechStack",
+      "body": "BulkTechStack is an independent site run by its owner, with no affiliation to the brands it names. To flag a questionable match, [contact support](/contact/) with the domain, date and expected result."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "How detection works",
+        "item": "https://site.example/about/"
+      }
+    ]
+  }
+}

@@ -1,0 +1,1065 @@
+{
+  "title": "Bulk Tech Stack Checker | BulkTechStack",
+  "description": "Check a list of domains for public technology signals. Review evidence, keep duplicate rows and export a CSV for your sales workflow.",
+  "brandName": "BulkTechStack",
+  "domain": "bulktechstack.shipsite-preview.dev",
+  "language": "en",
+  "locales": [],
+  "routes": [
+  {
+    "path": "/",
+    "contentKey": "home",
+    "title": "Free Bulk Tech Stack Checker for Sales Lists | BulkTechStack",
+    "description": "Try the free bulk tech stack checker on up to 10 domains without signing up. Download a CSV with dated evidence for each technology match.",
+    "index": true,
+    "canonical": "/",
+    "navLabel": "Bulk Tech Stack Checker",
+    "role": "home",
+    "routeArchetype": "home_tool",
+    "indexPolicy": "index",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/",
+    "coverageMode": "direct_screen",
+    "representativeScreenId": null,
+    "designIrHash": "0b68b63809578918c798ade78987c06df9a2e2c11e97dbef9d80ad9fb0359882",
+    "requiredStates": [
+      "empty",
+      "selected_or_uploaded",
+      "processing",
+      "success",
+      "validation_error",
+      "runtime_error",
+      "reset"
+    ],
+    "requiredActions": [
+      "select_or_upload",
+      "preview_source",
+      "start_or_confirm_processing",
+      "preview_result",
+      "download",
+      "replace_or_reset"
+    ],
+    "copyContractRef": "copy:ef7b4608659b585266a4ddf278edf5effeb66ad8464fc330db61b229796b9659",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/pricing/",
+    "contentKey": "pricing",
+    "title": "Bulk Tech Stack Checker Pricing | BulkTechStack",
+    "description": "Compare bulk tech stack checker pricing for a single CSV export, recurring account checks and API access. See batch limits and annual costs.",
+    "index": true,
+    "canonical": "/pricing/",
+    "navLabel": "Pricing",
+    "role": "pricing",
+    "routeArchetype": "pricing",
+    "indexPolicy": "index",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/pricing/",
+    "coverageMode": "direct_screen",
+    "representativeScreenId": null,
+    "designIrHash": "afab328d1b1a8c0db4b67ec63e760dd3ca4feec17c897d4d4c77d9fee76f97af",
+    "requiredStates": [
+      "plans_ready",
+      "checkout_unavailable_or_removed"
+    ],
+    "requiredActions": [
+      "inspect_plan_limits",
+      "select_plan_or_contact"
+    ],
+    "copyContractRef": "copy:30af14e929c9ed2edb6024b5d8790f7c1271999672ef73944972b0604c88ba2f",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/about/",
+    "contentKey": "about",
+    "title": "How Detection Works | BulkTechStack",
+    "description": "Learn how BulkTechStack matches public records to technologies and why a strong match can still leave questions about actual use.",
+    "index": false,
+    "canonical": "/about/",
+    "navLabel": "How detection works",
+    "role": "about",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/about/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "5dd854f69823ff0b138456c35abc5485ee54fbcc6cc3309bf92eb9380179a8c5",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:3e84335e7b4431e04017b0f5c9aa95c5b1dfded3f6c57386b723ee489e35a431",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/contact/",
+    "contentKey": "contact",
+    "title": "Contact Support | BulkTechStack",
+    "description": "Contact BulkTechStack about a scan result, a feature request, a charge or a privacy question. Find out what to include without sending a client list.",
+    "index": false,
+    "canonical": "/contact/",
+    "navLabel": "Contact support",
+    "role": "contact",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/contact/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "d884c8024d02f929d9b8fb91f77a59846a25e8792c938190005dfbdc233e4340",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:d359cb501609a2b064a6969258782655d1141cd99802bfaecd7e68466264b4ec",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/privacy/",
+    "contentKey": "privacy",
+    "title": "List Privacy | BulkTechStack",
+    "description": "See which information a domain check needs, who can see requests and how to ask for deletion of list or support data.",
+    "index": false,
+    "canonical": "/privacy/",
+    "navLabel": "List privacy",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/privacy/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "81c5e4b8d10055bf6ca1d1a9d3172ba9d91ddae507344ca7aac10ad928f9e062",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:bbef068970149c118f080ab87b1bf941680e91313b3a1620138d677e66305217",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/terms/",
+    "contentKey": "terms",
+    "title": "Service Terms | BulkTechStack",
+    "description": "Read the conditions for submitting sales lists, interpreting results and purchasing batch checks or subscriptions.",
+    "index": false,
+    "canonical": "/terms/",
+    "navLabel": "Service terms",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/terms/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "81c5e4b8d10055bf6ca1d1a9d3172ba9d91ddae507344ca7aac10ad928f9e062",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:a88c3d7942963e2adaee9182461960994f7803cc2ea7378b4011277e23b1c40b",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/refunds/",
+    "contentKey": "refunds",
+    "title": "Refunds and Cancellation | BulkTechStack",
+    "description": "Find out how to stop a subscription renewal or request review of a missing paid result or duplicate charge.",
+    "index": false,
+    "canonical": "/refunds/",
+    "navLabel": "Refunds and cancellation",
+    "role": "legal",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/refunds/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "81c5e4b8d10055bf6ca1d1a9d3172ba9d91ddae507344ca7aac10ad928f9e062",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:10fd5dafb329f314fcf34d1e4e3b2d0911c9736f846d26660c25fa1d89b63c14",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/csv-tech-stack-checker/",
+    "contentKey": "csv",
+    "title": "CSV Tech Stack Checker for Sales Lists | BulkTechStack",
+    "description": "Use the CSV tech stack checker to enrich sales rows with dated technology evidence. Download a free preview for up to 10 domains without signing up.",
+    "index": true,
+    "canonical": "/csv-tech-stack-checker/",
+    "navLabel": "CSV tech stack checker",
+    "role": "tool",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "index",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/csv-tech-stack-checker/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "28e7db1b36e71dae24fb9d3eaeb7e7d11e712bb727a6972b8587c6f3f9b9caa3",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:d36d754b800cdd29bab5d7b687db92e93707ba806ac9fffafa175e1d30ee3115",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/builtwith-alternative/",
+    "contentKey": "builtwith",
+    "title": "BuiltWith Alternative for Existing Lists | BulkTechStack",
+    "description": "Decide whether to replace a BuiltWith workflow by testing the evidence and cost per usable account on a list you already own.",
+    "index": false,
+    "canonical": "/builtwith-alternative/",
+    "navLabel": "BuiltWith alternative",
+    "role": "compare",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/builtwith-alternative/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "6c68879b8fb592ca099c1ab24844ef8ca70e4dd69c7bc0e4919e90b717be6840",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:8fa2be440f872e13c2d319c824e5c6930f4e773f480ff9b3b336273aa434d9c6",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/wappalyzer-alternative/",
+    "contentKey": "wappalyzer",
+    "title": "Wappalyzer Alternative for CSV Workflows | BulkTechStack",
+    "description": "Compare CRM connections, watchlist limits and the steps to test an enriched CSV before switching from Wappalyzer.",
+    "index": false,
+    "canonical": "/wappalyzer-alternative/",
+    "navLabel": "Wappalyzer alternative",
+    "role": "compare",
+    "routeArchetype": "article_guide",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/wappalyzer-alternative/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "59ebbf20c5807a0fbb315ddd92ad8548c880f008db68ebf7213ea4b7c78edd0a",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_context",
+      "follow_contextual_cta"
+    ],
+    "copyContractRef": "copy:31894f7081e6a4f2a3c1dc22194c64a8072299862bf9c7b81066b4b2884fed37",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/cookies/",
+    "contentKey": "cookies",
+    "title": "Cookie Policy | BulkTechStack",
+    "description": "See how cookie choices affect your checks and how to withdraw consent for optional analytics.",
+    "index": false,
+    "canonical": "/cookies/",
+    "navLabel": "Cookie Policy | BulkTechStack",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/cookies/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "81c5e4b8d10055bf6ca1d1a9d3172ba9d91ddae507344ca7aac10ad928f9e062",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:d73b6e091591aa24c4360d463302cc12eeae70da4c19b93beb4cfc768796a761",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  },
+  {
+    "path": "/refund/",
+    "contentKey": "refund",
+    "title": "Request a Refund | BulkTechStack",
+    "description": "Find out what to include when asking BulkTechStack to review a charge or a paid batch that failed.",
+    "index": false,
+    "canonical": "/refund/",
+    "navLabel": "Request a Refund | BulkTechStack",
+    "routeArchetype": "legal",
+    "indexPolicy": "noindex",
+    "publicExposure": true,
+    "routeCompositionRequired": true,
+    "compositionIdOrTemplateFamily": "route:/refund/",
+    "coverageMode": "inherited_template",
+    "representativeScreenId": null,
+    "designIrHash": "81c5e4b8d10055bf6ca1d1a9d3172ba9d91ddae507344ca7aac10ad928f9e062",
+    "requiredStates": [
+      "ready"
+    ],
+    "requiredActions": [
+      "navigate_document",
+      "return_to_product"
+    ],
+    "copyContractRef": "copy:5cdd6b2b3a52564912c69cb79714a8e151893d06077bed83197d2e03da547c4d",
+    "verdict": "not_applicable",
+    "lastModified": "2026-12-25"
+  }
+],
+  "nav": [
+  {
+    "label": "Pricing",
+    "href": "/pricing/"
+  }
+],
+  "navGroups": [],
+  "navMore": [],
+  "design": {
+  "background": "#82e2c1",
+  "surface": "#ffffff",
+  "text": "#082f29",
+  "accent": "#005449",
+  "font": "system-ui, sans-serif"
+},
+  "visual": {
+  "sectionSequence": [],
+  "density": "comfortable",
+  "motion": "responsive",
+  "motionMotifs": [],
+  "typeScale": 1.28,
+  "headingWeight": 700,
+  "headingCase": "none",
+  "contentMeasure": 80,
+  "maxWidth": 1200,
+  "colors": {
+    "background": "#82e2c1",
+    "surface": "#ffffff",
+    "text": "#082f29",
+    "accent": "#005449",
+    "secondary": "#dcf6ed",
+    "gradient": {
+      "angle": 150,
+      "from": "#72d1b3",
+      "to": "#5bb79d"
+    },
+    "font": "'Public Sans', sans-serif",
+    "headingFont": "'Barlow Condensed', sans-serif"
+  },
+  "variantDefaults": {},
+  "aestheticDirection": "",
+  "customDialect": {
+    "space": {
+      "related": 1,
+      "group": 1,
+      "section": 1
+    },
+    "headingTracking": "-0.01em"
+  },
+  "firstScreenBrief": "",
+  "brandVoice": {
+    "headline": "Two rows, one website",
+    "lede": "Keep both contacts when a single website check supplies their technology evidence."
+  },
+  "signatureObject": "",
+  "subjectInventory": []
+},
+  "composition": {
+  "root": {
+    "type": "shell",
+    "children": [
+      {
+        "type": "nav"
+      },
+      {
+        "type": "stack",
+        "children": [
+          {
+            "type": "hero"
+          },
+          {
+            "type": "tool",
+            "variant": "同源双行原位展开",
+            "capability": "batch"
+          }
+        ]
+      },
+      {
+        "type": "steps"
+      },
+      {
+        "type": "table"
+      },
+      {
+        "type": "prose"
+      },
+      {
+        "type": "actions"
+      },
+      {
+        "type": "footer"
+      }
+    ]
+  }
+},
+  "routeCompositions": {
+  "/csv-tech-stack-checker/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "tool",
+          "capability": "csv"
+        },
+        {
+          "type": "steps"
+        },
+        {
+          "type": "actions"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/pricing/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "cards"
+        },
+        {
+          "type": "table"
+        },
+        {
+          "type": "faq"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/about/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "steps"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "actions"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/contact/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "actions",
+          "variant": "支持表单"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/builtwith-alternative/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "table"
+        },
+        {
+          "type": "steps"
+        },
+        {
+          "type": "actions"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/wappalyzer-alternative/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "table"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "actions"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/terms/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/privacy/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/cookies/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/refunds/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/refund/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "hero"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  },
+  "/": {
+    "root": {
+      "type": "shell",
+      "children": [
+        {
+          "type": "nav"
+        },
+        {
+          "type": "stack",
+          "children": [
+            {
+              "type": "hero"
+            },
+            {
+              "type": "tool",
+              "variant": "同源双行原位展开",
+              "capability": "batch"
+            }
+          ]
+        },
+        {
+          "type": "steps"
+        },
+        {
+          "type": "table"
+        },
+        {
+          "type": "prose"
+        },
+        {
+          "type": "actions"
+        },
+        {
+          "type": "footer"
+        }
+      ]
+    }
+  }
+},
+  "capabilities": [],
+  "toolSpecs": [
+  {
+    "id": "batch",
+    "title": "Bulk Tech Stack Checker",
+    "jtbd": "Check pasted domains or a selected CSV column against public DNS records and readable HTTP headers and HTML, then show each row's technology matches, exact evidence, timestamp, confidence and failures with a downloadable preview.",
+    "inputs": [
+      {
+        "id": "domains",
+        "kind": "text",
+        "label": "One domain per line",
+        "multiline": true
+      },
+      {
+        "id": "file",
+        "kind": "file",
+        "label": "Upload CSV",
+        "required": true
+      }
+    ],
+    "output": {
+      "label": "Preview",
+      "description": "Rows with evidence, confidence and timestamps"
+    },
+    "acceptance": [
+      {
+        "id": "pair",
+        "given": {
+          "domains": "google.com\ncloudflare.com"
+        },
+        "expect": [
+          {
+            "kind": "contains",
+            "value": "google.com"
+          },
+          {
+            "kind": "contains",
+            "value": "cloudflare.com"
+          }
+        ]
+      }
+    ],
+    "execution": "client",
+    "privacy": "in-browser",
+    "privacyNote": "Google Public DNS and target sites receive domain requests. Other columns stay local."
+  },
+  {
+    "id": "csv",
+    "title": "CSV tech stack checker",
+    "jtbd": "Map a CSV domain column, check unique sites for technology signals in DNS and readable web responses, and return a filterable CSV preview with original fields, duplicate rows, dated evidence, confidence and error reasons in input order.",
+    "inputs": [
+      {
+        "id": "file",
+        "kind": "file",
+        "label": "Upload CSV",
+        "required": true
+      }
+    ],
+    "output": {
+      "label": "CSV preview",
+      "description": "Original fields with dated technology evidence and status"
+    },
+    "acceptance": [
+      {
+        "id": "mapped",
+        "given": {},
+        "expect": [
+          {
+            "kind": "contains",
+            "value": "google.com"
+          },
+          {
+            "kind": "contains",
+            "value": "ABCD"
+          },
+          {
+            "kind": "contains",
+            "value": "WXYZ"
+          }
+        ],
+        "actions": [
+          {
+            "do": "click",
+            "target": "@primary"
+          },
+          {
+            "do": "wait-for",
+            "target": "[data-tool-output]",
+            "attr": "data-state",
+            "value": "complete",
+            "timeoutMs": 8000
+          },
+          {
+            "do": "assert-count",
+            "target": "[data-result-row]",
+            "min": 2,
+            "max": 2
+          },
+          {
+            "do": "download",
+            "target": "Download preview CSV",
+            "type": "csv"
+          }
+        ],
+        "files": {
+          "file": {
+            "name": "accounts.csv",
+            "mimeType": "text/csv",
+            "base64": "SUQsZG9tYWluCkFCQ0QsZ29vZ2xlLmNvbQpXWFlaLGdvb2dsZS5jb20K"
+          }
+        }
+      }
+    ],
+    "execution": "client",
+    "privacy": "in-browser",
+    "privacyNote": "Google Public DNS and target sites receive domain requests. Other columns stay local."
+  }
+],
+  "runtimeRequirements": {"requiresCapability":true,"requiredCapabilityOperations":[],"toolPromises":["Check pasted domains or a selected CSV column against public DNS records and readable HTTP headers and HTML, then show each row's technology matches, exact evidence, timestamp, confidence and failures with a downloadable preview.","Map a CSV domain column, check unique sites for technology signals in DNS and readable web responses, and return a filterable CSV preview with original fields, duplicate rows, dated evidence, confidence and error reasons in input order."],"requiresAuth":true,"requiresBilling":false},
+  "publicSalesAllowed": false,
+  "freeFirstLaunch": {"reason":"no_domain","deferred":["own_domain","google_sign_in","live_payment_keys"]},
+  "runtimePrivacy": {"analytics":"aggregate","requiresConsent":false},
+  "demandSelectionHash": "c6ef1eadd44db6679a01f469d78884c610074381867fda21e818c6ca71229c03",
+  "assetPlan": [
+  {
+    "path": "/images/entities/download-results.svg",
+    "subject": "Download results",
+    "purpose": "",
+    "alt": "Download results",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "Download results",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/track-changes.svg",
+    "subject": "Track changes",
+    "purpose": "",
+    "alt": "Track changes",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "Track changes",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/connect-your-own-software-by-api.svg",
+    "subject": "Connect your own software by API",
+    "purpose": "",
+    "alt": "Connect your own software by API",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "Connect your own software by API",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/which-companies-outside-our-pipeline-might-qualify.svg",
+    "subject": "Which companies outside our pipeline might qualify?",
+    "purpose": "",
+    "alt": "Which companies outside our pipeline might qualify?",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "Which companies outside our pipeline might qualify?",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/which-open-deals-show-signs-of-the-old-platform.svg",
+    "subject": "Which open deals show signs of the old platform?",
+    "purpose": "",
+    "alt": "Which open deals show signs of the old platform?",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "Which open deals show signs of the old platform?",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/watch-pro.svg",
+    "subject": "Pro",
+    "purpose": "",
+    "alt": "Pro",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "watch-pro",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  },
+  {
+    "path": "/images/entities/watch-business.svg",
+    "subject": "Business",
+    "purpose": "",
+    "alt": "Business",
+    "source": "ai-generated-original",
+    "sourcePage": null,
+    "license": "ai-generated-original",
+    "attribution": "",
+    "kind": "decorative",
+    "role": "entity-icon",
+    "route": null,
+    "sectionId": null,
+    "recordKey": "watch-business",
+    "generatedSvg": null,
+    "generationPrompt": null,
+    "fallbackQuery": null
+  }
+],
+  "recipeCss": ":root{--background:#82e2c1;--text:#082f29;--accent:#005449;--on-accent:#ffffff;--surface:#ffffff;--surface-alt:#dcf6ed;--line:#53746c;--radius:14px}body{background:var(--background);color:var(--text);font-family:'Public Sans',sans-serif;line-height:1.6}h1,h2,h3{font-family:'Barlow Condensed',sans-serif;font-weight:700}.ss-tool{background:white;border-radius:20px}button,input,select,textarea{font:inherit;border-radius:10px}input,select,textarea,.ss-secondary{border:2px solid var(--line);background:white;color:var(--text)}.ss-primary{background:var(--accent);color:white}.ss-primary:hover{background:#003f36}.ss-primary:active{background:#002821}.ss-primary[aria-disabled=true],button:disabled{background:#acdacc;color:#194940}:focus-visible{outline:3px solid #082f29;outline-offset:3px}textarea:hover,input:hover,select:hover,.ss-secondary:hover{background:#dcf6ed;border-color:#005449}.ss-secondary:active{background:#82e2c1}.ss-drop{border:2px dashed var(--line)}.ss-drop.drag-over{background:#dcf6ed;border-style:solid}td{overflow-wrap:anywhere;font-variant-numeric:tabular-nums}",
+  "qualityContractVersion": "site-factory-v2.1@2.1.0",
+  "runtimeCapabilityTruth": {
+  "executableCapabilityIds": [
+    "batch",
+    "csv"
+  ],
+  "authE2E": false,
+  "billingE2E": false,
+  "backendMode": "WORKER_REQUIRED"
+},
+  "fontLinks": ["https://fonts.googleapis.com/css2?family=Public+Sans:wght@400;700&display=swap","https://fonts.googleapis.com/css2?family=Barlow+Condensed:wght@400;700&display=swap"],
+  "ogImage": null,
+  "brandLogo": "/brand/logo.svg",
+  "footerGroups": [
+  {
+    "title": "Check",
+    "links": [
+      {
+        "label": "Bulk Tech Stack Checker",
+        "href": "/"
+      },
+      {
+        "label": "CSV tech stack checker",
+        "href": "/csv-tech-stack-checker/"
+      },
+      {
+        "label": "Pricing",
+        "href": "/pricing/"
+      }
+    ]
+  },
+  {
+    "title": "Compare",
+    "links": [
+      {
+        "label": "BuiltWith alternative",
+        "href": "/builtwith-alternative/"
+      },
+      {
+        "label": "Wappalyzer alternative",
+        "href": "/wappalyzer-alternative/"
+      }
+    ]
+  },
+  {
+    "title": "Support",
+    "links": [
+      {
+        "label": "How detection works",
+        "href": "/about/"
+      },
+      {
+        "label": "Contact support",
+        "href": "/contact/"
+      },
+      {
+        "label": "List privacy",
+        "href": "/privacy/"
+      },
+      {
+        "label": "Service terms",
+        "href": "/terms/"
+      },
+      {
+        "label": "Refunds and cancellation",
+        "href": "/refunds/"
+      },
+      {
+        "label": "Cookie Policy",
+        "href": "/cookies/"
+      },
+      {
+        "label": "Request a Refund",
+        "href": "/refund/"
+      }
+    ]
+  }
+],
+  "footerNote": "BulkTechStack is independent of the technology providers named here."
+}

@@ -1,0 +1,89 @@
+{
+  "title": "BuiltWith Alternative for Existing Lists | BulkTechStack",
+  "description": "Decide whether to replace a BuiltWith workflow by testing the evidence and cost per usable account on a list you already own.",
+  "h1": "BuiltWith alternative for sales lists",
+  "heroText": "If you rely on BuiltWith to find new accounts, keep that part of your workflow. Consider BulkTechStack when the accounts are already in your CRM.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "discovery",
+      "title": "Where the list starts",
+      "body": "Suppose you sell a migration service. Your starting question determines whether a batch check will help.",
+      "table": {
+        "caption": "Two ways to build a campaign",
+        "columns": [
+          "Question",
+          "Next step"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Which companies outside our pipeline might qualify?",
+              "Source prospects first. BulkTechStack needs domains as input."
+            ]
+          },
+          {
+            "cells": [
+              "Which open deals show signs of the old platform?",
+              "Check the account domains and send the matching records to deal owners."
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "benchmark",
+      "title": "Compare the same accounts",
+      "body": "Use your current BuiltWith results as a baseline, not as the answer key.",
+      "steps": [
+        {
+          "title": "Pick known examples",
+          "body": "Include a customer with a confirmed installation and one that recently switched. Run the [free bulk tech stack checker](/) on up to 10 domains without signing up."
+        },
+        {
+          "title": "Investigate disagreements",
+          "body": "Compare observation dates and inspect the [detection method](/about/). An old DNS verification record and a current page script can tell different stories."
+        },
+        {
+          "title": "Count usable rows",
+          "body": "Have a rep mark which results support a specific follow-up question. Set aside unresolved checks rather than counting them as negatives."
+        }
+      ]
+    },
+    {
+      "id": "cost",
+      "title": "Cost per usable account",
+      "body": "For one campaign, divide the total spend by the accounts your rep would contact. If 200 qualify from a single $29 batch, that works out to about $0.15 each before staff time.",
+      "items": [
+        {
+          "title": "For recurring work",
+          "body": "Compare your actual renewal quote with [monthly scan plans](/pricing/), including the time you spend sourcing any replacement leads."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "BuiltWith alternative for sales lists",
+        "author": {
+          "@type": "Organization",
+          "name": "BulkTechStack"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "BuiltWith alternative",
+            "item": "https://site.example/builtwith-alternative/"
+          }
+        ]
+      }
+    ]
+  }
+}

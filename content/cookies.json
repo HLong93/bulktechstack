@@ -1,0 +1,24 @@
+{
+  "title": "Cookie Policy | BulkTechStack",
+  "description": "See how cookie choices affect your checks and how to withdraw consent for optional analytics.",
+  "h1": "Cookie policy",
+  "heroText": "BulkTechStack keeps optional analytics off unless you agree to them.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "essential",
+      "title": "Essential site functions",
+      "body": "You can decline optional cookies and still check a list and download your results. Essential storage helps the site remember your privacy choice."
+    },
+    {
+      "id": "choices",
+      "title": "Change your choice",
+      "body": "Reopen cookie preferences to review what each optional tool collects or withdraw consent for future collection. For questions about the contents of a CSV, see [list privacy](/privacy/)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Cookie policy"
+  }
+}

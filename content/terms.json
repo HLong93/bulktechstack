@@ -1,0 +1,36 @@
+{
+  "title": "Service Terms | BulkTechStack",
+  "description": "Read the conditions for submitting sales lists, interpreting results and purchasing batch checks or subscriptions.",
+  "h1": "Service terms",
+  "heroText": "These terms apply when you submit domains to BulkTechStack or buy scans, monitoring or API access.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "permission",
+      "title": "Permitted use",
+      "body": "Only submit lists you have permission to process. Respect site restrictions and applicable outreach laws, and follow the [list privacy guidance](/privacy/) when preparing files."
+    },
+    {
+      "id": "results",
+      "title": "What counts as completion",
+      "body": "A completed check reports what public sources revealed, including any failures or absence of matches. Verify a suspected purchase or cancellation with the account before treating it as fact."
+    },
+    {
+      "id": "payment",
+      "title": "Your purchase",
+      "body": "The [selected plan](/pricing/) sets your usage limits and billing period. If a paid service cannot be delivered, BulkTechStack refunds the purchase under the [refund and cancellation policy](/refunds/)."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "Service terms",
+        "item": "https://site.example/terms/"
+      }
+    ]
+  }
+}

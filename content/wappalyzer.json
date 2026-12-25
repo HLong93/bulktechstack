@@ -1,0 +1,104 @@
+{
+  "title": "Wappalyzer Alternative for CSV Workflows | BulkTechStack",
+  "description": "Compare CRM connections, watchlist limits and the steps to test an enriched CSV before switching from Wappalyzer.",
+  "h1": "Wappalyzer alternative for CSV lists",
+  "heroText": "Keep Wappalyzer if scheduled CRM sync saves you manual updates. Choose BulkTechStack if you prefer to inspect evidence before importing a file.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "connections",
+      "title": "Connecting your CRM",
+      "body": "[Wappalyzer pricing](https://www.wappalyzer.com/pricing/) lists one CRM connection on Pro and scheduled sync on Business as of December 25, 2026. With BulkTechStack, use a CSV for Clay or HubSpot, or build your own connection with the [Agency API](/pricing/)."
+    },
+    {
+      "id": "monitoring",
+      "title": "Watchlist capacity",
+      "body": "BulkTechStack checks weekly and requires two checks to confirm a dropped signal. A timeout alone cannot trigger a drop alert.",
+      "table": {
+        "caption": "Websites you can monitor",
+        "columns": [
+          "Wappalyzer plan",
+          "Sites",
+          "BulkTechStack plan",
+          "Sites"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Pro",
+              "100",
+              "Pro",
+              "250"
+            ],
+            "status": "working",
+            "recordKey": "watch-pro",
+            "evidenceRefs": [
+              "ev_078"
+            ],
+            "observedAt": "2026-12-25",
+            "sourceUrl": "https://www.wappalyzer.com/pricing/"
+          },
+          {
+            "cells": [
+              "Business",
+              "1,000",
+              "Agency",
+              "1,000"
+            ],
+            "status": "working",
+            "recordKey": "watch-business",
+            "evidenceRefs": [
+              "ev_078"
+            ],
+            "observedAt": "2026-12-25",
+            "sourceUrl": "https://www.wappalyzer.com/pricing/"
+          }
+        ],
+        "lastCheckedAt": "2026-12-25"
+      }
+    },
+    {
+      "id": "export-test",
+      "title": "Test the import first",
+      "body": "Before replacing a working integration, check that each result will reach the right account.",
+      "steps": [
+        {
+          "title": "Prepare two records",
+          "body": "Give two rows the same domain but different account IDs. Use the [CSV tech stack checker](/csv-tech-stack-checker/) to preview the file free without signup."
+        },
+        {
+          "title": "Check the join",
+          "body": "Open the download and verify that both IDs remain in input order. Match on account ID rather than domain to avoid merging the rows."
+        },
+        {
+          "title": "Protect existing data",
+          "body": "Map the evidence to a separate CRM field. Review [failed checks](/about/) before allowing any blank value to overwrite a known technology."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "Article",
+        "headline": "Wappalyzer alternative for CSV lists",
+        "author": {
+          "@type": "Organization",
+          "name": "BulkTechStack"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "Wappalyzer alternative",
+            "item": "https://site.example/wappalyzer-alternative/"
+          }
+        ]
+      }
+    ]
+  }
+}

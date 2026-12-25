@@ -1,0 +1,24 @@
+{
+  "title": "Request a Refund | BulkTechStack",
+  "description": "Find out what to include when asking BulkTechStack to review a charge or a paid batch that failed.",
+  "h1": "Request a refund",
+  "heroText": "For the policy on past charges and future renewals, read [refunds and cancellation](/refunds/).",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "charge",
+      "title": "Identify the charge",
+      "body": "Use the [contact support form](/contact/) to request a refund. Include the receipt reference, purchase date and amount charged, but leave out card numbers and passwords."
+    },
+    {
+      "id": "problem",
+      "title": "Explain what happened",
+      "body": "For a failed batch, include the job reference if available and the error message, without attaching your prospect list. For a duplicate charge, give both transaction references so the owner can compare them."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Request a refund"
+  }
+}

@@ -1,0 +1,41 @@
+{
+  "title": "List Privacy | BulkTechStack",
+  "description": "See which information a domain check needs, who can see requests and how to ask for deletion of list or support data.",
+  "h1": "List privacy",
+  "heroText": "The domain column is enough for detection. Remove contact details and private sales notes before submitting a CSV.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "requests",
+      "title": "Who sees a check",
+      "body": "BulkTechStack uses submitted domains to query public DNS records and request web pages. DNS providers and destination sites can log those requests, including repeat checks for watched domains."
+    },
+    {
+      "id": "exports",
+      "title": "Who sees your export",
+      "body": "A download can include the original fields alongside [technology evidence](/about/). Review the columns before sharing the file with a client or importing it into a shared workspace."
+    },
+    {
+      "id": "choices",
+      "title": "Privacy requests",
+      "body": "Use the [contact form](/contact/) to request access or deletion, identifying the batch by date and reference rather than attaching your list. The site keeps the message for the owner to handle your request."
+    },
+    {
+      "id": "analytics",
+      "title": "Optional analytics",
+      "body": "Optional analytics stay off unless you agree. You can withdraw consent without losing access to domain checks."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "List privacy",
+        "item": "https://site.example/privacy/"
+      }
+    ]
+  }
+}
