@@ -1,5 +1,5 @@
 'use client';
-import {useState} from 'react';
+import {useRef,useState} from 'react';
 import {ToolFrame} from '../Layout';
 import {pasted,prepare,download,parseList,Sheet} from './lists';
 const signals=[['Google Workspace','aspmx.l.google.com'],['Microsoft 365','mail.protection.outlook.com'],['Cloudflare','cloudflare.com'],['Shopify','myshopify.com'],['HubSpot','hubspot'],['Salesforce','salesforce.com'],['Vercel','vercel-dns.com']];
@@ -17,15 +17,16 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
  const [reading,setReading]=useState(false);
  const [preferred,prefer]=useState(-1);
  const [text,setText]=useState(''),[file,setFile]=useState<Sheet|null>(null),[busy,setBusy]=useState(false),[err,error]=useState(''),[results,set]=useState<Record<string,string[]>>({}),[filter,find]=useState('');
- const [mapped,mode]=useState(csv);
+ const upload=useRef<HTMLInputElement>(null);
  const [sheet,save]=useState<Sheet>(pasted(''));
- const input=mapped?file:pasted(text);
+ const input=file??pasted(text);
  const current=prepare(input??pasted('')),batch=current.unique.slice(0,10);
  const invalid=current.hosts.filter(x=>!x).length;
- const warning=input?.column===-1?'Choose the domain column.':invalid?`${invalid} invalid ${invalid===1?'row':'rows'}. ${mapped?'Check the selected column.':'Enter one public domain per line, like google.com.'} Invalid rows are not checked.`:'';
+ const warning=input?.column===-1?'Choose the domain column.':invalid?`${invalid} invalid ${invalid===1?'row':'rows'}. ${file?'Check the selected column.':'Enter one public domain per line, like google.com.'} Invalid rows are not checked.`:'';
  const {hosts,counts}=prepare(sheet),done=Object.keys(results).length;
  const ready=!busy&&!reading&&batch.length>0;
  function reset(){error('')}
+ function clearPreview(){reset();set({});save(pasted(''));find('')}
  async function run(){
    if(!ready||!input)return;
    reset();advance(0);setBusy(true);
@@ -37,12 +38,21 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
  }
  const headers=['Row',...sheet.fields,'Host','Occurrences','Status','Evidence & confidence','Unavailable sources','Checked UTC'];
  const rows=sheet.rows.map((row,i)=>{const h=hosts[i];return [String(i+1),...row,h,String(counts.get(h)||0)+(h&&hosts.indexOf(h)<i?' (Duplicate)':''),...(results[h]||[!h?'Invalid':'Outside preview','','',''])]}).filter(r=>r.join(' ').toLowerCase().includes(filter.toLowerCase()));
- return <div data-clarity-mask="true" data-tool-id={mapped?'mapped':'bulk'} data-capability={mapped?'mapped':'bulk'} data-state={busy?'working':err?'error':done?'success':'idle'} data-operation="check-domains"><ToolFrame id="tool" label="Domain preview" state={busy?'working':err?'error':done?'success':'idle'} input={<div className="ss-stack">
- {!csv&&<div className="ss-cluster"><button type="button" className="ss-secondary" disabled={busy||reading} onClick={()=>{reset();setFile(null);prefer(-1);mode(!mapped)}}>{mapped?'Paste domains instead':'Import CSV instead'}</button></div>}
- {!mapped?<label>Public domains · one domain per line<textarea placeholder={'google.com\ncloudflare.com'} data-tool-input="domains" name="domains" id="domains" rows={4} disabled={busy||reading} value={text} onChange={e=>{reset();setFile(null);setText(e.target.value)}}/></label>:<>
- <div className="ss-cluster"><label className="ss-file ss-secondary">Choose CSV file<input type="file" data-tool-input="csv" name="csv" id="csv" accept=".csv,text/csv" disabled={busy||reading} onChange={async e=>{
-   const f=e.target.files?.[0];if(!f)return;
-   e.target.value='';reset();setFile(null);prefer(-1);
+ return <div data-clarity-mask="true" data-tool-id={csv?'mapped':'bulk'} data-capability={csv?'mapped':'bulk'} data-state={busy?'working':err?'error':done?'success':'idle'} data-operation="check-domains"><ToolFrame id="tool" label="Domain preview" state={busy?'working':err?'error':done?'success':'idle'} input={<div className="ss-stack">
+ {!csv&&<label>Public domains · one domain per line<textarea placeholder={'google.com\ncloudflare.com'} data-tool-input="domains" name="domains" id="domains" rows={3} disabled={busy||reading} value={text} onChange={e=>{
+   const next=e.target.value;
+   if(!next.trim()&&!text)return;
+   clearPreview();setFile(null);prefer(-1);setText(next);
+   if(upload.current)upload.current.value='';
+ }}/></label>}
+ <div className="ss-fields"><div className="ss-field"><label className="ss-field-label" htmlFor="csv">{csv?'CSV file':'Or choose a CSV file'}</label>
+ <input className="ss-field-control" ref={upload} type="file" data-tool-input="csv" name="csv" id="csv" accept=".csv,text/csv" disabled={busy||reading} onChange={async e=>{
+   const f=e.target.files?.[0];
+   if(!f){
+     if(file){clearPreview();setFile(null);prefer(-1)}
+     return;
+   }
+   clearPreview();setText('');setFile(null);prefer(-1);
    const unsupported='Unsupported file. Choose a .csv file with a header row.';
    if(!/\.csv$/i.test(f.name)||/pdf|^image\/|^audio\/|^video\//i.test(f.type))return error(unsupported);
    setReading(true);
@@ -54,8 +64,10 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
      setFile(preferred<0?parsed:{...parsed,column:preferred<parsed.fields.length?preferred:-1});prefer(-1);
    }catch{error('Use a CSV with headers and consistent columns.')}
    finally{setReading(false)}
- }}/></label>{reading&&<span role="status">Reading CSV…</span>}</div>
- <label>{file?.name} {t.domainColumn}<select name="column" data-tool-input="column" disabled={busy||reading} value={file?.column??preferred} onChange={e=>{reset();if(file)setFile({...file,column:Number(e.target.value)});else prefer(Number(e.target.value))}}><option value={-1}>{file?t.chooseColumn:t.autoColumn}</option>{(file?.fields??[t.firstColumn,t.secondColumn]).map((x,i)=><option key={i} value={i}>{x}</option>)}</select></label></>}
+ }}/></div>{reading&&<span role="status">Reading CSV…</span>}</div>
+ <div className="ss-fields"><div className="ss-field"><label className="ss-field-label" htmlFor="column">{t.domainColumn}</label><select className="ss-field-control" id="column" name="column" data-tool-input="column" disabled={busy||reading} value={file?.column??preferred} onChange={e=>{const column=Number(e.target.value);
+   if(!file){prefer(column);return}
+   if(column!==file.column){clearPreview();setFile({...file,column})}}}><option value={-1}>{file?t.chooseColumn:t.autoColumn}</option>{(file?.fields??[t.firstColumn,t.secondColumn]).map((x,i)=><option key={i} value={i}>{x}</option>)}</select></div></div>
  {(err||warning)&&<p role="alert">{err||warning}</p>}
  <small>Only the first 10 unique domains go to Google Public DNS. Other fields stay local.</small>
  <div className="ss-cluster"><button type="submit" data-jtbd-action="check-domains" className="ss-button" data-tool-primary="" data-primary="" disabled={!ready} onClick={run}>{busy?'Checking…':'Check my domains'}</button></div></div>} result={<div className="ss-stack" data-tool-output="" data-state={busy?'working':done?'complete':'empty'}>
