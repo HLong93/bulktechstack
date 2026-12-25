@@ -7,6 +7,10 @@ export function parseList(text:string,name:string):Sheet|null {
  if(fields.every(x=>!x.trim())||rows.some(row=>row.length!==fields.length))return null;
  return {name,fields,rows,column:fields.findIndex(x=>/^(domain|website|site|url|host|company (domain|website))$/i.test(x.trim()))};
 }
+export function pasted(text:string):Sheet {
+ const rows=text.split(/[\r\n\u2028\u2029]+/).map(x=>x.trim()).filter(Boolean).map(x=>[x]);
+ return {name:'',column:0,fields:['Domain'],rows};
+}
 export function host(value:string){
  const raw=value.trim().replace(/^https?:\/\//i,'').split(/[/?#]/)[0];
  if(!raw||/[@:\s\\%]/.test(raw))return '';
