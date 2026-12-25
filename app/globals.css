@@ -50,7 +50,8 @@
 #main [data-tool-output] progress {width:100%;accent-color:var(--accent)}
 #main [data-tool-output] td {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
 #main .ss-section.ss-lines {grid-template-columns:minmax(0,1fr)}
-#main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {background:var(--accent);color:white;border-color:var(--accent);padding:12px 24px;font-weight:700;cursor:pointer}
+#main .ss-button--secondary, #main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {padding:12px 24px}
+#main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {background:var(--accent);color:white;border-color:var(--accent);font-weight:700;cursor:pointer}
 #main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):hover {background:#004d39}
 #main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):active {background:#102f29}
 #main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):is(:disabled,[aria-disabled=true]) {background:#aedbcc;color:var(--text);cursor:default}
