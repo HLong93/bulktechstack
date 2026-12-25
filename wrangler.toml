@@ -70,3 +70,23 @@ database_id = "5a684c59-0348-4d07-ba8c-d0cd83c4ea7f"
 binding = "DB"
 database_name = "bulktechstack-production"
 database_id = "ea654995-3723-493e-bebb-2ab6888ba079"
+
+[env.preview.triggers]
+crons = ["10 4 * * MON"]
+[[env.preview.queues.producers]]
+binding = "DNS_JOBS"
+queue = "bulktechstack-dns-preview"
+[[env.preview.queues.consumers]]
+queue = "bulktechstack-dns-preview"
+max_batch_size = 2
+max_batch_timeout = 2
+
+[env.production.triggers]
+crons = ["10 4 * * MON"]
+[[env.production.queues.producers]]
+binding = "DNS_JOBS"
+queue = "bulktechstack-dns-production"
+[[env.production.queues.consumers]]
+queue = "bulktechstack-dns-production"
+max_batch_size = 2
+max_batch_timeout = 2

@@ -13,7 +13,7 @@
     {
       "id": "processors",
       "title": "Processors",
-      "body": "Your browser parses the list and sends domain names to Google Public DNS (dns.google) for lookups. The resolver receives your IP address and the queried names. Account and payment details go to the respective sign-in and payment providers."
+      "body": "Your browser parses the list and sends domain names to Google Public DNS (dns.google) for lookups, with Cloudflare (cloudflare-dns.com) as a fallback. The resolver receives your IP address and the queried names. Account and payment details go to the respective sign-in and payment providers."
     },
     {
       "id": "retention",

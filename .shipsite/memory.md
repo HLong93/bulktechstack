@@ -18,7 +18,7 @@ _(none yet)_
 - 2026-12-25 · 同域名只查一次，导出仍按原行号逐条还原不同客户标识。 — why: 名单导回销售系统时必须能核对每条记录，不能以域名去重交表。 (from run_420f9103-9aa-design)
 
 ## Open issues
-_(none yet)_
+- 2026-12-25 · QA keeps finding: real-use-blocked:bulk: 合法输入下主按钮被置灰、拦死: the main button "Check my domains" stayed greyed out 120.1 s after nist-csf-2.pdf (1.5 MB) was loaded, with nothing working; the page said "Unsupported file. Choos — why: it blocked 2 QA rounds; fix its cause, and check an earlier fix did not bring it back [seen 2×] (from run_5a75eb62-e48-infra-qa)
 
 ## Lessons
 _(none yet)_

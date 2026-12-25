@@ -8,11 +8,11 @@
     {
       "id": "method",
       "title": "From domain to evidence",
-      "body": "The [free bulk tech stack checker](/) runs in your browser. It sends up to ten distinct domain names to Google Public DNS. The rest of your spreadsheet stays on your device.",
+      "body": "The [free bulk tech stack checker](/) runs in your browser. It sends up to ten distinct domain names to Google Public DNS, with Cloudflare DNS as a fallback. The rest of your spreadsheet stays on your device.",
       "steps": [
         {
           "title": "Read public records",
-          "body": "The preview asks for TXT, MX, NS and CNAME records. These can show mail routing or service configuration that isn’t visible on the company’s homepage."
+          "body": "The preview asks for TXT, MX, NS and CNAME records and checks the _dmarc TXT record for mail policy. These can show mail routing or service configuration that isn’t visible on the company’s homepage."
         },
         {
           "title": "Read the match",

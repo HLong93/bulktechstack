@@ -213,7 +213,9 @@ async function contact(request,env){
  await env.DB.prepare('INSERT INTO shipsite_contact_messages(id,path,payload,created_at) VALUES(?,?,?,?)').bind(id,path,JSON.stringify({name,email,message}),new Date().toISOString()).run();
  return Response.json({ok:true,id});
 }
+import {scheduled,queue} from "./lib/dns-jobs.mjs";
 export default {
+  scheduled,queue,
   async fetch(request, env, ctx) {
     const secureUrl = httpsRedirectFor(request.url);
     if (secureUrl) return new Response(null, { status: httpsRedirectStatus(request.method), headers: { Location: secureUrl, "Cache-Control": "public, max-age=3600" } });

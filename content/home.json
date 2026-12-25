@@ -2,7 +2,7 @@
   "title": "Free Bulk Tech Stack Checker for Domain Lists | BulkTechStack",
   "description": "Use the free bulk tech stack checker to find SaaS and email signals in public DNS. Preview up to 10 domains with matched records and UTC times, no signup needed.",
   "h1": "Bulk Tech Stack Checker",
-  "heroText": "Paste a domain list or upload a CSV to find SaaS and email signals in public DNS. The bulk tech stack checker lets you preview up to 10 domains free without signing up.",
+  "heroText": "Paste a list or upload a CSV to find DNS-verified B2B tech stack signals, including AI and SaaS records hidden from browser extensions. A match shows DNS configuration, not active use. The bulk tech stack checker lets you preview up to 10 domains free without signing up.",
   "ctas": [
     {
       "label": "Check my domains",
@@ -158,7 +158,7 @@
   "faq": [
     {
       "question": "Which parts of my file leave the browser?",
-      "answer": "The preview reads your file locally. It sends DNS queries for the names being checked only to dns.google. Other columns, such as account owner and deal size, stay in your browser. Read the [list privacy policy](/privacy/) before using client data."
+      "answer": "The preview reads your file locally. It sends DNS queries for the names being checked to dns.google first, then to cloudflare-dns.com if a lookup fails. Other columns, such as account owner and deal size, stay in your browser. Read the [list privacy policy](/privacy/) before using client data."
     },
     {
       "question": "Can I group subsidiaries under a parent company?",
@@ -196,7 +196,7 @@
             "name": "Which parts of my file leave the browser?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "The preview reads your file locally. It sends DNS queries for the names being checked only to dns.google. Other columns, such as account owner and deal size, stay in your browser."
+              "text": "The preview reads your file locally. It sends DNS queries for the names being checked to dns.google first, then to cloudflare-dns.com if a lookup fails. Other columns, such as account owner and deal size, stay in your browser."
             }
           },
           {
