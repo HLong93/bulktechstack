@@ -1,0 +1,230 @@
+{
+  "title": "Free Bulk Tech Stack Checker for Domain Lists | BulkTechStack",
+  "description": "Use the free bulk tech stack checker to find SaaS and AI signals in public DNS. Preview up to 10 domains with matched records and UTC times, no signup needed.",
+  "h1": "Bulk Tech Stack Checker",
+  "heroText": "Paste a domain list or upload a CSV to find SaaS and AI signals in public DNS. The bulk tech stack checker lets you preview up to 10 domains free without signing up.",
+  "ctas": [
+    {
+      "label": "Check my domains",
+      "href": "/#tool",
+      "primary": true
+    },
+    {
+      "label": "See an example",
+      "href": "/#evidence",
+      "primary": false
+    }
+  ],
+  "sections": [
+    {
+      "id": "preview",
+      "title": "Start with familiar accounts",
+      "body": "Choose a few companies you already know well enough to spot a mix-up. Include one account with several contacts so you can see how the results line up with your sales records.",
+      "steps": [
+        {
+          "title": "Pick the right names",
+          "body": "For a pasted list, put one domain on each line, like example.com followed by example.org. Replace those examples with company domains you have permission to check. Leave off page paths such as /careers."
+        },
+        {
+          "title": "Match the company column",
+          "body": "For a spreadsheet, choose the domain column that belongs to the account. If your file includes both a reseller and an end customer, decide whose technology matters before you start. The [CSV checker](/csv-tech-stack-checker/) walks through field mapping."
+        },
+        {
+          "title": "Trace a repeated account",
+          "body": "Suppose rows 3 and 8 belong to the same company. The checker looks up each unique domain once and flags duplicate rows in the original order. You can keep both contacts without counting them as two separate prospects."
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Read a sample match",
+      "body": "Imagine a prospect’s result includes “openai-domain-verification=…” in a TXT record. In this example, the dots stand in for the verification token that follows the equals sign.",
+      "steps": [
+        {
+          "title": "Locate the clue",
+          "body": "TXT means text published under a domain name. Here the prefix identifies a domain verification request associated with OpenAI. Compare that precise wording with the matched excerpt before you assign a vendor to the account."
+        },
+        {
+          "title": "Interpret the confidence score",
+          "body": "Confidence describes how closely the record matches the detection rule. A distinctive verification string gives you a more specific clue than a general reference to AI in free text. Keep that distinction when combining results from several sources."
+        },
+        {
+          "title": "Date the observation",
+          "body": "The scan timestamp tells you when the checker saw the record in UTC. If an account note says “first seen Tuesday,” keep Tuesday as the observation date rather than turning it into an installation date."
+        }
+      ]
+    },
+    {
+      "id": "records",
+      "title": "Which team should you ask?",
+      "body": "Different DNS records point to different parts of a business. For example, a mail gateway and a sending service can appear together without either result contradicting the other.",
+      "items": [
+        {
+          "title": "Incoming mail",
+          "body": "MX records direct incoming messages. A security gateway can sit in front of the actual mailbox provider, so start with the person responsible for email security."
+        },
+        {
+          "title": "Outgoing mail",
+          "body": "An SPF policy in a TXT record lists authorized senders. If it includes a delivery provider, ask marketing operations which campaigns or transactional messages go through that service."
+        },
+        {
+          "title": "Mail policy",
+          "body": "The TXT record at _dmarc followed by the domain describes how receivers should handle messages that fail authentication checks. A reporting address may point to whoever monitors those failures."
+        },
+        {
+          "title": "Domain management",
+          "body": "NS records identify the servers responsible for answering DNS queries. The infrastructure team may manage those servers separately from the machines that run the company's applications."
+        },
+        {
+          "title": "Hosted services",
+          "body": "A CNAME record points an alias to another name. A hosted help center on a support subdomain is a useful lead for the customer service team, even when the main site runs elsewhere."
+        }
+      ]
+    },
+    {
+      "id": "limits",
+      "title": "What stays hidden",
+      "body": "BulkTechStack never visits the target website. It cannot inspect HTTP headers, read script signatures or see which tags a tag manager loads after someone accepts cookies.",
+      "items": [
+        {
+          "title": "Private tools",
+          "body": "Employees can use an AI assistant through individual accounts without publishing a company record. A missing match leaves that question open."
+        },
+        {
+          "title": "Old configurations",
+          "body": "A verification record can outlast a trial. Even a strong match cannot establish active usage, seat count, spending or a renewal date."
+        },
+        {
+          "title": "Software versions",
+          "body": "If your campaign depends on a particular release or plugin version, look for a current technical inventory from the company. See [how detection works](/about/) for the scope of each check."
+        }
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": "Resolve rows without results",
+      "body": "Read the reason on the row before deciding whether to correct your source file or try again. Keep unresolved accounts out of any segment that requires a confirmed match.",
+      "items": [
+        {
+          "title": "Invalid input",
+          "body": "Look for a company name, a full email address or an empty cell where a domain should be. Correct the source value so the same error doesn't return on your next import."
+        },
+        {
+          "title": "Lookup failed",
+          "body": "Retry the affected domain later. [Google Public DNS documentation](https://developers.google.com/speed/public-dns/docs/doh/json) shows how a failed request carries a different status from a successful answer."
+        },
+        {
+          "title": "No matching rule",
+          "body": "If the lookup completed but nothing matched, keep the account in a research group. Check whether the company publishes its technical documentation under another domain before widening your search."
+        }
+      ]
+    },
+    {
+      "id": "outreach",
+      "title": "Write a useful handoff",
+      "body": "Give the next rep a question they can ask without assuming the answer. For an AI governance campaign, split the handoff into an internal note and a customer-facing question.",
+      "items": [
+        {
+          "title": "Account note",
+          "body": "“Domain verification found. Ask IT whether the evaluation went beyond a pilot.” Keep the underlying record with the account research rather than copying a verification token into a sales email."
+        },
+        {
+          "title": "Opening question",
+          "body": "“Who reviews new AI workspaces before staff can put client data into them?” This gives the recipient room to explain a centralized approval process or point you to another department."
+        }
+      ]
+    },
+    {
+      "id": "pricing",
+      "title": "One list or ongoing checks?",
+      "body": "For a single client delivery, the One-Time CSV Pack costs $29 once for 1,000 domains. Paid CSV export preserves your original rows and columns so you can carry the results into Clay or HubSpot.",
+      "items": [
+        {
+          "title": "Track changes",
+          "body": "Pro and Agency include a weekly watchlist. Change alerts report a dropped signal only after two consecutive successful checks find it missing. A timeout doesn't count as a disappearance."
+        },
+        {
+          "title": "Automate repeat batches",
+          "body": "Agency includes an API key for recurring imports. Compare [pricing and plan limits](/pricing/) against your busiest batch as well as your total monthly workload."
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Try your own list",
+      "body": "[Check my domains](#tool)"
+    }
+  ],
+  "faq": [
+    {
+      "question": "Which parts of my file leave the browser?",
+      "answer": "The preview reads your file locally. It sends DNS queries for the names being checked only to dns.google and cloudflare-dns.com. Other columns, such as account owner and deal size, stay in your browser. Read the [list privacy policy](/privacy/) before using client data."
+    },
+    {
+      "question": "Can I group subsidiaries under a parent company?",
+      "answer": "Use your own account hierarchy for that decision. Two subsidiaries can share a corporate domain while buying software separately. Keep the subsidiary ID alongside the parent ID if different reps own those relationships."
+    },
+    {
+      "question": "Why might two checks disagree on the same day?",
+      "answer": "A DNS resolver can reuse an earlier answer until its time to live expires. During a migration, one resolver may have the new value while another still has the previous one. Compare the same hostname and record type before investigating a discrepancy."
+    },
+    {
+      "question": "How do I test a CRM import?",
+      "answer": "Start with a small test group and map the new findings to separate research fields. Look up one known record by its existing CRM ID after import. Confirm that its owner and lifecycle stage haven't changed before applying the mapping to the full file."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "BulkTechStack",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "url": "https://site.example/",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD"
+        }
+      },
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "Which parts of my file leave the browser?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "The preview reads your file locally. It sends DNS queries for the names being checked only to dns.google and cloudflare-dns.com. Other columns, such as account owner and deal size, stay in your browser."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Can I group subsidiaries under a parent company?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Use your own account hierarchy for that decision. Two subsidiaries can share a corporate domain while buying software separately."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "Why might two checks disagree on the same day?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "A DNS resolver can reuse an earlier answer until its time to live expires."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I test a CRM import?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Start with a small test group and map the new findings to separate research fields."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

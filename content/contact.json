@@ -1,0 +1,53 @@
+{
+  "title": "Contact Support | BulkTechStack",
+  "description": "Contact BulkTechStack about a DNS match, a CSV issue, a feature request, billing or account data. Find out what to include without sharing your full list.",
+  "h1": "Contact support",
+  "heroText": "Use this form to write to the owner of BulkTechStack. Include a reply address so the owner can follow up after reviewing your message. There’s no guaranteed response time.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "results",
+      "title": "Results and feature requests",
+      "body": "For a questionable match, share one permitted input domain, the result you saw, its UTC time and what you expected instead. Support can investigate the match but cannot confirm a prospect’s private subscriptions.",
+      "items": [
+        {
+          "title": "Missing feature",
+          "body": "Describe the step you couldn’t complete and give an example of the output you need, using fictional data instead of a client list."
+        }
+      ]
+    },
+    {
+      "id": "account",
+      "title": "Billing and privacy",
+      "body": "For a plan question, name the plan and the allowance you’re asking about. For a charge, include the receipt reference and date, never card details.",
+      "items": [
+        {
+          "title": "Refund or cancellation",
+          "body": "Specify which action you want and check the [refund and cancellation terms](/refunds/)."
+        },
+        {
+          "title": "Data access or deletion",
+          "body": "Identify your account and the data you want to access or remove. The [privacy policy](/privacy/) explains which records the site handles."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "BreadcrumbList",
+    "itemListElement": [
+      {
+        "@type": "ListItem",
+        "position": 1,
+        "name": "BulkTechStack",
+        "item": "https://site.example/"
+      },
+      {
+        "@type": "ListItem",
+        "position": 2,
+        "name": "Contact support",
+        "item": "https://site.example/contact/"
+      }
+    ]
+  }
+}

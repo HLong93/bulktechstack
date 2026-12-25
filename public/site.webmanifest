@@ -1,0 +1,16 @@
+{
+  "name": "BulkTechStack",
+  "short_name": "BulkTechStack",
+  "description": "Check a prospect list for public DNS signals of SaaS and AI tools. Review dated evidence and keep your original CSV rows in place.",
+  "start_url": "/",
+  "display": "browser",
+  "background_color": "#a6efd3",
+  "theme_color": "#a6efd3",
+  "icons": [
+    {
+      "src": "/favicon.svg",
+      "type": "image/svg+xml",
+      "sizes": "any"
+    }
+  ]
+}

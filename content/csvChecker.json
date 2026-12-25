@@ -1,0 +1,142 @@
+{
+  "title": "CSV Tech Stack Checker for Account Lists | BulkTechStack",
+  "description": "Use the CSV tech stack checker to preview SaaS and AI signals from public DNS in original row order. Check up to 10 domains free without signing up.",
+  "h1": "CSV Tech Stack Checker",
+  "heroText": "Use the CSV tech stack checker to find SaaS and AI signals in your account list without losing the original row order. Preview up to 10 domains free, no signup required.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "mapping",
+      "title": "Choose the company domain",
+      "body": "Start with a copy of your account file. If it includes both a company website and a partner website, the domain column you choose determines whose technology signals appear beside each account.",
+      "steps": [
+        {
+          "title": "Read the header",
+          "body": "Suppose your headings are Account ID, Company Domain and Partner Domain. A sample row might read A17, example.com, example.org. Choose Company Domain to check example.com for account A17."
+        },
+        {
+          "title": "Check a second row",
+          "body": "Look for a company you recognize farther down the file. If its entry points to a directory listing or a shared booking site, replace that value with the company's own domain before checking the list."
+        },
+        {
+          "title": "Separate mixed entries",
+          "body": "If a cell contains several brands separated by commas, put each domain on its own line in your working file. Keep the original account ID and add a separate brand column to distinguish the entries."
+        }
+      ]
+    },
+    {
+      "id": "exceptions",
+      "title": "Review flagged rows",
+      "body": "The CSV tech stack checker looks up each unique domain and flags rows that need attention. Use the reason beside a row to decide whether to fix the file or try the lookup again.",
+      "items": [
+        {
+          "title": "Duplicate rows",
+          "body": "A17 and B42 may both point to example.com. Keep both if they represent distinct sales records, but count the shared domain only once when sizing your prospect list."
+        },
+        {
+          "title": "Invalid entry",
+          "body": "A company name such as Example Trading belongs in a name field. Find the corresponding domain in your source records rather than guessing the spelling or ending."
+        },
+        {
+          "title": "No match",
+          "body": "A completed check can return no recognizable signal. Leave the technology field unknown rather than excluding the account from a campaign on that basis."
+        },
+        {
+          "title": "Incomplete lookup",
+          "body": "If the reason indicates a timeout, set that row aside for a later check. Keep the previous observation in your notes until you have a fresh result."
+        }
+      ]
+    },
+    {
+      "id": "evidence",
+      "title": "Read the matched excerpt",
+      "body": "BulkTechStack checks public DNS records, not website code or script signatures. A match includes the record type, an excerpt, a confidence score and the scan time in UTC.",
+      "items": [
+        {
+          "title": "Verification example",
+          "body": "A TXT excerpt containing openai-domain-verification points to a domain verification record. Even a strong match cannot tell you whether employees actively use OpenAI or whether the company pays for it."
+        },
+        {
+          "title": "Mail routing example",
+          "body": "An MX record names a destination for incoming mail. If it points to a security gateway, you may see the gateway provider rather than the service hosting employee inboxes."
+        }
+      ]
+    },
+    {
+      "id": "import",
+      "title": "Match results to accounts",
+      "body": "For a Clay or HubSpot import, use the paid CSV export with your original columns and rows intact. Compare [pricing for larger batches](/pricing/) before preparing the full file.",
+      "steps": [
+        {
+          "title": "Protect the record key",
+          "body": "Open the file with account identifiers formatted as text. If 0042 becomes 42 in a spreadsheet, the import may no longer find the intended record. Compare a few identifiers with your original file before proceeding."
+        },
+        {
+          "title": "Create separate destination fields",
+          "body": "Keep observed signals apart from technologies confirmed by a customer. For example, map the provider name to Observed Vendor and the supporting text to DNS Evidence. Leave any field maintained by the account owner untouched."
+        },
+        {
+          "title": "Test a small import",
+          "body": "Use existing account IDs to match records in your destination. Include one account with a match and one without. Check that the import updates the intended accounts without creating new ones or clearing a populated field."
+        },
+        {
+          "title": "Reconcile the totals",
+          "body": "Compare the destination's updated and skipped records with the rows you sent. Investigate skipped IDs before retrying just those rows, especially if another person edited the account list during the import."
+        }
+      ]
+    },
+    {
+      "id": "return",
+      "title": "Ready with your file?",
+      "body": "[Check my CSV](#tool)"
+    }
+  ],
+  "faq": [
+    {
+      "question": "Do I need to include contact names?",
+      "answer": "No. Remove personal details and private sales notes from your working copy. See [list privacy](/privacy/) for details on handling domain data."
+    },
+    {
+      "question": "What if I only have a list of domains?",
+      "answer": "Paste the list into the [bulk tech stack checker](/) without creating a spreadsheet."
+    },
+    {
+      "question": "Which accounts belong on a weekly watchlist?",
+      "answer": "Start with accounts where a change would prompt a specific follow-up, such as a mail routing change ahead of a security review."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@graph": [
+      {
+        "@type": "SoftwareApplication",
+        "name": "BulkTechStack",
+        "applicationCategory": "BusinessApplication",
+        "operatingSystem": "Web",
+        "offers": {
+          "@type": "Offer",
+          "price": "0",
+          "priceCurrency": "USD",
+          "name": "Free preview"
+        }
+      },
+      {
+        "@type": "BreadcrumbList",
+        "itemListElement": [
+          {
+            "@type": "ListItem",
+            "position": 1,
+            "name": "BulkTechStack",
+            "item": "https://site.example/"
+          },
+          {
+            "@type": "ListItem",
+            "position": 2,
+            "name": "CSV checker",
+            "item": "https://site.example/csv-tech-stack-checker/"
+          }
+        ]
+      }
+    ]
+  }
+}

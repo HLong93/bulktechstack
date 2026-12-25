@@ -1,0 +1,24 @@
+# Site memory
+
+<!-- site-memory/1 -->
+
+What this site's agents (the engineer, its repairs, the designer and the maker) decided and learned, so a mistake fixed once stays fixed.
+Every build, repair and design run reads it first. It is your file: edit, add or delete any line, and add sections of your own.
+One line per entry: `- date · what — why: reason (from where)`.
+An owner decision that relays your words reads `- date · intent — owner's words: "…" — examples, not rules: … — why: …`: your words kept verbatim, the intent in one sentence, and what you named only as an example.
+
+## Owner decisions
+_(none yet)_
+
+## Never do
+_(none yet)_
+
+## Product decisions
+- 2026-12-25 · Option A: No target website HTML requests from browser or server in the MVP. Free and paid checks and watches use only fixed DNS-over-HTTPS resolvers dns.google and cloudflare-dns.com. — why: Avoid browser CORS failures and incompatible arbitrary-host backend requests. (from dijiang:turn_bca80d7cb4744022a621)
+- 2026-12-25 · 同域名只查一次，导出仍按原行号逐条还原不同客户标识。 — why: 名单导回销售系统时必须能核对每条记录，不能以域名去重交表。 (from run_420f9103-9aa-design)
+
+## Open issues
+_(none yet)_
+
+## Lessons
+_(none yet)_

@@ -1,0 +1,28 @@
+{
+  "title": "Service Terms | BulkTechStack",
+  "description": "Read the rules for submitting business domains, interpreting public records and protecting paid account access.",
+  "h1": "Service terms",
+  "heroText": "Only submit lists you have permission to process under the [list privacy policy](/privacy/).",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "use",
+      "title": "Using results in outreach",
+      "body": "Treat a DNS match as a research lead. Verify the relationship independently before claiming a company uses a vendor, and respect opt-outs when contacting prospects."
+    },
+    {
+      "id": "access",
+      "title": "Account and API use",
+      "body": "Keep your API key private and stay within the [limits for your plan](/pricing/). Do not bypass quotas or use the service to disrupt DNS providers."
+    },
+    {
+      "id": "orders",
+      "title": "Paid orders",
+      "body": "Check the billing interval before agreeing to a recurring charge. The [refunds and cancellation policy](/refunds/) explains how to stop renewal or report an undelivered order."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage"
+  }
+}

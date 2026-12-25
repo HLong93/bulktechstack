@@ -1,0 +1,33 @@
+{
+  "title": "Refunds and Cancellation | BulkTechStack",
+  "description": "Find out how to stop a recurring plan or report an undelivered CSV purchase or duplicate charge.",
+  "h1": "Refunds and cancellation",
+  "heroText": "Cancellation stops future renewals. To dispute an earlier charge, request a refund separately through the [support form](/contact/).",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "cancel",
+      "title": "Stop a subscription",
+      "body": "Before your next billing date, send the account email and [plan name](/pricing/) with a request to cancel. A one-time pack has no renewal to stop."
+    },
+    {
+      "id": "refund",
+      "title": "Report a payment issue",
+      "body": "Include the order reference, charge date and what went wrong, without card details or your prospect list. For duplicate charges, identify both transactions.",
+      "items": [
+        {
+          "title": "Missing delivery",
+          "body": "If we cannot provide the purchased service, we refund it."
+        },
+        {
+          "title": "No matching records",
+          "body": "A completed scan may find no vendor signature. If you suspect a lookup error, include the affected domain and UTC time for review."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage"
+  }
+}

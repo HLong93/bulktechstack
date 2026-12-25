@@ -1,0 +1,6 @@
+// The site's own visual recipe, written by the design stage and owned by the
+// site's engineer from then on. PageRenderer links it in every page's <head>.
+// The page's geometry is the platform's layout kit (app/frame.css); the site's
+// look is this recipe and the styles its engineer writes. Rules that fetch,
+// execute or cover the page are not allowed in it.
+export const recipeStyles: string = ":root{--background:#a6efd3;--surface:#ffffff;--surface-alt:#e1f7ef;--text:#102f29;--accent:#006249;--on-accent:#ffffff;--line:#57776e;--radius:16px}body{background:var(--background);color:var(--text);font-family:'Public Sans',sans-serif}h1,h2,h3{font-family:'Barlow',sans-serif;font-weight:700;letter-spacing:-.03em}.ss-tool{background:white;border-radius:var(--radius)}button,textarea,select,input{font:inherit;border-radius:8px;border:2px solid var(--line)}.ss-primary{background:var(--accent);color:white}.ss-primary[aria-disabled=true],button:disabled{background:#aedbcc;color:var(--text)}:is(button,input,textarea,select,a):hover{outline:2px solid var(--accent)}:focus-visible{outline:3px solid var(--text);outline-offset:3px}button:active{background:#102f29;color:white}a{color:#004b38}mark{background:var(--background)}";

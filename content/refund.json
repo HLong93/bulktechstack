@@ -1,0 +1,24 @@
+{
+  "title": "Request a Refund | BulkTechStack",
+  "description": "Find the transaction details to include when requesting a refund for a CSV pack or subscription charge.",
+  "h1": "Request a refund",
+  "heroText": "Read [refunds and cancellation](/refunds/) for the policy that applies to your purchase. If you also want to stop a renewal, say so in your request.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "details",
+      "title": "Identify the charge",
+      "body": "Use the [contact support form](/contact/) to send the purchase date, amount, plan name and order reference from your receipt. Explain what went wrong, including any error message you saw when trying to access your purchase."
+    },
+    {
+      "id": "protect",
+      "title": "Keep payment details private",
+      "body": "Leave out card numbers, security codes and passwords. If your request concerns a failed export, describe the affected batch without sharing your prospect list."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage",
+    "name": "Request a refund"
+  }
+}

@@ -1,0 +1,82 @@
+{
+  "title": "BuiltWith Alternative for Existing Lists | BulkTechStack",
+  "description": "Choose between discovering new prospects and checking DNS evidence for accounts already in your CRM. Test the fit on known domains.",
+  "h1": "BuiltWith alternative for existing lists",
+  "heroText": "If you need new prospects, start with [BuiltWith](https://builtwith.com/), which offers lead lists filtered by technology signals and spend (25 December 2026).",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "discovery",
+      "title": "Where the list starts",
+      "body": "BulkTechStack starts with domains you supply. It checks public DNS on demand rather than searching a global company database.",
+      "table": {
+        "caption": "Choose by the deliverable",
+        "columns": [
+          "Job",
+          "Tool",
+          "Output"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Build a territory list",
+              "BuiltWith",
+              "Exportable leads for your CRM"
+            ],
+            "status": "working",
+            "recordKey": "bw-leads",
+            "evidenceRefs": [
+              "ev_103"
+            ],
+            "observedAt": "2026-12-25",
+            "sourceUrl": "https://builtwith.com/"
+          },
+          {
+            "cells": [
+              "Review named accounts",
+              "BulkTechStack",
+              "Record excerpts beside matches"
+            ],
+            "status": "unconfirmed",
+            "recordKey": "own-preview",
+            "observedAt": "2026-12-25"
+          }
+        ],
+        "lastCheckedAt": "2026-12-25"
+      }
+    },
+    {
+      "id": "benchmark",
+      "title": "Test against known accounts",
+      "body": "Use the [free bulk tech stack checker](/) on a sample where you already know the mail provider.",
+      "steps": [
+        {
+          "title": "Set the expected answer",
+          "body": "Write down the provider confirmed by each account owner before reading the results."
+        },
+        {
+          "title": "Check the mail route",
+          "body": "Compare the MX destination with your notes. A security gateway may receive mail before it reaches the expected mailbox provider."
+        },
+        {
+          "title": "Separate uncertain cases",
+          "body": "Keep timeouts out of the mismatch count. Review [how detection works](/about/) before treating an old verification record as current usage."
+        }
+      ]
+    },
+    {
+      "id": "cost",
+      "title": "Cost per usable account",
+      "body": "Divide the [batch price](/pricing/) by the number of distinct accounts with evidence your reps can use. Exclude repeated contacts at the same company so they do not inflate the apparent return."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "BuiltWith alternative for existing lists",
+    "author": {
+      "@type": "Organization",
+      "name": "BulkTechStack"
+    }
+  }
+}

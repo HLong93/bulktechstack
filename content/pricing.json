@@ -1,0 +1,142 @@
+{
+  "title": "Bulk Tech Stack Checker Pricing | BulkTechStack",
+  "description": "Compare bulk tech stack checker pricing for a single CSV export, recurring account checks and weekly DNS monitoring.",
+  "h1": "Bulk Tech Stack Checker Pricing",
+  "heroText": "Choose by how often your sales team refreshes its account list.",
+  "ctas": [
+    {
+      "label": "Check my list free",
+      "href": "/",
+      "primary": true
+    }
+  ],
+  "sections": [
+    {
+      "id": "plans",
+      "title": "Plans for domain lists",
+      "body": "Paid orders are paused. Try the preview without signing up.",
+      "items": [
+        {
+          "title": "Free · $0",
+          "body": "Preview up to 10 domains. Inspect matched DNS excerpts and see why a row returned no result."
+        },
+        {
+          "title": "One-Time CSV Pack · $29 once",
+          "body": "Keep your original rows and columns in a CSV export. Up to 1,000 domains per batch and 1,000 total, without a subscription."
+        },
+        {
+          "title": "Pro · $49 monthly",
+          "body": "Refresh a recurring prospect list with 5,000 scans per month, up to 5,000 domains per batch and 250 watched domains."
+        },
+        {
+          "title": "Pro · $40.83/month equivalent",
+          "body": "Save 16.7%. Billed $490 yearly for the same Pro limits."
+        },
+        {
+          "title": "Agency · $99 monthly",
+          "body": "Automate client reports with 1 API key, 20,000 scans per month, up to 20,000 domains per batch and 1,000 watched domains."
+        },
+        {
+          "title": "Agency · $82.50/month equivalent",
+          "body": "Save 16.7%. Billed $990 yearly for the same Agency limits."
+        }
+      ]
+    },
+    {
+      "id": "comparison",
+      "title": "Compare delivery options",
+      "body": "Weekly monitoring requires two successful checks without a signal before reporting its removal.",
+      "table": {
+        "caption": "What each plan delivers",
+        "columns": [
+          "Feature",
+          "Free",
+          "Pack",
+          "Pro",
+          "Agency"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Results",
+              "Preview",
+              "CSV",
+              "CSV",
+              "CSV and API"
+            ]
+          },
+          {
+            "cells": [
+              "Weekly alerts",
+              "No",
+              "No",
+              "Yes",
+              "Yes"
+            ]
+          }
+        ]
+      }
+    },
+    {
+      "id": "faq",
+      "title": "Billing questions",
+      "body": "For help identifying a charge, [contact support](/contact/) with your order reference."
+    }
+  ],
+  "faq": [
+    {
+      "question": "When do subscriptions renew?",
+      "answer": "Subscriptions renew at the listed rate for the selected billing period. Scan allowances reset monthly even on annual billing."
+    },
+    {
+      "question": "How do I stop renewal?",
+      "answer": "Request cancellation before the next billing date. Include the email used for the subscription."
+    },
+    {
+      "question": "What if my purchase never arrives?",
+      "answer": "If we cannot deliver the purchase, we refund it. See [refunds and cancellation](/refunds/) for the request details."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "SoftwareApplication",
+    "name": "BulkTechStack",
+    "applicationCategory": "BusinessApplication",
+    "offers": {
+      "@type": "Offer",
+      "price": "0",
+      "priceCurrency": "USD"
+    },
+    "@graph": [
+      {
+        "@type": "FAQPage",
+        "mainEntity": [
+          {
+            "@type": "Question",
+            "name": "When do subscriptions renew?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Subscriptions renew at the listed rate for the selected billing period. Scan allowances reset monthly even on annual billing."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "How do I stop renewal?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "Request cancellation before the next billing date. Include the email used for the subscription."
+            }
+          },
+          {
+            "@type": "Question",
+            "name": "What if my purchase never arrives?",
+            "acceptedAnswer": {
+              "@type": "Answer",
+              "text": "If we cannot deliver the purchase, we refund it. See refunds and cancellation for the request details."
+            }
+          }
+        ]
+      }
+    ]
+  }
+}

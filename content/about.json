@@ -1,0 +1,42 @@
+{
+  "title": "How Detection Works with Public DNS | BulkTechStack",
+  "description": "See which public DNS records inform a match and why a verification record cannot establish active software use.",
+  "h1": "How detection works",
+  "heroText": "BulkTechStack helps sales teams decide which accounts merit a closer look before outreach.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "method",
+      "title": "From domain to evidence",
+      "body": "The [free bulk tech stack checker](/) runs in your browser. Both preview and paid checks use only Google and Cloudflare public DNS resolvers.",
+      "steps": [
+        {
+          "title": "Read public records",
+          "body": "Check TXT, MX, NS and CNAME records plus TXT at _dmarc. Parse SPF for authorized senders and DMARC for mail policy."
+        },
+        {
+          "title": "Match a signature",
+          "body": "A provider-specific verification prefix can link a domain to a service. The confidence score describes the strength of that match, not the probability of active use."
+        },
+        {
+          "title": "Review the row",
+          "body": "Read the record type, matched excerpt and UTC scan timestamp together. A failed lookup leaves the result unknown."
+        }
+      ]
+    },
+    {
+      "id": "scope",
+      "title": "What stays outside",
+      "body": "We do not fetch website pages or execute scripts. A tag installed only through Google Tag Manager can go undetected."
+    },
+    {
+      "id": "owner",
+      "title": "Who runs BulkTechStack",
+      "body": "BulkTechStack is an independent site run by its owner, unaffiliated with the vendors named in results. To challenge a match, [contact support](/contact/) with the domain and expected result."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "AboutPage"
+  }
+}

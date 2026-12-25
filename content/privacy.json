@@ -1,0 +1,28 @@
+{
+  "title": "List Privacy | BulkTechStack",
+  "description": "Understand which domain names leave your browser, what a watchlist needs and how to request deletion.",
+  "h1": "List privacy",
+  "heroText": "For a private prospect list, make a copy with just the domain column. Leave out personal emails, deal notes and customer names.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "queries",
+      "title": "Who receives a lookup",
+      "body": "During preview, your browser sends DNS queries for the selected names to dns.google or cloudflare-dns.com over HTTPS. The resolver can see the requested name and your IP address."
+    },
+    {
+      "id": "processing",
+      "title": "Paid lists and watches",
+      "body": "Paid jobs process submitted rows on our servers to return the enriched file. Weekly watches require stored domains and prior observations to distinguish a change from a failed check."
+    },
+    {
+      "id": "requests",
+      "title": "Your privacy choices",
+      "body": "Optional analytics stay off unless you opt in. Revisit [cookie choices](/cookies/) to withdraw consent or [contact support](/contact/) to request access or deletion using your account email and job reference."
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "WebPage"
+  }
+}

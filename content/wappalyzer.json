@@ -1,0 +1,79 @@
+{
+  "title": "Wappalyzer Alternative for CSV Workflows | BulkTechStack",
+  "description": "Compare CRM connections, watchlist behavior and a CSV import test for teams that need to preserve account IDs.",
+  "h1": "Wappalyzer alternative for CSV workflows",
+  "heroText": "For scheduled CRM sync, [Wappalyzer Business](https://www.wappalyzer.com/pricing) is the closer fit (25 December 2026). Choose BulkTechStack when you want to inspect DNS evidence before importing changes.",
+  "ctas": [],
+  "sections": [
+    {
+      "id": "connections",
+      "title": "How results reach sales",
+      "body": "With a file import, you decide which fields can overwrite existing CRM values.",
+      "table": {
+        "caption": "Connection options by plan",
+        "columns": [
+          "Plan",
+          "Transfer method"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "Wappalyzer Pro",
+              "One CRM connection"
+            ],
+            "status": "working",
+            "recordKey": "wap-pro",
+            "evidenceRefs": [
+              "ev_102"
+            ],
+            "observedAt": "2026-12-25",
+            "sourceUrl": "https://www.wappalyzer.com/pricing"
+          },
+          {
+            "cells": [
+              "BulkTechStack Agency",
+              "CSV or your own API integration"
+            ],
+            "status": "unconfirmed",
+            "recordKey": "agency-transfer",
+            "observedAt": "2026-12-25"
+          }
+        ],
+        "lastCheckedAt": "2026-12-25"
+      }
+    },
+    {
+      "id": "monitoring",
+      "title": "When a signal disappears",
+      "body": "[Wappalyzer Pro](https://www.wappalyzer.com/pricing) lists 100 Watchlist websites (25 December 2026). BulkTechStack [subscription plans](/pricing/) check weekly and require two checks confirming absence before a removal alert, so a timeout alone cannot trigger one."
+    },
+    {
+      "id": "export-test",
+      "title": "Test the account mapping",
+      "body": "Use the [CSV checker](/csv-tech-stack-checker/) to catch row alignment problems before a paid export.",
+      "steps": [
+        {
+          "title": "Repeat a domain",
+          "body": "Give two rows the same company domain but different account IDs. Add a third row with an invalid name."
+        },
+        {
+          "title": "Inspect the preview",
+          "body": "Confirm the duplicate and invalid flags without losing the original order."
+        },
+        {
+          "title": "Stage the import",
+          "body": "In a copy of your destination table, match the exported rows by account ID. Joining on domain alone could assign both results to the same account."
+        }
+      ]
+    }
+  ],
+  "schema": {
+    "@context": "https://schema.org",
+    "@type": "Article",
+    "headline": "Wappalyzer alternative for CSV workflows",
+    "author": {
+      "@type": "Organization",
+      "name": "BulkTechStack"
+    }
+  }
+}
