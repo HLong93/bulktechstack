@@ -1,24 +1,25 @@
 {
-  "title": "Cookies and Analytics Choices | BulkTechStack",
-  "description": "See how to manage optional analytics and use the domain checker without accepting analytics cookies.",
-  "h1": "Cookies and analytics choices",
-  "heroText": "Optional analytics stay off unless you choose to allow them. You can check domains either way.",
+  "title": "Cookie Policy — BulkTechStack",
+  "description": "Cookie Policy for BulkTechStack: data practices, commitments, and how to reach the operator.",
+  "h1": "Cookie Policy",
+  "heroText": "This page states the cookie policy for BulkTechStack. Practices change only after this page is updated.",
   "ctas": [],
   "sections": [
     {
-      "id": "essential",
-      "title": "Essential storage",
-      "body": "Your browser can store your privacy choice so the site can remember it. Clearing site data may also clear that choice."
+      "id": "cookies",
+      "title": "Cookies",
+      "body": "This site uses no non-essential cookies, so no consent banner is required. If analytics or advertising cookies are ever introduced, this policy will be updated first and consent collected as described. To learn which pages help visitors, the live site counts page views and clicks in aggregate. These counts use no cookies, no visitor or session identifier and no storage on your device; individual counts are not linked to each other or to you, and browsers that send Do Not Track or Global Privacy Control are not counted."
     },
     {
-      "id": "choices",
-      "title": "Change your choice",
-      "body": "Reopen cookie preferences to review what each optional tool collects or withdraw consent for future collection. For details about submitted domains, read [list privacy](/privacy/)."
+      "id": "non-affiliation",
+      "title": "Non-Affiliation",
+      "body": "This site is an independent, unofficial reference and is not affiliated with, sponsored by, or endorsed by any product or trademark holder it describes. All trademarks belong to their respective owners."
     }
   ],
   "schema": {
     "@context": "https://schema.org",
     "@type": "WebPage",
-    "name": "Cookies and analytics choices"
+    "name": "Cookie Policy",
+    "dateModified": "2026-12-25"
   }
 }

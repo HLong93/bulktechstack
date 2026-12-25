@@ -2,12 +2,12 @@
 import {useState} from 'react';
 import {ToolFrame} from '../Layout';
 import {prepare,download,parseList,Sheet} from './lists';
-const signals=[['Google Workspace','aspmx.l.google.com'],['Microsoft 365','mail.protection.outlook.com'],['Cloudflare','cloudflare.com'],['Shopify','myshopify.com'],['WordPress','wp-content/'],['HubSpot','hubspot'],['Google Tag Manager','googletagmanager.com'],['Salesforce','salesforce.com'],['Stripe','js.stripe.com'],['Google Analytics','google-analytics.com'],['Vercel','vercel-dns.com']];
+const signals=[['Google Workspace','aspmx.l.google.com'],['Microsoft 365','mail.protection.outlook.com'],['Cloudflare','cloudflare.com'],['Shopify','myshopify.com'],['HubSpot','hubspot'],['Salesforce','salesforce.com'],['Vercel','vercel-dns.com']];
 async function inspect(h:string){
  const evidence:string[]=[],failed:string[]=[];
- await Promise.all(['MX','CNAME','TXT','NS','HTML'].map(async type=>{try{
- const web=type==='HTML';const r=await fetch(web?`https://${h}/`:`https://dns.google/resolve?name=${h}&type=${type}`,{credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4200)});
- if(!r.ok)throw Error();let source='';if(web)source=await r.text();else{const dns=await r.json();if(dns.Status!==0)throw Error();source=(dns.Answer||[]).map((x:{data:string})=>x.data).join(' ')}
+ await Promise.all(['MX','CNAME','TXT','NS'].map(async type=>{try{
+ const r=await fetch(`https://dns.google/resolve?name=${h}&type=${type}`,{redirect:'error',credentials:'omit',referrerPolicy:'no-referrer',signal:AbortSignal.timeout(4200)});
+ if(!r.ok)throw Error();const dns=await r.json();if(dns.Status!==0)throw Error();const source=(dns.Answer||[]).map((x:{data:string})=>x.data).join(' ')
  for(const [tech,marker] of signals)if(source.toLowerCase().includes(marker))evidence.push(`${tech} · ${type}: ${marker} (${type==='TXT'?'low':'medium'})`);
  }catch{failed.push(type)}}));
  return [evidence.length?'Match':failed.length?'Inconclusive':'No signal',evidence.join('; '),failed.join(', '),new Date().toISOString()];

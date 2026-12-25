@@ -11,7 +11,7 @@ An owner decision that relays your words reads `- date · intent — owner's wor
 _(none yet)_
 
 ## Never do
-_(none yet)_
+- 2026-12-25 · Do not fetch submitted websites or follow resolver redirects to them in either checker. — why: The owner requires fixed DNS endpoints only; arbitrary HTML requests caused CORS and backend failures. (from run_96e1c8ec-202)
 
 ## Product decisions
 - 2026-12-25 · Option A: No target website HTML requests from browser or server in the MVP. Free and paid checks and watches use only fixed DNS-over-HTTPS resolvers dns.google and cloudflare-dns.com. — why: Avoid browser CORS failures and incompatible arbitrary-host backend requests. (from dijiang:turn_bca80d7cb4744022a621)
