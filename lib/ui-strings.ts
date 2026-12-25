@@ -17,6 +17,7 @@
 
 /** Every string the site's code uses, in the primary language. */
 const primary = {
+  checkList: "Check a list",
   brand: "BulkTechStack", skip: "Skip to content", paused: "Orders paused", start: "Start free",
   // toolStart: "Start",
   // toolErrorTooLarge: "This file is over {limit}. Trim it or pick a smaller one.",

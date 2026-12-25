@@ -44,12 +44,12 @@
   --radius-control: var(--radius-control);
 }
 /* Section already sits inside the page container. */
-#main .ss-container > .ss-section > .ss-container {width:100%;max-width:none;padding-inline:0}
+#main .ss-container > .ss-section > .ss-container {width:100%;max-width:none;padding-inline:0;grid-column:1}
 #main .ss-section .ss-head {text-wrap:pretty}
 #main .ss-section .ss-head h2 {text-wrap:balance}
 #main [data-tool-output] progress {width:100%;accent-color:var(--accent)}
 #main [data-tool-output] td {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#main .ss-section.ss-lines {--gutter:0px}
+#main .ss-section.ss-lines {grid-template-columns:minmax(0,1fr)}
 #main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {background:var(--accent);color:white;border-color:var(--accent);padding:12px 24px;font-weight:700;cursor:pointer}
 #main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):hover {background:#004d39}
 #main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):active {background:#102f29}
