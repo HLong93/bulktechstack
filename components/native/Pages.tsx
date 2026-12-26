@@ -13,7 +13,7 @@ function RowRejoinDiagram(){return <svg className="bts-diagram" viewBox="0 0 360
 <rect width="102" height="50" rx="6" fill="var(--secondary-soft)" stroke="var(--secondary-line)"/><text x="10" y="20">{id}</text><text x="10" y="38">stripe.com</text>
 <path d={'M51 50V60H'+(162-i*111)+'V74'} fill="none" stroke="var(--secondary)"/>
 <path d={'M'+(162-i*111)+' 126V140H51V154'} fill="none" stroke="var(--accent)"/>
-<rect y="154" width="102" height="57" rx="6" fill="var(--accent-soft)" stroke="var(--accent-line)"/><text x="10" y="177">{id}</text><text x="10" y="197">14:05 UTC</text></g>)}
+<rect y="154" width="102" height="57" rx="6" fill="var(--accent-soft)" stroke="var(--accent-line)"/><text x="10" y="177">{id}</text><text x="10" y="197">Same UTC</text></g>)}
 <rect x="48" y="110" width="264" height="52" rx="8" fill="var(--text)"/><text x="180" y="141" textAnchor="middle" fill="white">1 DoH lookup · stripe.com</text><text x="18" y="271">CSV output · 3 rows · example time</text></svg>}
 function PricingTiersSection(){const paused=<><strong>Coming soon</strong><a className="ss-secondary" href="/contact/?topic=launch">Notify me at launch</a></>;return <Plans periods={{month:'Monthly',year:'Yearly · 2 mo free'}}>
 <PlanCard name="Free" price="$0" terms="No account required" features={['Preview up to 10 domains','Inspect matched DNS excerpts and see why a row returned no result.']} action={<a className="ss-primary" href="/#tool">Start free</a>}/>
