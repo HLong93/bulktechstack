@@ -47,7 +47,7 @@ function PageContent({content:c,children,route}:Props & {children?:ReactNode}){
  {pricing&&<Wave.PricingSampleBand/>}
  {home&&<><Wave.BentoBand/><Wave.SignalBuyerMatrix/><Wave.WorkflowEvidenceSplit/><Wave.HonestyAndExceptionsGrid/><Wave.OutboundHandoffShowcase/><Wave.HomePricingSnapshot/></>}
  {c.faq?.length?<Section id="faq" title={faq?.title??'Frequently asked questions'} lead={faq?.body&&inline(faq.body)}><Faq items={c.faq.map(f=>({...f,answer:answer(f.answer)}))}/></Section>:null}
- {(closing||pricing||tool)&&<Closing id="return" title={closing?.title??'Check your first list free'}  action={<a className="ss-primary" href={tool?'#tool':'/#tool'}>{t.checkList}</a>}/>}
+ {(closing||pricing||tool)&&<Closing id="return" line={home?"Paste domains or upload a CSV. No account required.":undefined} title={home?"Check your first 10 domains free":closing?.title??'Check your first list free'}  action={<a className="ss-primary" href={tool?'#tool':'/#tool'}>{t.checkList}</a>}/>}
  </>}
 export function Contact(p:Props){return <Page {...p}><Cards><Support/><aside className="ss-flow">{p.content.sections.map(s=><article key={s.id} id={s.id} className="wave-panel"><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}</aside></Cards></Page>}
 export function About(p:Props){return <Page {...p}><Cards className="wave-stats">{[['68','Vendor rules'],['2','Email policies'],['0','Website fetches'],['2','Public resolvers']].map(([n,label])=><div className="wave-panel" key={label}><strong className="wave-stat">{n}</strong>{label}</div>)}</Cards><a className="ss-primary" href="/#tool">Check your list</a></Page>}

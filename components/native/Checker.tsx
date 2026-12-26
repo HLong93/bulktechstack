@@ -89,7 +89,7 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
  {(err||warning)&&<p className="bts-alert" role="alert">{err||warning}</p>}
  <small>Google Public DNS (fallback: Cloudflare) checks up to 10 unique domains. Other fields stay local.</small>
  <div className="bts-actions"><button type="submit" data-jtbd-action="check-domains" className={reviewed?'ss-secondary':'ss-primary bts-primary'} data-tool-primary="" data-primary="" disabled={busy||reading} onClick={()=>run()}>{busy?'Checking…':reviewed?`Run again (${batch.length})`:'Check my domains'}</button>
- {reviewed&&<button className="bts-link" disabled={busy} onClick={clear}>Clear list &amp; start over</button>}</div></div>} result={<div className="bts-pane" data-tool-output="" data-state={busy?'working':reviewed?'complete':'empty'}>
+ {reviewed&&<button className="bts-link bts-text-link" disabled={busy} onClick={clear}>Clear list &amp; start over</button>}</div></div>} result={<div className="bts-pane" data-tool-output="" data-state={busy?'working':reviewed?'complete':'empty'}>
  {!reviewed&&!busy&&<Example csv={csv} live={()=>{clear();setText(sampleDomains);isSample(true);run(pasted(sampleDomains))}} disabled={reading||!!file||!!text.trim()}/>}
  {(busy||reviewed)&&<div className="bts-stats"><strong role="status">{busy?`Checking public DNS: ${progress}/${batch.length}`:done?`${sample?'Sample check':'Last check'}: ${done} unique domains`:reviewed?`All ${sheet.rows.length} rows invalid · no DNS requests sent. Correct the domains and retry.`:input?.rows.length?`${input.rows.length} rows · ${current.unique.length} unique domains`:'CSV preview · original rows + dated evidence'}</strong>
  {reviewed&&!busy&&<><span className="bts-pill">{done} checked</span><span className="bts-pill" data-tone="green">{matched} matched</span>
@@ -97,7 +97,7 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
  </div>}
  {busy&&<progress aria-label="Checked domains" value={progress} max={batch.length}/>}
  {reviewed&&!busy&&<><div className="bts-toolbar"><input type="search" aria-label="Filter rows" placeholder="Filter rows" value={filter} onChange={e=>find(e.target.value)}/><button data-shipsite-export="csv" className="ss-primary bts-primary bts-export" disabled={!visible.length} onClick={async()=>{try{await download([headers,...visible.map(x=>x.r)],sample?'sample-preview.csv':'preview.csv');reset()}catch{error('Allow downloads and try again.')}}}>Download preview CSV</button></div>
- <div className="bts-filters">{Object.entries(labels).map(([key,label])=><button key={key} data-cat={key} aria-pressed={category===key} onClick={()=>select(key)}>{label}</button>)}</div>
+ <div className="bts-filters">{Object.entries(labels).map(([key,label])=><button className="bts-cat-btn" key={key} data-cat={key} aria-pressed={category===key} onClick={()=>select(key)}>{label}</button>)}</div>
  <strong aria-live="polite">Showing {visible.length} rows · {visible.reduce((n,v)=>n+v.chips.length,0)} {category==='all'?'vendor':labels[category]} matches</strong>
  <div className="ss-scroll"><table className="bts-results" aria-label="Domain preview results">
  <thead><tr><th>Domain</th><th>Status</th><th>Detected Stack</th><th>Checked (UTC)</th></tr></thead>
@@ -112,8 +112,8 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
     <td><span className="bts-pill" data-tone={tone}>{status}</span><div className="bts-badges">{policy&&<code>{policy}</code>}{spf&&<code>SPF</code>}</div>{failed&&<span className="bts-meta">Unavailable: {failed}</span>}</td>
     <td className="bts-col-signals"><div className="bts-chips">{shown.map(v=><span className="bts-chip" key={v.vendor} data-cat={v.category}>{v.vendor} · {Array.from(v.types,([type,n])=>type+(n>1?' ×'+n:'')).join(', ')}</span>)}{other>0&&<span className="bts-other">+{other} other vendors</span>}{!chips.length&&'—'}</div>
     {!!records.length&&<button className="bts-inspect-btn" aria-expanded={open} onClick={()=>toggle(r[0])}>{open?'Hide':`${chips.length>shown.length?`+${chips.length-shown.length} more · `:''}Inspect`} {records.length} raw DNS records</button>}</td>
-    <td>{utc?<time title={utc} dateTime={utc}>{utc.slice(11,19)}<span className="bts-meta">{utc.slice(0,10)}</span></time>:'—'}</td>
-   </tr>{open&&<tr className="bts-inspector-row"><td colSpan={4}><Inspector records={records} close={()=>toggle(r[0])}/></td></tr>}</Fragment>
+    <td>{utc?<time dateTime={utc}>{new Date(utc).toLocaleDateString('en-US',{timeZone:'UTC',dateStyle:'medium'})} at {utc.slice(11,19)} UTC</time>:'—'}</td>
+   </tr>{open&&<tr className="bts-inspector-row"><td colSpan={4}><Inspector host={host} records={records} close={()=>toggle(r[0])}/></td></tr>}</Fragment>
  })}</tbody></table></div>
  {!visible.length&&<span>No rows match this filter.</span>}</>}
  {!busy&&!reading&&!err&&rows.length>0&&Object.values(results).some(([status])=>status==='Match'||status==='No signal')&&<p>Was this preview useful? <a href="/contact/">Share feedback</a> without sending your list.</p>}
@@ -135,10 +135,11 @@ function classify(name:string){
  return 'workspace';
 }
 type Packet={type:string,value:string,confidence:string,vendor:string};
+const intentOrder = ['ai','crm','security','cloud','workspace'];
 function groupSignals(host:string,raw:string){
  const policy=/DMARC\s+(p=(?:reject|quarantine|none))/i.exec(raw)?.[1];
  let spf=false;
- const groups=new Map<string,{vendor:string,category:string,types:Map<string,number>,self:boolean}>();
+ const groups=new Map<string,{vendor:string,category:string,types:Map<string,number>,strength:number,self:boolean}>();
  const records:Packet[]=[];
  for(const part of raw.split(/(?<=\((?:high|medium|low)\)); /)){
    const hit=/^(.+?) · ([^:]+): ([\s\S]*) \((high|medium|low)\)$/.exec(part);
@@ -148,17 +149,20 @@ function groupSignals(host:string,raw:string){
    const isPolicy=/^DMARC|^SPF$/i.test(vendor);
    if(vendor==='SPF')spf=true;
    if(isPolicy)continue;
-   const group=groups.get(vendor)??{vendor,category:classify(vendor),types:new Map<string,number>(),self:host.split('.')[0]===vendor.toLowerCase()};
+   const group=groups.get(vendor)??{vendor,category:classify(vendor),types:new Map<string,number>(),strength:0,self:host.toLowerCase().split('.')[0]===vendor.toLowerCase()};
+   group.strength=Math.max(group.strength,['low','medium','high'].indexOf(confidence));
    group.types.set(type,(group.types.get(type)||0)+1);groups.set(vendor,group);
  }
- return {records,policy,spf,vendors:Array.from(groups.values()).sort((a,b)=>Number(a.self)-Number(b.self))};
+ return {records,policy,spf,vendors:Array.from(groups.values()).sort((a,b)=>
+   Number(a.self)-Number(b.self) || intentOrder.indexOf(a.category)-intentOrder.indexOf(b.category) ||
+   b.strength-a.strength || a.vendor.localeCompare(b.vendor))};
 }
-function Inspector({records,close}:{records:Packet[],close:()=>void}){
+function Inspector({host,records,close}:{host:string,records:Packet[],close:()=>void}){
  const [tab,choose]=useState('All'),[copied,mark]=useState(-1);
- return <div className="bts-packet-drawer"><div className="bts-between"><strong>DNS Packet Inspector</strong><button onClick={close}>Close</button></div>
- <div className="bts-tabs">{['All','TXT','MX','NS','CNAME','_dmarc'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>choose(t)}>{t} ({records.filter(r=>t==='All'||r.type===t).length})</button>)}</div>
+ return <div className="bts-packet-drawer"><div className="bts-packet-head"><div className="bts-between"><strong>DNS Packet Inspector · {host} · {records.length} records</strong><button onClick={close}>Close</button></div>
+ <div className="bts-tabs">{['All','TXT','MX','NS','CNAME','_dmarc'].map(t=><button key={t} aria-pressed={tab===t} onClick={()=>choose(t)}>{t} ({records.filter(r=>t==='All'||r.type===t).length})</button>)}</div></div>
  <small>Matched excerpts · confidence per signal</small>
- {records.map(({vendor,type,value,confidence},i)=>(tab==='All'||type===tab)&&<div key={i} className="bts-record"><span>{type}</span><div><b>{vendor} · {confidence}</b><code title={value}>{value}</code></div><button onClick={async()=>{try{await navigator.clipboard.writeText(value);mark(i)}catch{mark(-2)}}}>{copied===i?'Copied':'Copy'}</button></div>)}
+ {records.map(({vendor,type,value,confidence},i)=>(tab==='All'||type===tab)&&<div key={i} className="bts-record"><span>{type}</span><div className="bts-record-data"><b>{vendor} · {confidence}</b><code title={value}>{value}</code></div><button onClick={async()=>{try{await navigator.clipboard.writeText(value);mark(i)}catch{mark(-2)}}}>{copied===i?'Copied':'Copy'}</button></div>)}
  {copied===-2&&<span role="alert">Clipboard unavailable. Select the excerpt to copy.</span>}</div>
 }
 const sampleHeader=['ID','Company','Owner','ARR','host'];
@@ -166,10 +170,10 @@ const accounts=[['A21','Stripe','Sam','$24k','stripe.com'],['B31','Linear','Alex
 function Example({csv,live,disabled}:{csv:boolean,live:()=>void,disabled:boolean}){
  const domains=['acme-cloud.io','northstar.dev','atlas.studio','acme-cloud.io'];
  const vendors=['Google Workspace','OpenAI','Jamf','Google Workspace'];
- return <><div className="bts-example-title"><strong>Example output preview</strong><div>{csv?'RevOps CSV · Original columns kept, DNS signals appended':'4 rows · 3 unique domains · Illustrative DNS evidence'}</div></div>
+ return <><div className="bts-example-title"><div className="bts-between"><strong>Example output preview</strong>{!csv&&!disabled&&<button type="button" className="bts-live" data-shipsite-example="" onClick={live}>Run live on 5 domains</button>}</div><div>{csv?'RevOps CSV · Original columns kept, DNS signals appended':'4 rows · 3 unique domains · Illustrative DNS evidence'}</div></div>
  <div className="ss-scroll"><table className="bts-specimen"><thead><tr><th>Row / ID</th>{csv?<><th>Company</th><th>Owner</th><th>ARR</th><th>host</th></>:<><th>Domain</th><th>Status</th></>}<th>{csv?'DNS signals':'Detected Stack'}</th></tr></thead>
  <tbody>{accounts.map(([id,...fields],i)=><tr key={i}><td>{i+1} / {!csv&&i===3?'D48':id}</td>{csv?fields.map((v,j)=><td key={j}>{v}</td>):<><td>{domains[i]}</td><td>{i===3?'Dup → 1 lookup':'Match'}</td></>}<td><span className="bts-chip" data-cat={classify(vendors[i])}>{vendors[i]} · {i===0||i===3?'MX ×5':'TXT'}</span></td></tr>)}</tbody></table></div>
  <div className="bts-legend">{Object.entries(labels).slice(1).map(([key,name])=><span key={key} data-cat={key}>{name}</span>)}</div>
- <div className="bts-packet-drawer"><strong>A21 · {csv?accounts[0][4]:domains[0]}</strong><code>MX · 1 aspmx.l.google.com. · high</code></div>
- {!csv&&!disabled&&<button type="button" className="ss-secondary" data-shipsite-example="" onClick={live}>Run live on 5 domains</button>}</>
+ <div className="bts-packet-drawer bts-excerpt"><strong>A21 · {csv?accounts[0][4]:domains[0]}</strong><code>MX · 1 aspmx.l.google.com. · high</code></div>
+ </>
 }
