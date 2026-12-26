@@ -2,13 +2,13 @@
   "title": "BuiltWith Alternative for Existing Lists | BulkTechStack",
   "description": "Choose between discovering new prospects and checking DNS evidence for accounts already in your CRM. Test the fit on known domains.",
   "h1": "BuiltWith alternative for existing lists",
-  "heroText": "If you need new prospects, start with [BuiltWith](https://builtwith.com/), which offers lead lists filtered by technology signals and spend (25 December 2026).",
+  "heroText": "Use BuiltWith to discover new prospects. Already have account domains? [Check your list in BulkTechStack](/#tool) for public DNS evidence.",
   "ctas": [],
   "sections": [
     {
       "id": "discovery",
       "title": "Where the list starts",
-      "body": "BulkTechStack starts with domains you supply. It checks public DNS on demand rather than searching a global company database.",
+      "body": "BulkTechStack starts with domains you supply. It checks public DNS on demand rather than searching a global company database. If you want to find online stores that use a particular platform, start with the technology and narrow the results to your market. If you already have a renewal list, start with each customer’s domain and decide what evidence would justify updating that account.",
       "table": {
         "caption": "Choose by the deliverable",
         "columns": [
@@ -28,8 +28,8 @@
             "evidenceRefs": [
               "ev_103"
             ],
-            "observedAt": "2026-12-25",
-            "sourceUrl": "https://builtwith.com/"
+            "observedAt": "2026-12-26",
+            "sourceUrl": "https://builtwith.com/lead-generation"
           },
           {
             "cells": [
@@ -39,11 +39,45 @@
             ],
             "status": "unconfirmed",
             "recordKey": "own-preview",
-            "observedAt": "2026-12-25"
+            "observedAt": "2026-12-26"
           }
         ],
-        "lastCheckedAt": "2026-12-25"
+        "lastCheckedAt": "2026-12-26"
       }
+    },
+    {
+      "id": "inputs",
+      "title": "What goes in and what comes back",
+      "body": "We checked [BuiltWith’s lead generation features](https://builtwith.com/lead-generation) on December 26, 2026. BuiltWith describes filtering technology reports by criteria such as traffic ranking and technology spend. You can also search homepage phrases, narrow the list by location or technology and export the results. A site that meets those filters is a prospect to research, not confirmation that a specific team has a budget or an active contract.",
+      "steps": [
+        {
+          "title": "Start with domains you know",
+          "body": "BulkTechStack takes pasted domains or a CSV rather than a market segment. The free preview checks up to ten unique domains. It returns rows with public record excerpts for matched signals, so you can see why a vendor name appeared. It won’t find additional companies outside your input."
+        },
+        {
+          "title": "Decide which evidence matters",
+          "body": "For a question about an analytics script on a checkout page, DNS alone is the wrong test. BulkTechStack never visits the target website. It checks public TXT, MX, NS and CNAME records and the DMARC policy. A verification token can remain after a trial ends, and a service can run without publishing a recognizable token."
+        }
+      ]
+    },
+    {
+      "id": "example",
+      "title": "A real MX result from the homepage example",
+      "body": "[Open the editable homepage example](/#tool) and choose Run live on 5 domains. One of those domains is stripe.com. Here is what the checker returned for that domain on December 26, 2026 at 08:43 UTC. Your run may differ.",
+      "steps": [
+        {
+          "title": "stripe.com · MX excerpt",
+          "body": "10 aspmx.l.google.com. — The checker labeled this match Google Workspace. MX records tell sending servers where to deliver incoming mail. The number 10 is a preference value, not a confidence score. Senders normally try hosts with lower numbers first."
+        },
+        {
+          "title": "What to put in the account note",
+          "body": "“Observed a Google mail exchanger for stripe.com” is supported by the record. “Stripe employees use Gmail” goes beyond the evidence. The exchanger can pass messages onward, and this lookup reveals neither individual inboxes nor the number of paid seats."
+        },
+        {
+          "title": "What the timestamp means",
+          "body": "The UTC time records when we checked, not when an administrator changed the configuration. A public resolver may return a cached answer. Even if a later run shows a different route, the two observations do not establish the exact time of a migration."
+        }
+      ]
     },
     {
       "id": "benchmark",
@@ -52,11 +86,11 @@
       "steps": [
         {
           "title": "Set the expected answer",
-          "body": "Write down the provider confirmed by each account owner before reading the results."
+          "body": "Write down the provider confirmed by each account owner before reading the results. Record the exact domain and whether the owner means the inbound gateway or the service hosting employee inboxes. A parent company and a recently acquired brand may still receive mail through different systems."
         },
         {
           "title": "Check the mail route",
-          "body": "Compare the MX destination with your notes. A security gateway may receive mail before it reaches the expected mailbox provider."
+          "body": "Compare the MX destination with your notes. A security gateway may receive mail before it reaches the expected mailbox provider. Suppose the owner confirms Microsoft 365 mailboxes but the MX points to Mimecast. Both can be correct if Mimecast filters messages before forwarding them to Microsoft. Ask who accepts mail first rather than replacing the mailbox field."
         },
         {
           "title": "Separate uncertain cases",
@@ -65,9 +99,43 @@
       ]
     },
     {
+      "id": "outcomes",
+      "title": "Three results that need different follow-up",
+      "body": "Keep the expected provider, observed route and review status in separate columns. That way a later check can update the evidence without erasing a verified account detail.",
+      "steps": [
+        {
+          "title": "Mismatch: a different route appears",
+          "body": "Confirm that you checked the domain after the @ in the customer’s address, not just the marketing website. Review all MX destinations and ask the mail administrator about forwarding, gateways or a staged migration. Keep the discrepancy open until someone can explain the route."
+        },
+        {
+          "title": "No match: the query completed",
+          "body": "A successful lookup may return no recognizable provider. A custom mail hostname, for example, may hide the service behind it. Mark the provider unknown and ask for confirmation. Unknown does not mean the account does not use the product."
+        },
+        {
+          "title": "Failed query: evidence is missing",
+          "body": "Check the spelling and retry the affected domain later. If the MX query failed, a successful TXT match does not fill that gap. Keep the failure out of both the match and mismatch totals and note the retry time."
+        }
+      ]
+    },
+    {
+      "id": "replace",
+      "title": "Replace the example with your accounts",
+      "body": "Return to the [bulk checker input](/#domains). Replace the example with one public domain per line, or choose a UTF-8 CSV and verify the domain column. Keep an account ID in the file if several rows share a domain. The browser reads the CSV locally and sends DNS questions to Google Public DNS or Cloudflare, not your entire spreadsheet.",
+      "steps": [
+        {
+          "title": "Review before exporting",
+          "body": "Choose Check my domains, then inspect a result. Read the public record type, destination or token and UTC observation together. An SPF entry names an authorized sender, for instance, so it should not replace the inbound route you read from MX."
+        },
+        {
+          "title": "Join by account ID",
+          "body": "Download the preview CSV and compare its rows with the original list. A shared domain is checked once, but each original row keeps its place. Use the ID to attach evidence to the right account and leave confirmed provider fields untouched until review."
+        }
+      ]
+    },
+    {
       "id": "cost",
       "title": "Cost per usable account",
-      "body": "Divide the [batch price](/pricing/) by the number of distinct accounts with evidence your reps can use. Exclude repeated contacts at the same company so they do not inflate the apparent return."
+      "body": "Divide the [batch price](/pricing/) by the number of distinct accounts with evidence your reps can use. Exclude repeated contacts at the same company so they do not inflate the apparent return. For example, if eight contacts represent three companies and only two companies have usable evidence, divide by two, not eight. If none qualify, revisit the signal you chose before scaling up."
     }
   ],
   "schema": {
