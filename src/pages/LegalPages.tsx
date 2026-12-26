@@ -24,25 +24,26 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   privacy: {
     title: 'Privacy Policy',
     summary:
-      'BulkTechStack runs DNS lookups directly inside your browser. Domain lists and uploaded CSV files are not transmitted to or stored on BulkTechStack servers.',
-    updated: 'Updated December 2026',
+      'BulkTechStack resolves public DNS records directly inside your browser. Domain lists and uploaded CSV files are never transmitted to or stored on BulkTechStack servers.',
+    updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Browser-local processing',
         paragraphs: [
-          'When you inspect domains or load a CSV file, parsing, deduplication, signal matching, outreach drafting, and PNG brief rendering execute locally in browser memory.',
-          'To resolve public DNS records, your browser connects directly to fixed public DNS-over-HTTPS (DoH) endpoints: dns.google and cloudflare-dns.com. Those requests are made with credentials omitted and without referrer headers, and are governed by each resolver operator’s respective privacy terms.',
+          'When you inspect domains or load a CSV file, parsing, deduplication, signal matching, outreach drafting, and PNG brief rendering execute strictly in browser memory.',
+          'To resolve public DNS records, your browser connects directly to two fixed DNS-over-HTTPS (DoH) endpoints enforced by Content-Security-Policy: dns.google and cloudflare-dns.com. Requests omit credentials and referrer headers, and are governed by each resolver operator’s privacy terms.',
         ],
       },
       {
         heading: 'Local browser storage',
         paragraphs: [
-          'We store a small set of functional preferences in your browser localStorage so the interface remembers your choices across visits:',
+          'We store a minimal set of functional preferences in your browser localStorage so your workspace persists across visits:',
         ],
         bullets: [
-          'bts_theme — saves your Obsidian or Daylight interface theme.',
-          'bts_audio_enabled — stores whether optional Web Audio telemetry pings are muted or enabled (muted by default).',
-          'bts_support_drafts — stores drafts you explicitly compose on the Contact page while no remote form backend is active.',
+          'bts_theme — saves your Carbon Observatory (obsidian) or Archival Drafting Lab (daylight) theme.',
+          'bts_audio_enabled — stores whether optional Web Audio telemetry cues are enabled (muted by default).',
+          'bts_snapshots_v2 — stores up to 15 local scan snapshots you save or run so you can compare stack drift over time.',
+          'bts_support_drafts — stores contact drafts you compose locally while no remote form backend is active.',
         ],
       },
       {
@@ -52,7 +53,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
         ],
       },
       {
-        heading: 'Questions & requests',
+        heading: 'Questions and requests',
         paragraphs: [
           'If you email hello@bulktechstack.com directly, we use your message solely to respond to your inquiry or record a requested launch notification.',
         ],
@@ -62,20 +63,20 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   terms: {
     title: 'Terms of Service',
     summary:
-      'Practical rules for using BulkTechStack’s DNS-over-HTTPS observatory, CSV studio, and exported intelligence briefs.',
-    updated: 'Updated December 2026',
+      'Practical rules for using BulkTechStack’s DNS-over-HTTPS observatory, CSV studio, and exported intelligence plates.',
+    updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Scope of the service',
         paragraphs: [
-          'BulkTechStack provides read-only inspection of publicly published DNS records (MX, CNAME, TXT, NS, and _dmarc TXT) to highlight likely B2B vendor fingerprints and email authentication policies.',
+          'BulkTechStack provides read-only inspection of publicly published DNS records (TXT, MX, _dmarc TXT, NS, and subdomain CNAME) to highlight likely B2B vendor fingerprints and email authentication policies.',
           'All named vendors remain the trademarks of their respective owners. BulkTechStack is independent of, and not endorsed by or affiliated with, any vendor listed in the catalog.',
         ],
       },
       {
-        heading: 'Accuracy & verification',
+        heading: 'Accuracy and verification',
         paragraphs: [
-          'Public DNS records can change at any time, reflect legacy configurations, or fail to capture personal seats and client-side scripts. Always treat detected signals as research indicators rather than guaranteed proof of active paid subscriptions.',
+          'Public DNS records can change at any time, reflect legacy configurations, or omit personal seats and client-side scripts. Always treat detected signals as research indicators rather than guaranteed proof of active paid subscriptions.',
         ],
       },
       {
@@ -85,7 +86,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
         ],
       },
       {
-        heading: 'Paid plans & availability',
+        heading: 'Paid plans and availability',
         paragraphs: [
           'Paid checkout for CSV Pack, Pro, and Agency is currently paused pending launch billing completion. Any pricing displayed on the Pricing page reflects planned launch tiers and may be revised before billing opens.',
         ],
@@ -96,7 +97,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
     title: 'Refund Policy',
     summary:
       'Clear refund commitments for future CSV Pack purchases and recurring Pro or Agency subscriptions.',
-    updated: 'Updated December 2026',
+    updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Current checkout status',
@@ -107,7 +108,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Undelivered or duplicate charges',
         paragraphs: [
-          'Once paid plans open, any duplicate charge, billing error, or paid CSV Pack / subscription that cannot be delivered or provisioned promptly qualifies for a full refund to the original payment method.',
+          'Once paid plans open, any duplicate charge, billing error, or paid CSV Pack or subscription that cannot be delivered or provisioned promptly qualifies for a full refund to the original payment method.',
         ],
       },
       {
@@ -117,7 +118,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
         ],
       },
       {
-        heading: 'Subscriptions & cancellations',
+        heading: 'Subscriptions and cancellations',
         paragraphs: [
           'Monthly and yearly subscriptions (Pro and Agency) can be canceled at any time prior to the next renewal date to stop future billing. Access continues through the end of the already-paid billing window. Contact hello@bulktechstack.com with your invoice number for any billing correction.',
         ],
@@ -126,9 +127,8 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   },
   cookies: {
     title: 'Cookie Notice',
-    summary:
-      'BulkTechStack sets zero advertising, analytics, or cross-site tracking cookies.',
-    updated: 'Updated December 2026',
+    summary: 'BulkTechStack sets zero advertising, analytics, or cross-site tracking cookies.',
+    updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Zero tracking cookies',
@@ -139,11 +139,12 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Essential browser storage',
         paragraphs: [
-          'Instead of cookies, BulkTechStack uses browser localStorage strictly to keep your local interface preferences intact:',
+          'Instead of cookies, BulkTechStack uses browser localStorage strictly to keep your local interface preferences and scan snapshots intact:',
         ],
         bullets: [
-          'bts_theme — Obsidian dark mode (default) or Daylight blueprint mode.',
+          'bts_theme — Carbon Observatory dark mode (default) or Archival Drafting Lab light mode.',
           'bts_audio_enabled — optional telemetry ping state (muted by default).',
+          'bts_snapshots_v2 — local scan snapshots for offline recall and stack-drift diffing.',
           'bts_support_drafts — local-only drafts saved when you submit the Contact form.',
         ],
       },
@@ -176,10 +177,10 @@ export function LegalPage({ kind, onNavigate }: LegalPageProps) {
   };
 
   return (
-    <div style={{ position: 'relative', zIndex: 10 }}>
-      <section className="bts-page-hero">
+    <div>
+      <section className="bts-page-head">
         <div className="bts-container-narrow">
-          <div style={{ display: 'flex', flexWrap: 'wrap', gap: '6px', marginBottom: '18px' }}>
+          <nav className="legal-nav" aria-label="Policy documents">
             {POLICY_LINKS.map((item) => {
               const active = item.kind === kind;
               return (
@@ -194,29 +195,27 @@ export function LegalPage({ kind, onNavigate }: LegalPageProps) {
                 </a>
               );
             })}
-          </div>
+          </nav>
 
-          <h1 className="bts-page-title">{doc.title}</h1>
+          <h1 className="bts-page-title" style={{ marginTop: '18px' }}>
+            {doc.title}
+          </h1>
           <p className="bts-page-lead">{doc.summary}</p>
           <p
-            className="bts-mono"
-            style={{
-              margin: '12px 0 0',
-              fontSize: '0.78125rem',
-              color: 'var(--bts-ink-subtle)',
-            }}
+            className="bts-mono bts-subtle"
+            style={{ margin: '10px 0 0', fontSize: '0.75rem' }}
           >
             {doc.updated}
           </p>
         </div>
       </section>
 
-      <section className="bts-section">
-        <div className="bts-container-narrow">
-          <article className="bts-legal-card bts-prose">
+      <div className="bts-container-narrow">
+        <div className="legal-shell">
+          <article className="legal-body legal-prose">
             {doc.sections.map((section, idx) => (
               <section key={section.heading}>
-                <h2 style={{ marginTop: idx === 0 ? 0 : '1.6em', fontSize: '1.15rem' }}>
+                <h2 style={{ marginTop: idx === 0 ? 0 : '1.6em', fontSize: '1.2rem' }}>
                   {section.heading}
                 </h2>
                 {section.paragraphs.map((text) => (
@@ -225,7 +224,6 @@ export function LegalPage({ kind, onNavigate }: LegalPageProps) {
                 {section.bullets && (
                   <ul
                     style={{
-                      margin: '0 0 1em',
                       paddingLeft: '1.25em',
                       display: 'flex',
                       flexDirection: 'column',
@@ -239,18 +237,17 @@ export function LegalPage({ kind, onNavigate }: LegalPageProps) {
                 )}
               </section>
             ))}
-
-            <hr className="bts-divider" style={{ margin: '24px 0 16px' }} />
-            <p style={{ margin: 0, fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-              Questions about this policy?{' '}
-              <a href="/contact/" onClick={(e) => go(e, '/contact/')}>
-                Reach the BulkTechStack team
-              </a>
-              .
-            </p>
           </article>
+
+          <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--bts-ink-muted)' }}>
+            Questions about this policy?{' '}
+            <a href="/contact/" onClick={(e) => go(e, '/contact/')}>
+              Reach the BulkTechStack team
+            </a>
+            .
+          </p>
         </div>
-      </section>
+      </div>
     </div>
   );
 }

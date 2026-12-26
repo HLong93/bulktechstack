@@ -1,38 +1,74 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
-import { Check, ChevronDown, Download, Monitor, Smartphone, X } from 'lucide-react';
-import type { BriefFormat, DomainScanResult } from '../engine/types';
-import { downloadAccountBriefPng, renderAccountBriefCanvas } from '../engine/briefRenderer';
-import { getDetectedVendors } from '../engine/domainSignals';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Download,
+  GitCompareArrows,
+  Monitor,
+  Moon,
+  Smartphone,
+  Sun,
+  X,
+} from 'lucide-react';
+import type { BriefFormat, DomainScanResult, StackComparison, ThemeMode } from '../engine/types';
+import {
+  canvasToBlob,
+  copyBriefCanvasToClipboard,
+  renderAccountBriefCanvasAsync,
+  renderComparisonBriefCanvasAsync,
+} from '../engine/briefRenderer';
+import { getDetectedVendors, getOwnBrandSignals } from '../engine/domainSignals';
 import { formatHumanUtcDate } from '../engine/outreachTemplates';
+import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
 export interface BriefExportModalProps {
-  /** Controls visibility of the Account Brief PNG Export modal. */
+  /** Controls visibility of the Swiss Technical Intelligence Plate exporter modal. */
   open: boolean;
-  /** Primary scanned account to render into the visual PNG brief. */
+  /** Primary scanned account to render into the plate. */
   result: DomainScanResult | null;
-  /** Optional full list of scanned accounts allowing in-modal account switching via custom popover. */
+  /** Optional full list of scanned accounts allowing in-modal switching via GlassSelect. */
   results?: DomainScanResult[];
-  /** Optional starting aspect ratio ('16:9' QBR Slide or '9:16' Share Card). Defaults to '16:9'. */
+  /** Optional A vs B StackComparison enabling the 16:9 Compare Plate mode. */
+  comparison?: StackComparison | null;
+  /** Initial plate mode ('account' | 'compare'). Defaults to 'account'. */
+  initialMode?: 'account' | 'compare';
+  /** Starting aspect ratio ('16:9' QBR Slide or '9:16' Share Card). Defaults to '16:9'. */
   initialFormat?: BriefFormat;
+  /** Initial plate palette ('obsidian' Carbon Plate or 'daylight' Archival Drafting Plate). */
+  initialTheme?: ThemeMode;
   /** Invoked on Escape key, backdrop click, or close button click. */
   onClose: () => void;
 }
+
+const FOCUSABLE_SELECTOR =
+  'button:not([disabled]), [href], input:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 export function BriefExportModal({
   open,
   result,
   results,
+  comparison = null,
+  initialMode = 'account',
   initialFormat = '16:9',
+  initialTheme = 'obsidian',
   onClose,
 }: BriefExportModalProps) {
+  const [plateMode, setPlateMode] = useState<'account' | 'compare'>(
+    initialMode === 'compare' && comparison ? 'compare' : 'account'
+  );
   const [format, setFormat] = useState<BriefFormat>(initialFormat);
-  const [selectedHost, setSelectedHost] = useState<string | null>(null);
-  const [accountPickerOpen, setAccountPickerOpen] = useState(false);
+  const [plateTheme, setPlateTheme] = useState<ThemeMode>(initialTheme);
+  const [selectedHost, setSelectedHost] = useState<string>('');
   const [previewUrl, setPreviewUrl] = useState<string>('');
+  const [rendering, setRendering] = useState(false);
+  const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
   const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
 
-  const pickerRef = useRef<HTMLDivElement | null>(null);
+  const modalRef = useRef<HTMLDivElement | null>(null);
+  const closeBtnRef = useRef<HTMLButtonElement | null>(null);
+  const canvasRef = useRef<HTMLCanvasElement | null>(null);
+  const priorFocusRef = useRef<HTMLElement | null>(null);
 
   const availableAccounts = useMemo(() => {
     const list: DomainScanResult[] = [];
@@ -54,14 +90,35 @@ export function BriefExportModal({
     return list;
   }, [result, results]);
 
-  // Sync active host & format whenever modal opens or target result changes
+  const accountOptions: GlassSelectOption[] = useMemo(
+    () =>
+      availableAccounts.map((acc) => {
+        const host = acc.normalizedHost || acc.host;
+        const coreCount = getDetectedVendors(acc).filter((v) => !v.isSelfVerification).length;
+        return {
+          value: host,
+          label: host,
+          meta: `${coreCount} third-party · ${acc.dmarcPolicy ?? 'No DMARC'}`,
+        };
+      }),
+    [availableAccounts]
+  );
+
+  // Sync state when modal opens
   useEffect(() => {
     if (!open) return;
+    priorFocusRef.current = document.activeElement as HTMLElement | null;
+    setPlateMode(initialMode === 'compare' && comparison ? 'compare' : 'account');
     setFormat(initialFormat);
-    setSelectedHost(result ? result.normalizedHost || result.host : availableAccounts[0]?.normalizedHost ?? null);
-    setAccountPickerOpen(false);
+    setPlateTheme(initialTheme);
+    setSelectedHost(
+      result
+        ? result.normalizedHost || result.host
+        : availableAccounts[0]?.normalizedHost || availableAccounts[0]?.host || ''
+    );
+    setCopyState('idle');
     setDownloaded(false);
-  }, [open, result, initialFormat, availableAccounts]);
+  }, [open, result, comparison, initialMode, initialFormat, initialTheme, availableAccounts]);
 
   const activeResult = useMemo(() => {
     if (!open) return null;
@@ -74,32 +131,92 @@ export function BriefExportModal({
     return result ?? availableAccounts[0] ?? null;
   }, [open, selectedHost, availableAccounts, result]);
 
-  // Generate crisp live preview from renderAccountBriefCanvas
+  const isCompareMode = plateMode === 'compare' && Boolean(comparison);
+
+  // Async font-ready plate rendering + non-blocking canvasToBlob preview (zero sync toDataURL freeze)
   useEffect(() => {
-    if (!open || !activeResult) {
+    if (!open) {
       setPreviewUrl('');
+      canvasRef.current = null;
       return;
     }
-    try {
-      const canvas = renderAccountBriefCanvas(activeResult, format);
-      setPreviewUrl(canvas.toDataURL('image/png'));
-    } catch {
-      setPreviewUrl('');
-    }
-  }, [open, activeResult, format]);
+    if (!isCompareMode && !activeResult) return;
 
-  // Close on Escape + lock background scroll cleanly while open
+    let cancelled = false;
+    let objectUrl = '';
+    setRendering(true);
+
+    (async () => {
+      try {
+        const canvas = isCompareMode && comparison
+          ? await renderComparisonBriefCanvasAsync(comparison, plateTheme)
+          : await renderAccountBriefCanvasAsync(activeResult!, format, plateTheme);
+
+        if (cancelled) return;
+        canvasRef.current = canvas;
+
+        const blob = await canvasToBlob(canvas, 'image/png');
+        if (cancelled) return;
+        objectUrl = URL.createObjectURL(blob);
+        setPreviewUrl(objectUrl);
+      } catch {
+        if (!cancelled) {
+          setPreviewUrl('');
+          canvasRef.current = null;
+        }
+      } finally {
+        if (!cancelled) setRendering(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+      if (objectUrl) URL.revokeObjectURL(objectUrl);
+    };
+  }, [open, isCompareMode, comparison, activeResult, format, plateTheme]);
+
+  const closeAndRestore = useCallback(() => {
+    onClose();
+    const prior = priorFocusRef.current;
+    if (prior) {
+      window.requestAnimationFrame(() => {
+        if (document.contains(prior)) prior.focus();
+      });
+    }
+  }, [onClose]);
+
+  // Body scroll lock, Escape dismiss, and strict Tab focus trap
   useEffect(() => {
     if (!open) return;
     const prevOverflow = document.body.style.overflow;
     document.body.style.overflow = 'hidden';
 
-    const onKeyDown = (e: KeyboardEvent) => {
-      if (e.key === 'Escape') {
-        if (accountPickerOpen) {
-          setAccountPickerOpen(false);
-        } else {
-          onClose();
+    window.requestAnimationFrame(() => {
+      closeBtnRef.current?.focus();
+    });
+
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key === 'Escape') {
+        event.preventDefault();
+        closeAndRestore();
+        return;
+      }
+      if (event.key === 'Tab' && modalRef.current) {
+        const focusables = Array.from(
+          modalRef.current.querySelectorAll<HTMLElement>(FOCUSABLE_SELECTOR)
+        );
+        if (focusables.length === 0) return;
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        const active = document.activeElement as HTMLElement | null;
+        if (event.shiftKey) {
+          if (!active || active === first || !modalRef.current.contains(active)) {
+            event.preventDefault();
+            last.focus();
+          }
+        } else if (!active || active === last || !modalRef.current.contains(active)) {
+          event.preventDefault();
+          first.focus();
         }
       }
     };
@@ -109,32 +226,80 @@ export function BriefExportModal({
       document.body.style.overflow = prevOverflow;
       window.removeEventListener('keydown', onKeyDown);
     };
-  }, [open, accountPickerOpen, onClose]);
+  }, [open, closeAndRestore]);
 
-  // Dismiss account switcher popover on outside click
-  useEffect(() => {
-    if (!accountPickerOpen) return;
-    const onMouseDown = (e: MouseEvent) => {
-      if (pickerRef.current && !pickerRef.current.contains(e.target as Node)) {
-        setAccountPickerOpen(false);
+  if (!open || (!isCompareMode && !activeResult)) return null;
+
+  const hostLabel = isCompareMode && comparison
+    ? `${comparison.hostA} vs ${comparison.hostB}`
+    : activeResult!.normalizedHost || activeResult!.host;
+
+  const checkedIso = isCompareMode && comparison
+    ? comparison.resultA.checkedUtc || comparison.resultB.checkedUtc
+    : activeResult!.checkedUtc;
+  const checkedLabel = formatHumanUtcDate(checkedIso);
+  const thirdPartyCount = activeResult
+    ? getDetectedVendors(activeResult).filter((v) => !v.isSelfVerification).length
+    : 0;
+  const ownBrandCount = activeResult ? getOwnBrandSignals(activeResult).length : 0;
+  const dimensionsLabel =
+    isCompareMode || format === '16:9'
+      ? '1200 × 675 px · 16:9 QBR Plate'
+      : '1080 × 1920 px · 9:16 Share Plate';
+
+  const getOrRenderCanvas = async (): Promise<HTMLCanvasElement | null> => {
+    if (canvasRef.current) return canvasRef.current;
+    if (isCompareMode && comparison) {
+      const c = await renderComparisonBriefCanvasAsync(comparison, plateTheme);
+      canvasRef.current = c;
+      return c;
+    }
+    if (activeResult) {
+      const c = await renderAccountBriefCanvasAsync(activeResult, format, plateTheme);
+      canvasRef.current = c;
+      return c;
+    }
+    return null;
+  };
+
+  const handleCopyPng = async () => {
+    if (copyState === 'copying') return;
+    setCopyState('copying');
+    try {
+      const canvas = await getOrRenderCanvas();
+      if (!canvas) {
+        setCopyState('unavailable');
+        return;
       }
-    };
-    document.addEventListener('mousedown', onMouseDown);
-    return () => document.removeEventListener('mousedown', onMouseDown);
-  }, [accountPickerOpen]);
+      const ok = await copyBriefCanvasToClipboard(canvas);
+      setCopyState(ok ? 'copied' : 'unavailable');
+      window.setTimeout(() => setCopyState('idle'), 2600);
+    } catch {
+      setCopyState('unavailable');
+      window.setTimeout(() => setCopyState('idle'), 2600);
+    }
+  };
 
-  if (!open || !activeResult) return null;
-
-  const hostLabel = activeResult.normalizedHost || activeResult.host;
-  const vendorCount = getDetectedVendors(activeResult).length;
-  const checkedLabel = formatHumanUtcDate(activeResult.checkedUtc);
-  const dimensionsLabel = format === '16:9' ? '1200 × 675 px · QBR Slide' : '1080 × 1920 px · Share Card';
-
-  const handleDownload = async () => {
+  const handleDownloadPng = async () => {
     if (downloading) return;
     setDownloading(true);
     try {
-      await downloadAccountBriefPng(activeResult, format);
+      const canvas = await getOrRenderCanvas();
+      if (!canvas) return;
+      const blob = await canvasToBlob(canvas, 'image/png');
+      const url = URL.createObjectURL(blob);
+      const safeName =
+        isCompareMode && comparison
+          ? `${comparison.hostA}-vs-${comparison.hostB}-diff-plate-${plateTheme}.png`
+          : `${(activeResult!.normalizedHost || activeResult!.host).replace(/[^a-z0-9.-]/gi, '_')}-dns-plate-${plateTheme}-${format === '16:9' ? '16x9' : '9x16'}.png`;
+      const a = document.createElement('a');
+      a.href = url;
+      a.download = safeName;
+      a.style.display = 'none';
+      document.body.appendChild(a);
+      a.click();
+      document.body.removeChild(a);
+      window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDownloaded(true);
       window.setTimeout(() => setDownloaded(false), 2200);
     } finally {
@@ -142,232 +307,219 @@ export function BriefExportModal({
     }
   };
 
+  const handleThemeTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      setPlateTheme((prev) => (prev === 'obsidian' ? 'daylight' : 'obsidian'));
+    }
+  };
+
+  const handleFormatTabKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
+      event.preventDefault();
+      setFormat((prev) => (prev === '16:9' ? '9:16' : '16:9'));
+    }
+  };
+
   return (
     <div
-      className="bts-modal-backdrop"
+      className="brief-backdrop"
       role="presentation"
       onClick={(e) => {
-        if (e.target === e.currentTarget) onClose();
+        if (e.target === e.currentTarget) closeAndRestore();
       }}
     >
       <div
-        className="bts-modal"
+        ref={modalRef}
+        className="brief-modal"
         role="dialog"
         aria-modal="true"
         aria-labelledby="bts-brief-modal-title"
-        style={{
-          background: 'var(--bts-bg-glass-strong)',
-          backdropFilter: 'blur(22px) saturate(145%)',
-          WebkitBackdropFilter: 'blur(22px) saturate(145%)',
-        }}
       >
-        {/* Modal Header */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'flex-start',
-            justifyContent: 'space-between',
-            gap: '12px',
-            padding: '16px 20px',
-            borderBottom: '1px solid var(--bts-border-subtle)',
-          }}
-        >
+        <div className="brief-head">
           <div style={{ minWidth: 0 }}>
             <h2
               id="bts-brief-modal-title"
               className="bts-display"
-              style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}
+              style={{ margin: 0, fontSize: '1.15rem' }}
             >
-              Export Account Brief PNG
+              Intelligence Plate Exporter
             </h2>
-            <p
-              className="bts-mono"
-              style={{
-                margin: '4px 0 0',
-                fontSize: '0.78rem',
-                color: 'var(--bts-ink-muted)',
-              }}
-            >
-              {hostLabel} · {vendorCount} {vendorCount === 1 ? 'vendor' : 'vendors'} · Verified {checkedLabel}
+            <p className="bts-mono bts-muted" style={{ margin: '3px 0 0', fontSize: '0.75rem' }}>
+              {isCompareMode && comparison
+                ? `${hostLabel} · ${comparison.jaccardPct}% overlap · ${checkedLabel}`
+                : `${hostLabel} · ${thirdPartyCount} third-party ${thirdPartyCount === 1 ? 'vendor' : 'vendors'}${ownBrandCount > 0 ? ` (+${ownBrandCount} own-brand)` : ''} · Verified ${checkedLabel}`}
             </p>
           </div>
 
           <button
+            ref={closeBtnRef}
             type="button"
             className="bts-btn bts-btn-ghost bts-btn-icon"
-            onClick={onClose}
-            aria-label="Close brief export modal"
+            onClick={closeAndRestore}
+            aria-label="Close plate exporter modal"
           >
             <X size={18} aria-hidden="true" />
           </button>
         </div>
 
-        {/* Toolbar: Format Switcher + Optional Custom Account Popover */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            flexWrap: 'wrap',
-            padding: '12px 20px',
-            borderBottom: '1px solid var(--bts-border-subtle)',
-            background: 'var(--bts-bg-base)',
-          }}
-        >
-          <div className="bts-segmented" role="tablist" aria-label="Brief export aspect ratio">
-            <button
-              type="button"
-              role="tab"
-              aria-selected={format === '16:9'}
-              className={`bts-segmented-btn${format === '16:9' ? ' is-active' : ''}`}
-              onClick={() => setFormat('16:9')}
-            >
-              <Monitor size={14} aria-hidden="true" />
-              <span>16:9 QBR Slide</span>
-            </button>
-            <button
-              type="button"
-              role="tab"
-              aria-selected={format === '9:16'}
-              className={`bts-segmented-btn${format === '9:16' ? ' is-active' : ''}`}
-              onClick={() => setFormat('9:16')}
-            >
-              <Smartphone size={14} aria-hidden="true" />
-              <span>9:16 Share Card</span>
-            </button>
-          </div>
+        <div className="brief-controls">
+          <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            {comparison && (
+              <div className="bts-segmented" role="tablist" aria-label="Plate scope">
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={!isCompareMode}
+                  className={`bts-segmented-btn${!isCompareMode ? ' is-active' : ''}`}
+                  onClick={() => setPlateMode('account')}
+                >
+                  <span>Account Plate</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={isCompareMode}
+                  className={`bts-segmented-btn${isCompareMode ? ' is-active' : ''}`}
+                  onClick={() => setPlateMode('compare')}
+                >
+                  <GitCompareArrows size={13} aria-hidden="true" />
+                  <span>Compare A vs B</span>
+                </button>
+              </div>
+            )}
 
-          {availableAccounts.length > 1 ? (
-            <div className="bts-popover-wrap" ref={pickerRef}>
+            <div
+              className="bts-segmented"
+              role="tablist"
+              aria-label="Plate color theme"
+              onKeyDown={handleThemeTabKeyDown}
+            >
               <button
                 type="button"
-                className="bts-popover-trigger"
-                aria-haspopup="listbox"
-                aria-expanded={accountPickerOpen}
-                aria-label="Select account for PNG brief"
-                onClick={() => setAccountPickerOpen((prev) => !prev)}
-                style={{ height: '34px', minWidth: '170px' }}
+                role="tab"
+                aria-selected={plateTheme === 'obsidian'}
+                className={`bts-segmented-btn${plateTheme === 'obsidian' ? ' is-active' : ''}`}
+                onClick={() => setPlateTheme('obsidian')}
               >
-                <span className="bts-mono bts-truncate" style={{ fontSize: '0.8rem' }}>
-                  {hostLabel}
-                </span>
-                <ChevronDown size={14} className="bts-popover-chevron" aria-hidden="true" />
+                <Moon size={13} aria-hidden="true" />
+                <span>Carbon Plate</span>
               </button>
-
-              {accountPickerOpen && (
-                <div
-                  className="bts-popover-menu is-right"
-                  role="listbox"
-                  aria-label="Scanned accounts"
-                >
-                  <div className="bts-popover-header">Scanned Accounts ({availableAccounts.length})</div>
-                  {availableAccounts.map((acc) => {
-                    const accHost = acc.normalizedHost || acc.host;
-                    const isSelected = accHost === hostLabel;
-                    const accVendors = getDetectedVendors(acc).length;
-                    return (
-                      <button
-                        key={accHost}
-                        type="button"
-                        role="option"
-                        aria-selected={isSelected}
-                        className={`bts-popover-item${isSelected ? ' is-selected' : ''}`}
-                        onClick={() => {
-                          setSelectedHost(accHost);
-                          setAccountPickerOpen(false);
-                        }}
-                      >
-                        <span style={{ minWidth: 0 }}>
-                          <span className="bts-mono bts-truncate" style={{ display: 'block', fontSize: '0.8rem' }}>
-                            {accHost}
-                          </span>
-                          <span className="bts-popover-item-meta">
-                            {accVendors} vendors · {acc.dmarcPolicy ?? 'No DMARC'}
-                          </span>
-                        </span>
-                        {isSelected && <Check size={14} aria-hidden="true" />}
-                      </button>
-                    );
-                  })}
-                </div>
-              )}
+              <button
+                type="button"
+                role="tab"
+                aria-selected={plateTheme === 'daylight'}
+                className={`bts-segmented-btn${plateTheme === 'daylight' ? ' is-active' : ''}`}
+                onClick={() => setPlateTheme('daylight')}
+              >
+                <Sun size={13} aria-hidden="true" />
+                <span>Archival Drafting Plate</span>
+              </button>
             </div>
-          ) : (
-            <span className="bts-mono" style={{ fontSize: '0.76rem', color: 'var(--bts-ink-subtle)' }}>
-              {dimensionsLabel}
-            </span>
+
+            {!isCompareMode && (
+              <div
+                className="bts-segmented"
+                role="tablist"
+                aria-label="Plate aspect ratio"
+                onKeyDown={handleFormatTabKeyDown}
+              >
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={format === '16:9'}
+                  className={`bts-segmented-btn${format === '16:9' ? ' is-active' : ''}`}
+                  onClick={() => setFormat('16:9')}
+                >
+                  <Monitor size={13} aria-hidden="true" />
+                  <span>16:9</span>
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={format === '9:16'}
+                  className={`bts-segmented-btn${format === '9:16' ? ' is-active' : ''}`}
+                  onClick={() => setFormat('9:16')}
+                >
+                  <Smartphone size={13} aria-hidden="true" />
+                  <span>9:16</span>
+                </button>
+              </div>
+            )}
+          </div>
+
+          {!isCompareMode && accountOptions.length > 1 && (
+            <GlassSelect
+              options={accountOptions}
+              value={selectedHost}
+              onChange={setSelectedHost}
+              ariaLabel="Select account for intelligence plate"
+              header={`Scanned Accounts (${accountOptions.length})`}
+              align="right"
+              monoValue
+            />
           )}
         </div>
 
-        {/* Live Canvas Preview Stage */}
-        <div
-          style={{
-            flex: '1 1 auto',
-            overflowY: 'auto',
-            padding: '18px 20px',
-          }}
-        >
-          <div
-            className="bts-brief-stage"
-            style={{
-              minHeight: format === '16:9' ? '260px' : '340px',
-            }}
-          >
-            {previewUrl ? (
-              <img
-                src={previewUrl}
-                alt={`Rendered ${format} DNS Account Brief preview for ${hostLabel}`}
-                style={{
-                  maxHeight: format === '16:9' ? '390px' : '430px',
-                  maxWidth: '100%',
-                  height: 'auto',
-                  width: 'auto',
-                  objectFit: 'contain',
-                }}
-              />
-            ) : (
-              <div className="bts-skeleton" style={{ width: '100%', height: '240px' }} />
-            )}
-          </div>
+        <div className="brief-stage">
+          {previewUrl && !rendering ? (
+            <img
+              src={previewUrl}
+              alt={`Rendered ${plateTheme} DNS intelligence plate for ${hostLabel}`}
+            />
+          ) : (
+            <div
+              className="bts-skeleton"
+              style={{
+                width: isCompareMode || format === '16:9' ? 'min(640px, 100%)' : '240px',
+                height: isCompareMode || format === '16:9' ? '360px' : '420px',
+              }}
+            />
+          )}
         </div>
 
-        {/* Footer Actions */}
-        <div
-          style={{
-            display: 'flex',
-            alignItems: 'center',
-            justifyContent: 'space-between',
-            gap: '12px',
-            flexWrap: 'wrap',
-            padding: '14px 20px',
-            borderTop: '1px solid var(--bts-border-subtle)',
-            background: 'var(--bts-bg-base)',
-          }}
-        >
-          <span className="bts-mono" style={{ fontSize: '0.75rem', color: 'var(--bts-ink-subtle)' }}>
-            {dimensionsLabel} · Rendered locally via HTML Canvas
+        <div className="brief-foot">
+          <span className="bts-mono bts-subtle" style={{ fontSize: '0.74rem' }}>
+            {copyState === 'unavailable'
+              ? 'Clipboard image write blocked by browser — use Download PNG Plate'
+              : `${dimensionsLabel} · Rendered locally via Canvas`}
           </span>
 
-          <div style={{ display: 'inline-flex', alignItems: 'center', gap: '8px' }}>
-            <button type="button" className="bts-btn bts-btn-ghost" onClick={onClose}>
-              Cancel
-            </button>
+          <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
             <button
               type="button"
-              className="bts-btn bts-btn-primary"
-              disabled={downloading}
-              onClick={() => void handleDownload()}
+              className={`bts-btn bts-btn-secondary${copyState === 'copied' ? ' is-copied' : ''}`}
+              disabled={rendering || copyState === 'copying'}
+              onClick={() => void handleCopyPng()}
             >
-              {downloaded ? (
+              {copyState === 'copied' ? (
                 <>
-                  <Check size={15} aria-hidden="true" />
-                  <span>PNG Downloaded</span>
+                  <Check size={14} aria-hidden="true" />
+                  <span>Copied PNG</span>
                 </>
               ) : (
                 <>
-                  <Download size={15} aria-hidden="true" />
-                  <span>{downloading ? 'Rendering PNG…' : 'Download PNG Brief'}</span>
+                  <Copy size={14} aria-hidden="true" />
+                  <span>{copyState === 'copying' ? 'Copying...' : 'Copy PNG to Clipboard'}</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className="bts-btn bts-btn-primary"
+              disabled={rendering || downloading}
+              onClick={() => void handleDownloadPng()}
+            >
+              {downloaded ? (
+                <>
+                  <Check size={14} aria-hidden="true" />
+                  <span>Plate Downloaded</span>
+                </>
+              ) : (
+                <>
+                  <Download size={14} aria-hidden="true" />
+                  <span>{downloading ? 'Encoding...' : 'Download PNG Plate'}</span>
                 </>
               )}
             </button>

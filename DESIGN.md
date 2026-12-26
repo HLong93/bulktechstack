@@ -1,174 +1,97 @@
-# BulkTechStack — Visual Architecture & Design System Specification
+# BulkTechStack v2 — Visual World Bible & Design System Specification
 
-**Product**: BulkTechStack Flagship — *The DNS Signal Observatory & RevOps Intelligence Console*  
-**Visual Soul**: *Palantir Foundry analytical rigor × Stripe Radar signal clarity × Linear machined hardware × Cloudflare Global Edge Network telemetry.*  
-**Architecture**: Canvas-first dark-obsidian observatory opening directly into a live orbital DNS signal constellation, descending seamlessly into a 3-mode RevOps intelligence workbench (`Table` / `Heatmap` / `Diff`), slide-over Account Dossier, and 70-check Vendor Directory (`68 B2B vendors + SPF + DMARC`).
+**Product**: BulkTechStack — *DNS Signal Observatory*  
+**Visual World**: **Carbon Oscilloscope × Swiss Telecom Cartography**  
+**Themes**: **Carbon Observatory** (`[data-theme="obsidian"]`, Default) & **Archival Drafting Lab** (`[data-theme="daylight"]`)  
+**Source of Truth**: [src/index.css](file:///c:/Users/86136/Desktop/IDE/Antigravity/AI编程出海/BulkTechStack/src/index.css)
 
 ---
 
-## 0. Downstream Builder Quick-Reference (Tokens & Class Map)
+## 1. Visual Philosophy & Architectural Rules
 
-For `@observatory-ui`, `@workbench-ui`, and `@pages-builder` — build directly against these CSS custom properties and `.bts-*` / `.obs-*` primitives defined in [src/index.css](file:///c:/Users/86136/Desktop/IDE/Antigravity/AI编程出海/BulkTechStack/src/index.css).
+1. **Machined Monochrome Chrome + Pure Spectral Data**:
+   - Primary actions use tactile monochrome keycaps: **Machined Chalk** (`#F3F2EE` / `#090A0C` ink) in Carbon Observatory, **Machined Carbon Ink** (`#111317` / `#F7F7F5` ink) in Archival Drafting Lab.
+   - Color is reserved strictly for live DNS telemetry: Calibrated Oscilloscope Cyan (`#2EC4D6` / `#096574`) for focus, active trace, and live wire beams, plus 5 spectral vendor category wavelengths (`ai`, `crm`, `security`, `cloud`, `workspace`).
+2. **0px Hairline Architecture (Zero Rounded-Card Soup)**:
+   - `0px`: Full-bleed cockpit panes, KPI strata, workbench control bars, continuous tables, Atlas directory, CSV Studio split, Pricing tariff ledger, Methodology sections.
+   - `2px–3px`: Machined keycaps, inputs, badges, spectral vendor ticks, matrix cells.
+   - `6px`: Floating overlays ONLY (`GlassSelect` `.bts-popover-menu`, `⌘K` `.cmd-dialog`, `.brief-modal`, `.obs-hud-pill`, `.bts-toast`).
+   - Neutral elevation shadows (`--bts-shadow-overlay`, `--bts-shadow-hud`) appear exclusively on floating overlays. **Zero colored blur box-shadow halos, zero side-tab borders.**
+3. **Bounded Stage Canvas**:
+   - The 60fps interactive Signal Topology Graph lives strictly inside `.obs-stage-canvas` (`position: relative; overflow: hidden`) on `/` — NEVER `position: fixed` across subpages.
+4. **Zero Inline `<style>` Tags in JSX**:
+   - All layout, component, state, responsive, and print rules live centrally in [src/index.css](file:///c:/Users/86136/Desktop/IDE/Antigravity/AI编程出海/BulkTechStack/src/index.css).
 
-### Core Surface, Ink & Border Tokens
+---
 
-| Token | Obsidian (Default) | Daylight (Swiss Blueprint) | Usage |
+## 2. WCAG-Verified Token Reference (`>= 4.5:1` Both Themes)
+
+| Token | Carbon Observatory (`obsidian`) | Archival Drafting Lab (`daylight`) | Role |
 | --- | --- | --- | --- |
-| `--bts-bg-void` | `#04070D` | `#F4F5F7` | Full-viewport floor, observatory canvas ground |
-| `--bts-bg-base` | `#080E18` | `#FAFBFD` | Primary workbench wells, drawers, side panels |
-| `--bts-bg-elevated` | `#0D1524` | `#FFFFFF` | Raised control decks, table headers, dossier cards |
-| `--bts-bg-hover` | `#131E33` | `#EDF1F7` | Interactive row hover, ghost button hover |
-| `--bts-bg-active` | `#182740` | `#E4ECF5` | Selected table row, active segmented item |
-| `--bts-bg-glass` | `rgba(10, 17, 30, 0.84)` | `rgba(250, 251, 253, 0.88)` | Floating header, observatory HUD panels |
-| `--bts-bg-glass-strong` | `rgba(10, 17, 30, 0.94)` | `rgba(255, 255, 255, 0.96)` | `.bts-popover-menu`, Command Dock, modals |
-| `--bts-border-subtle` | `rgba(148, 163, 184, 0.14)` | `rgba(15, 23, 42, 0.10)` | Table row hairlines, KPI dividers, grid rules |
-| `--bts-border-default` | `rgba(148, 163, 184, 0.22)` | `rgba(15, 23, 42, 0.17)` | Panels, inputs, secondary buttons, badges |
-| `--bts-border-strong` | `rgba(148, 163, 184, 0.38)` | `rgba(15, 23, 42, 0.32)` | Hover borders, active frames, resize-free inputs |
-| `--bts-specular-top` | `inset 0 1px 0 rgba(255,255,255,0.06)` | `inset 0 1px 0 rgba(255,255,255,0.92)` | Top-edge machined highlight on panels & glass |
-| `--bts-ink-primary` | `#F1F5F9` | `#0B1220` | Headlines, hostnames, primary table values |
-| `--bts-ink-secondary` | `#CBD5E1` | `#273449` | Body copy, descriptions, outreach drafts |
-| `--bts-ink-muted` | `#94A3B8` | `#475569` | Table headers, secondary labels (`>= 6.9:1` AA) |
-| `--bts-ink-subtle` | `#8696AD` | `#526075` | Timestamps, resolver metadata (`>= 5.0:1` AA) |
-| `--bts-emerald` | `#10B981` | `#057A55` | Primary CTA fill, orbital radar ring, focus ring |
-| `--bts-emerald-bright` | `#34D399` | `#046C4E` | Text links, hover links, live signal accents |
-| `--bts-emerald-ink` | `#03140E` | `#FFFFFF` | Text inside filled `.bts-btn-primary` |
+| `--bts-bg-void` | `#090A0C` | `#EFEFED` | Ground plane, canvas stage, drafting floor |
+| `--bts-bg-base` | `#0F1115` | `#F7F7F5` | Command rail, workbench strata, inspector rail |
+| `--bts-bg-elevated` | `#161920` | `#FFFFFF` | Control bars, sticky headers, Specimen Plate |
+| `--bts-bg-hover` | `#1D212A` | `#E7E7E3` | Row / control hover |
+| `--bts-bg-active` | `#232936` | `#DFDFDA` | Selected row, active segmented state |
+| `--bts-bg-input` / `--bts-bg-wire` | `#07080A` | `#FFFFFF` / `#F0F0EC` | Inputs & recessed wire packet wells |
+| `--bts-bg-glass` | `rgba(11, 13, 17, 0.86)` | `rgba(247, 247, 245, 0.90)` | 52px header, floating stage HUDs |
+| `--bts-bg-glass-strong` | `rgba(15, 17, 21, 0.96)` | `rgba(255, 255, 255, 0.97)` | Smoked-glass `GlassSelect`, `⌘K` palette |
+| `--bts-border-subtle` | `rgba(243, 242, 238, 0.08)` | `rgba(17, 19, 23, 0.10)` | Ledger row dividers |
+| `--bts-border-default` | `rgba(243, 242, 238, 0.16)` | `rgba(17, 19, 23, 0.18)` | Pane hairlines, inputs, buttons |
+| `--bts-border-strong` | `rgba(243, 242, 238, 0.30)` | `rgba(17, 19, 23, 0.34)` | Hover borders, active frames |
+| `--bts-ink-primary` | `#F3F2EE` | `#111317` | Headlines, hostnames, KPI values |
+| `--bts-ink-secondary` | `#C9C8C2` | `#2E323A` | Body prose, wire excerpts, outreach copy |
+| `--bts-ink-muted` | `#A5A49D` | `#4F545D` | Table headers, labels |
+| `--bts-ink-subtle` | `#94938C` | `#595E68` | Timestamps, resolver tags, placeholders |
+| `--bts-action-bg` / `-hover` / `-ink` | `#F3F2EE` / `#FFFFFF` / `#090A0C` | `#111317` / `#242830` / `#F7F7F5` | Primary keycap CTA |
+| `--bts-signal` / `-bright` / `-ink` | `#2EC4D6` / `#67DCEB` / `#051317` | `#096574` / `#064C57` / `#FFFFFF` | Focus ring, active trace, level-3 matrix |
+| `--bts-status-ok` (`-dot`) | `#5EE2A6` (`#34C785`) | `#0A6847` (`#0F8A5F`) | Match, `p=reject`, cache hit |
+| `--bts-status-warn` (`-dot`) | `#F0C065` (`#E5A93C`) | `#8A4B04` (`#C4730A`) | Partial, retry, `p=quarantine`, dup |
+| `--bts-status-err` (`-dot`) | `#FDA4AF` (`#F43F5E`) | `#B81437` (`#DC1C46`) | Timeout, `Inconclusive`, invalid |
 
-### Category Signal Tokens (`data-cat="ai | crm | security | cloud | workspace"`)
+### 5 Calibrated Spectral Category Wavelengths (`data-cat="..."`)
 
-| Category | Key | Obsidian Stroke / Text | Daylight Stroke / Text | Orbit Ring |
-| --- | --- | --- | --- | --- |
-| AI & LLMs | `ai` | `#818CF8` / `#A5B4FC` | `#4F46E5` / `#4338CA` | Ring 1 (Innermost) |
-| CRM & GTM | `crm` | `#F59E0B` / `#FBBF24` | `#D97706` / `#92400E` | Ring 2 |
-| Security & Auth | `security` | `#10B981` / `#34D399` | `#057A55` / `#046C4E` | Ring 3 |
-| Cloud & Dev | `cloud` | `#38BDF8` / `#7DD3FC` | `#0284C7` / `#0369A1` | Ring 4 |
-| Workspace & Mail | `workspace` | `#94A3B8` / `#CBD5E1` | `#64748B` / `#334155` | Ring 5 (Outer Base) |
-
-### Layout & Component Class Prefix Map
-
-- **Shell & Chrome**: `.bts-shell` (transparent over fixed `z-index: 0` `SignalFieldCanvas`), `.bts-header`, `.bts-header-inner`, `.bts-brand`, `.bts-nav`, `.bts-nav-link`, `.bts-header-actions`, `.bts-theme-toggle`, `.bts-resolver-pill`, `.bts-mobile-menu`, `.bts-footer`, `.bts-footer-grid`, `.bts-footer-col`, `.bts-footer-bottom`
-- **Containers & Surfaces**: `.bts-container`, `.bts-container-wide`, `.bts-container-narrow`, `.bts-panel`, `.bts-surface`, `.bts-glass`, `.bts-section`, `.bts-section-rule`
-- **Observatory Hero (`.obs-*`)**: `.obs-hero`, `.obs-hero-grid` (left `InputDock` + right `StackConstellation`), `.obs-stage`, `.obs-canvas-wrap`, `.obs-constellation`, `.obs-ring`, `.obs-node`, `.obs-sweep-arm`, `.obs-wire-terminal`, `.obs-wire-line`, `.obs-wire-status`, `.obs-telemetry-bar`, `.obs-spotlight`, `.obs-command-dock`, `.obs-readout`
-- **Workbench & Story Sections (`.bts-wb-*`)**: `.bts-workbench`, `.bts-kpi-strip`, `.bts-kpi-strip-6`, `.bts-kpi-cell`, `.bts-ingest-grid`, `.bts-dropzone`, `.bts-wb-toolbar`, `.bts-segmented`, `.bts-filter-bar`, `.bts-progress-track`, `.bts-table-wrap`, `.bts-table`, `.bts-table-desktop`, `.bts-mobile-cards`, `.bts-mobile-card`, `.bts-forensic-row`, `.bts-forensic-drawer`, `.bts-forensic-grid`, `.bts-heatmap-wrap`, `.bts-heatmap-table`, `.bts-heatmap-cell`, `.bts-rejoin-grid`, `.bts-rejoin-row`, `.bts-diff-grid`, `.bts-diff-column`, `.bts-atlas-columns`, `.bts-atlas-group`, `.bts-atlas-dossier`, `.bts-policy-bar`, `.bts-packet-bar`, `.bts-packet-seg`, `.bts-routing-grid`
-- **Dossier Drawer & Modals**: `.bts-drawer-backdrop`, `.bts-drawer`, `.bts-drawer-header`, `.bts-drawer-body`, `.bts-signal-row`, `.bts-code-line`, `.bts-outreach-block`, `.bts-brief-stage`, `.bts-modal-backdrop`, `.bts-modal`
-- **Controls (Zero Native `<select>`)**: `.bts-btn` (`-primary`, `-secondary`, `-ghost`, `-danger`, `-icon`, `-sm`, `-lg`), `.bts-input`, `.bts-textarea`, `.bts-popover-wrap`, `.bts-popover-trigger`, `.bts-popover-menu`, `.bts-popover-item`, `.bts-badge`, `.bts-chip`, `.bts-tabs`, `.bts-alert`, `.bts-toast-stack`, `.bts-empty`, `.bts-skeleton`
-- **Secondary Pages**: `.bts-page-hero`, `.bts-catalog-grid`, `.bts-vendor-card`, `.bts-flow-grid`, `.bts-pipeline-grid`, `.bts-pricing-grid`, `.bts-pricing-card`, `.bts-faq-list`, `.bts-faq-item`, `.bts-support-grid`, `.bts-legal-card`, `.bts-prose`
-
----
-
-## 1. Dual Theme Philosophy
-
-1. **Obsidian (Default — `[data-theme="obsidian"]`)**: Deep midnight telemetry chamber (`#04070D` void floor, `#080E18` instrument well, `#0D1524` elevated decks). Depth is communicated strictly through surface value steps, `1px` engraved slate hairlines (`rgba(148, 163, 184, 0.14)`), top-edge specular catches (`inset 0 1px 0 rgba(255,255,255,0.06)`), and neutral elevation shadows — **never** neon glow blurs.
-2. **Daylight (`[data-theme="daylight"]`)**: Swiss technical blueprint drafting table (`#F4F5F7` grid-etched sheet, `#FAFBFD` drafting deck, `#FFFFFF` crisp elevated planes, `#057A55` jewel emerald ink). Avoids the flat white-card-on-gray SaaS stereotype by keeping continuous hairline-ruled ledgers, architectural coordinate grids, crisp slate framing, and darkened high-contrast interactive hover inks (`#046C4E`).
-3. **Persistence & Zero-FOUC Initialization**: `index.html` runs a synchronous inline script before paint reading `localStorage.bts_theme`, defaulting to `obsidian`, and synchronizing `data-theme`, `color-scheme`, and `<meta name="theme-color">`.
-
----
-
-## 2. Typography & Tabular Discipline
-
-| Role | Family | Weights | Treatment |
+| Category | Key | Obsidian (`--bts-cat-*` / `-fg`) | Daylight (`--bts-cat-*` / `-fg`) |
 | --- | --- | --- | --- |
-| Editorial Hero & Dossier Mastheads | `Instrument Serif` | 400 regular & italic | Optical negative tracking (`-0.02em`), tight leading (`1.04–1.12`), sentence case. Use deliberately for observatory statements and page titles. |
-| Architectural Headings & KPI Figures | `Space Grotesk` | 400, 500, 600, 700 | Crisp geometric headings, wordmark, orbital sector tags, KPI figures (`tabular-nums`). |
-| UI Controls, Tables & Outreach Prose | `Plus Jakarta Sans` | 400, 500, 600, 700 | Primary legibility workhorse across nav, drawers, buttons, SDR notes, and methodology (`max-width: 72ch` for long prose). |
-| DNS Records, Hostnames & Telemetry | `JetBrains Mono` | 400, 500, 600 | Strict `tabular-nums`, used exclusively for real technical data: `TXT`/`MX`/`CNAME`/`NS`/`_dmarc` records, domain hosts, DoH latency (`ms`), confidence scores. |
-
-**Typographic Restraint Rules**:
-- Every numeric readout (counts, percentages, latencies, timestamps, row indices) uses `font-variant-numeric: tabular-nums lining-nums`.
-- Do NOT decorate headings with random ALL-CAPS eyebrows above every section, decorative `01 / 02 / 03` numerals on non-sequential blocks, trailing `→` arrows on buttons, or single-word colored highlights inside headlines.
-- Do NOT use middle dot chains (`·`) as a crutch — prefer tabular spacing, subtle borders, or clean flex gaps.
+| AI & LLMs | `ai` | `#B095FF` / `#C4B0FF` | `#5B3FD1` / `#4C30BA` |
+| CRM & GTM | `crm` | `#E5A93C` / `#F0C065` | `#B4690E` / `#8A4B04` |
+| Security & Auth | `security` | `#2EC4D6` / `#67DCEB` | `#096574` / `#075460` |
+| Cloud & Dev | `cloud` | `#5AA9FF` / `#8AC4FF` | `#1366C2` / `#0D509B` |
+| Workspace & Mail | `workspace` | `#A8A7A0` / `#CBCAC3` | `#525760` / `#383C44` |
 
 ---
 
-## 3. Spatial Architecture & Viewport Choreography
+## 3. Unified IBM Plex Typography
 
-### Desktop Canvas-First Observatory + Continuous Workbench (`>= 1280px`)
-
-```text
-+---------------------------------------------------------------------------------------------------+
-| [Logo] BulkTechStack      Observatory   Catalog (70)   Methodology   Briefs   [Audio][Theme][DoH] | 56px
-+---------------------------------------------------------------------------------------------------+
-|  ACT I — THE DNS SIGNAL OBSERVATORY (min-height: calc(100dvh - 56px))                             |
-|                                                                                                   |
-|  +----------------------------------------------------+  +-------------------------------------+  |
-|  |  ORBITAL DNS CONSTELLATION STAGE                   |  |  LIVE SIGNAL SPOTLIGHT              |  |
-|  |                                                    |  |  stripe.com      Match    38ms DoH  |  |
-|  |          . - - - - - - - - - - - .                 |  |  DMARC: p=reject   SPF: Present     |  |
-|  |       .'  [Workspace]   [Cloud]    '.              |  |  ---------------------------------  |  |
-|  |      /      [Security]    [CRM]      \             |  |  AI & LLMs        OpenAI, Anthropic |  |
-|  |     |         (  [+] CORE  ) [AI]     |            |  |  CRM & GTM        Salesforce, Marketo|  |
-|  |      \         stripe.com            /             |  |  Security         Okta, Cloudflare  |  |
-|  |       '.                           .'              |  |  Cloud & Dev      AWS, Datadog      |  |
-|  |          ' - - - - - - - - - - - '                 |  |                                     |  |
-|  |  [Ring Legend: AI | CRM | Sec | Cloud | Workspace] |  |  [Open Dossier]   [Export 16:9 PNG] |  |
-|  +----------------------------------------------------+  +-------------------------------------+  |
-|                                                                                                   |
-|  +---------------------------------------------------------------------------------------------+  |
-|  |  SMOKED-GLASS COMMAND DOCK: [ domain or paste list... ] [Presets v] [Upload CSV] [Inspect] |  |
-|  +---------------------------------------------------------------------------------------------+  |
-+---------------------------------------------------------------------------------------------------+
-|  ACT II — REVOPS INTELLIGENCE WORKBENCH (Continuous Ledger, Zero Card Clutter)                    |
-|  [Domains: 5] | [Signals: 42] | [AI Stack: 80%] | [DMARC Reject: 60%] | [Median DoH: 41ms]        |
-|  +---------------------------------------------------------------------------------------------+  |
-|  |  [Table | Heatmap | Diff]   [Search hosts/vendors...]   [AI][CRM][Sec][Cloud][Work]  [CSV]  |  |
-|  +---------------------------------------------------------------------------------------------+  |
-|  |  DOMAIN         STATUS    AI & LLMs   CRM & GTM    SECURITY    DMARC      LATENCY   ACTION  |  |
-|  |  stripe.com     Match     OpenAI      Marketo      Okta        p=reject   38ms      Inspect |  |
-|  |  linear.app     Match     Anthropic   HubSpot      Cloudflare  p=reject   31ms      Inspect |  |
-|  +---------------------------------------------------------------------------------------------+  |
-+---------------------------------------------------------------------------------------------------+
-```
-
-### Responsive Breakpoints (Zero Horizontal Overflow Guarantee)
-
-| Breakpoint | Shell & Observatory Adaptation | Workbench Adaptation |
-| --- | --- | --- |
-| `1440px+` | Full 1360px wide observatory stage (`1.35fr 0.85fr`), floating Command Dock anchored cleanly above fold. | Full 5-column KPI strip, spacious horizontal Table/Heatmap, 2-column Diff comparator, `560px` slide-over Dossier. |
-| `1280px` | Tightened observatory padding (`24px`), `1.25fr 0.85fr` hero grid. | Full toolbar on single row; compact horizontal cell padding. |
-| `1024px` | Observatory stacks spotlight gracefully beside or directly beneath canvas; Command Dock wraps into 2 neat aligned rows. | KPI strip shifts to 3+2 hairline grid; Diff panels remain side-by-side; Drawer becomes `min(520px, 92vw)`. |
-| `768px` | Top nav condenses into clean mobile drawer trigger + theme toggle; Observatory stage centers square orbital reticle (`max-width: 460px`). | KPI strip becomes 2-column ledger; Table & Heatmap scroll inside framed `.bts-table-wrap` without overflowing body; Diff stacks vertically. |
-| `390px` | Compact `16px` gutters; single-column Command Dock; full-bleed `100vw` bottom/side Dossier Drawer; every button hits `>= 40px` tap target. | All inputs `font-size: 16px` (prevents iOS zoom); zero horizontal page overflow verified (`overflow-x: clip` on root). |
+| Role | Token | Face & Weights | Discipline |
+| --- | --- | --- | --- |
+| Mastheads & Titles | `--bts-font-display` | `IBM Plex Sans Condensed` (`500`, `600`) | Pure single-voice sentence case. Zero italic accent words, zero `→` arrows. |
+| UI, Tables & Prose | `--bts-font-sans` | `IBM Plex Sans` (`400`, `500`, `600`) | Body prose capped at `68ch`. |
+| Wire Telemetry & Numerals | `--bts-font-mono` | `IBM Plex Mono` (`400`, `500`, `600`) | Strict `tabular-nums lining-nums` on DNS payloads, hostnames, latencies, `⌘K`. |
 
 ---
 
-## 4. Orbital Constellation Anatomy (`.obs-*`)
+## 4. Exact Wave B CSS Class Map (1:1 Verified Against `src/index.css`)
 
-The centerpiece spectacle is the **DNS Signal Observatory** — spend visual boldness here and keep surrounding panels disciplined and quiet:
-1. **Coordinate Ground**: Subtle engraved `48px` architectural grid masked radially behind the constellation, plus four crisp corner registration ticks (`.obs-reticle-corner`).
-2. **Five Concentric Category Orbits**: Arranged strictly in signal-value priority matching `@dns-engine`'s ranking order from center outward:
-   - Core (`r = 0`): Active domain crosshair reticle (`#F1F5F9` / `#0B1220`) with live DNS query count.
-   - Ring 1: **AI & LLMs** (`#818CF8` / `#4F46E5`)
-   - Ring 2: **CRM & GTM** (`#F59E0B` / `#D97706`)
-   - Ring 3: **Security & Auth** (`#10B981` / `#057A55`)
-   - Ring 4: **Cloud & Dev** (`#38BDF8` / `#0284C7`)
-   - Ring 5: **Workspace & Mail** (`#94A3B8` / `#64748B`)
-3. **Interactive Vendor Nodes**: Crisp solid circles with dark-void cutout strokes (`2px`), subtle ring selection indicator on focus/hover, zero blurred glow shadows. Clicking or hovering a node highlights its corresponding signal row in the Spotlight and exposes exact DNS record type (`TXT`, `MX`, `CNAME`, `NS`).
-4. **Radar Sweep Arm**: Only animates smoothly during an active DoH scan (`.obs-stage.is-scanning`), settling crisply once signals lock. Never spins mindlessly forever if reduced-motion is enabled.
-
----
-
-## 5. Three-Mode RevOps Workbench Anatomy
-
-1. **Table View (`.bts-table`)**: Continuous financial/intelligence ledger — 1px horizontal engraved hairlines, sticky column headers, monospace right-aligned latency & counts, category-coded vendor chips (strictly capped with `+N` overflow badge so rows stay scannable), DMARC posture badge, and single-click row inspection opening the Account Dossier.
-2. **Heatmap View (`.bts-heatmap-table`)**: Accounts (rows, sticky left hostname column) × Vendors/Categories (columns). Cells render crisp architectural fills at 4 deterministic intensity levels (`0` empty dot, `1` low/partial, `2` medium, `3` high-confidence verified), revealing white-space account opportunities at a glance.
-3. **Diff View (`.bts-diff-grid`)**: Two custom `.bts-popover` account selectors (`Account A` vs `Account B`) driving a 3-band comparison: **Exclusive to A**, **Shared Stack**, and **Exclusive to B**, paired with DMARC/SPF security posture comparison and competitive positioning cues.
+- **Shell, Header & Footer**: `.bts-skip-link`, `.bts-shell`, `.bts-main`, `.bts-container`, `.bts-container-wide`, `.bts-container-narrow`, `.bts-section`, `.bts-section-rule`, `.bts-divider`, `.bts-page-head`, `.bts-page-title`, `.bts-page-lead`, `.bts-header` (`52px`), `.bts-header-inner`, `.bts-brand`, `.bts-brand-mark`, `.bts-brand-name`, `.bts-nav`, `.bts-nav-link` (`.is-active`), `.bts-nav-count`, `.bts-header-actions`, `.bts-cmd-trigger`, `.bts-resolver-pill`, `.bts-status-dot` (`.is-ok`, `.is-warn`, `.is-err`, `.is-neutral`), `.bts-btn.bts-mobile-toggle`, `.bts-drawer-backdrop`, `.bts-mobile-drawer`, `.bts-mobile-drawer-head`, `.bts-mobile-drawer-nav`, `.bts-mobile-drawer-link`, `.bts-mobile-drawer-footer`, `.bts-footer`, `.bts-footer-inner`, `.bts-footer-grid`, `.bts-footer-col`, `.bts-footer-col-title`, `.bts-footer-colophon`, `.bts-footer-badges`, `.bts-footer-bottom`, `.bts-notfound`
+- **Atomic Controls & `GlassSelect`**: `.bts-btn` (`.bts-btn-primary`, `.bts-btn-signal`, `.bts-btn-secondary`, `.bts-btn-ghost`, `.bts-btn-danger`, `.bts-btn-sm`, `.bts-btn-lg`, `.bts-btn-icon`, `.is-copied`), `.bts-input-wrap`, `.bts-input-icon` (centered), `.bts-input` (`.has-icon`, `.has-clear`), `.bts-input-clear`, `.bts-textarea`, `.bts-popover-wrap` (`.is-full`), `.bts-popover-trigger`, `.bts-popover-chevron`, `.bts-popover-menu` (`.is-right`, `.is-up`), `.bts-popover-header`, `.bts-popover-divider`, `.bts-popover-item` (`.is-selected`, `.is-focused`, descendant `small` for metadata), `.bts-segmented`, `.bts-segmented-btn`, `.bts-tabs`, `.bts-tab`, `.bts-badge` (`.bts-badge-ok`, `.bts-badge-warn`, `.bts-badge-err`, `.bts-badge-neutral`, `.bts-badge-signal`, `[data-cat]`), `.bts-chip`, `.bts-cat-dot`, `.bts-alert` (`.bts-alert-signal`, `.bts-alert-ok`, `.bts-alert-warn`, `.bts-alert-error`), `.bts-progress-wrap`, `.bts-progress-meta`, `.bts-progress-track`, `.bts-progress-fill` (`--progress`), `.bts-empty`, `.bts-skeleton`, `.bts-toast-stack`, `.bts-toast`, `.bts-kbd`, `.bts-display`, `.bts-mono`, `.bts-num`, `.bts-muted`, `.bts-subtle`, `.bts-truncate`, `.bts-sr-only`
+- **Cockpit Hero & Live Packet Waterfall**: `.obs-cockpit` (`340px | 1fr`, `min-height: calc(100dvh - 52px)`), `.obs-rail`, `.obs-rail-head`, `.obs-headline`, `.obs-subhead`, `.obs-rail-body`, `.obs-field-head`, `.obs-domain-textarea`, `.obs-drop-strip`, `.obs-preset-grid`, `.obs-preset-cell` (`.is-active`, descendant `small`), `.obs-rail-actions`, `.obs-rail-foot`, `.obs-stage`, `.obs-stage-canvas` (`position: relative; overflow: hidden`), `.obs-hud-top`, `.obs-hud-bottom`, `.obs-hud-group`, `.obs-hud-pill`, `.obs-hud-tooltip`, `.obs-hud-zoom`, `.obs-node-strip`, `.obs-waterfall`, `.obs-waterfall-head`, `.obs-waterfall-summary`, `.obs-waterfall-excerpt`, `.obs-waterfall-body`, `.obs-waterfall-row`, `.obs-waterfall-track`, `.obs-waterfall-bar` (`.is-primary`, `.is-secondary`, `.is-loser`, `.is-cache`, `.is-err`, CSS vars `--wf-offset` + `--wf-scale`), `.obs-waterfall-hedge-tick` (`--wf-hedge-x`), `.obs-waterfall-ms`, `.obs-waterfall-status` (`.is-ok`, `.is-hedged`, `.is-err`)
+- **`⌘K` Command Palette**: `.cmd-backdrop`, `.cmd-dialog`, `.cmd-input-row`, `.cmd-input`, `.cmd-list`, `.cmd-group-label`, `.cmd-item` (`.is-active`, descendant `small`), `.cmd-empty`, `.cmd-footer`
+- **RevOps Workbench & Docked Inspector**: `.wb-root`, `.wb-kpi-strip` (6-col desktop -> 3-col `<=1024px` -> compact 2×3 `<=680px`), `.wb-kpi-cell` (descendant `small`), `.wb-kpi-label`, `.wb-kpi-value`, `.wb-kpi-bar`, `.wb-kpi-bar-fill` (`--fill`), `.wb-controls`, `.wb-controls-left`, `.wb-controls-right`, `.wb-search-wrap`, `.wb-cat-filters`, `.wb-failure-strip`, `.wb-diff-badge` (`.is-added`, `.is-removed`, `.is-changed`), `.wb-body` (`.has-inspector`), `.wb-main-pane`, `.wb-table-wrap`, `.wb-table`, `.wb-row` (`.is-selected`), `.wb-host-btn`, `.wb-stack-list`, `.wb-vendor-tick` (`[data-cat]` renders `2px` spectral tick via `::before`), `.wb-auth-pill` (`.is-reject`, `.is-quarantine`, `.is-none`), `.wb-maturity-bar`, `.wb-maturity-fill` (`--score`, `[data-cat]`), `.wb-inspect-btn`, `.wb-mobile-list`, `.wb-mobile-card`, `.wb-inspector-backdrop`, `.wb-inspector-rail` (`500px` sticky -> slide-over `<=1100px`), `.wb-inspector-head`, `.wb-inspector-scores` (3 `> div` cells), `.wb-inspector-body`, `.wb-packet-tabs`, `.wb-packet-list`, `.wb-packet-item` (`.is-highlighted`), `.wb-wire-code`, `.wb-conf-badge` (`.wb-conf-high`, `.wb-conf-medium`, `.wb-conf-low`), `.wb-persona-grid` (2 `> div` cells), `.wb-dossier-block` (`.wb-dossier-head` + `p`), `.wb-inspector-foot`, `.wb-matrix-bar`, `.wb-matrix-legend`, `.wb-matrix-pager`, `.wb-matrix-wrap`, `.wb-matrix-table`, `.wb-matrix-th-btn`, `.wb-matrix-sticky`, `.wb-matrix-btn`, `.wb-matrix-glyph` (`data-level="0|1|2|3|err"`), `.wb-compare-bar`, `.wb-compare-delta` (4 `> div` cells), `.wb-compare-grid`, `.wb-compare-col`, `.wb-compare-col-head`, `.wb-compare-col-body`, `.wb-rejoin-head`, `.wb-rejoin-grid`, `.wb-rejoin-col`, `.wb-rejoin-bridge`, `.wb-rejoin-row` (`.is-active`, `.is-dup`, `.is-err`), `.wb-rejoin-mobile-pair`
+- **68+2 Signals Atlas**: `.atlas-root`, `.atlas-bar`, `.atlas-title`, `.atlas-controls`, `.atlas-layout`, `.atlas-directory`, `.atlas-group`, `.atlas-group-head`, `.atlas-item` (`.is-active`), `.atlas-plate` (sticky `top: 68px`), `.atlas-plate-head` (`h3`), `.atlas-dissector`, `.atlas-dissector-wire`, `.atlas-dissector-seg` (`.is-active`), `.atlas-dissector-tabs`
+- **CSV Studio**: `.csv-root`, `.csv-header`, `.csv-header-actions`, `.csv-workspace` (`400px | 1fr`), `.csv-ingest-rail`, `.csv-file-pill`, `.csv-col-map`, `.csv-dropzone`, `.csv-textarea`, `.csv-cta-primary` (`max-width: 368px`), `.csv-preview-pane`, `.csv-preview-head`, `.csv-preview-table-wrap`, `.csv-preview-table`, `.csv-dup-reuse`, `.csv-preview-cards`, `.csv-preview-card`, `.csv-preview-kv-grid`
+- **Pricing Tariff Ledger**: `.pricing-root`, `.pricing-head-row`, `.pricing-notice`, `.pricing-ledger`, `.pricing-live-plate`, `.pricing-upcoming-shell`, `.pricing-band-label` (`.is-live`), `.pricing-tiers-3`, `.pricing-tier-col` (`h3`), `.pricing-price`, `.pricing-features` (`li`), `.pricing-waitlist-bar`, `.pricing-waitlist-form`, `.pricing-matrix-wrap`, `.pricing-matrix`, `.pricing-dot-yes`, `.pricing-dot-no`, `.pricing-faq`, `.pricing-faq-item` (`h3`, `p`)
+- **Methodology Monograph**: `.meth-root`, `.meth-masthead`, `.meth-spec-ledger`, `.meth-spec-row`, `.meth-bus-rail`, `.meth-bus-track`, `.meth-bus-progress` (`--bus-progress`), `.meth-bus-nodes`, `.meth-bus-node` (`.is-active`, `.is-passed`), `.meth-bus-pin`, `.meth-bus-deck`, `.meth-bus-contract`, `.meth-bus-wire`, `.meth-wire-block`, `.meth-rubric-wrap`, `.meth-rubric-table`, `.meth-transport-grid`, `.meth-transport-col`, `.meth-blindspot-grid`, `.meth-blindspot-item` (`h3`, `p`)
+- **Brief Modal, Support & Legal**: `.brief-backdrop`, `.brief-modal`, `.brief-head`, `.brief-controls`, `.brief-stage`, `.brief-foot`, `.support-grid`, `.support-form-pane`, `.support-info-pane`, `.support-channel-row`, `.legal-shell`, `.legal-nav`, `.legal-body`, `.legal-prose`
 
 ---
 
-## 6. Motion Physics & Reduced-Motion Safety
+## 5. Craft-Floor & Security Guarantees
 
-- **Easing Curve**: `--bts-ease-out: cubic-bezier(0.16, 1, 0.3, 1)` (crisp hardware deceleration); `--bts-ease-snappy: cubic-bezier(0.2, 0, 0, 1)` for micro-states (`120ms`–`180ms`).
-- **Drawer & Popover Transitions**: Slide-over Dossier (`240ms var(--bts-ease-out)`), smoked-glass `.bts-popover-menu` (`140ms var(--bts-ease-out)` scale `0.98 -> 1` + `translateY(-4px -> 0)`).
-- **Zero Ambient Clutter**: No idle card bouncing, no pulsing CTA buttons, no gratuitous scroll-fade gimmicks.
-- **Reduced Motion**: `@media (prefers-reduced-motion: reduce)` immediately collapses animation durations to `0.01ms`, halts radar sweeps, and disables smooth scroll.
-
----
-
-## 7. Craft-Floor Non-Negotiables (Audit Checklist)
-
-- [x] **Zero native `<select>` elements**: All pickers (preset batches, status filters, CSV domain column, Diff Account A/B, Catalog category) use `.bts-popover` smoked-glass dropdowns with ARIA listbox semantics.
-- [x] **Zero raw textarea resize grips**: Global `textarea { resize: none; }`.
-- [x] **Zero blurry colored box-shadow halos (`dark-glow` clean)**: Elevation relies exclusively on neutral dark/slate shadows, 1px engraved borders, and `inset 0 1px 0` specular top highlights.
-- [x] **WCAG AA `>= 4.5:1` contrast on both themes**: Verified across primary ink, secondary ink, muted/subtle metadata, category pills, status badges, and `:hover` links in both Obsidian and Daylight.
-- [x] **Zero raw ISO `T..Z` timestamps** in UI copy and outreach notes; crisp human-readable UTC dates only.
-- [x] **Strict keyboard focus**: High-contrast `2px solid var(--bts-emerald)` `:focus-visible` ring (`outline-offset: 2px`) across every interactive control.
-- [x] **Print-clean styling**: `@media print` switches cleanly to crisp light-paper typography for Account Briefs and Methodology printouts.
+- **Zero native `<select>`**: Shared `<GlassSelect>` built on `.bts-popover-*` with full ARIA listbox keyboard navigation (`ArrowUp/Down`, `Home/End`, `Enter`, `Escape`).
+- **Zero raw textarea resize grips**: `textarea { resize: none; }`.
+- **Zero colored blur halos / zero side-tab borders**: Neutral black/charcoal elevation on floating overlays only; `impeccable detect` returns `[]` (exit `0`).
+- **Zero layout transitions**: Timing, progress, maturity, and protocol-bus bars animate strictly via `transform: scaleX(...)`.
+- **Zero CSS grid gradients**: Coordinate grid rendered inside bounded `.obs-stage-canvas` offscreen cache only.
+- **Mobile & Touch Targets**: `>= 44×44px` on `<= 768px` and `@media (pointer: coarse)`; `min-height: 152px` mobile textareas; `font-size: 1rem` inputs at `<= 480px`; compact 2×3 KPI strip on `<= 680px`; mobile card views for Workbench & CSV schema preview.
+- **Browser Security Boundary**: [public/_headers](file:///c:/Users/86136/Desktop/IDE/Antigravity/AI编程出海/BulkTechStack/public/_headers) enforces DoH-only `connect-src 'self' https://dns.google https://cloudflare-dns.com`, HSTS, COOP, `Permissions-Policy`, and `Cache-Control: public, max-age=31536000, immutable` on `/assets/*`.

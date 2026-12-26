@@ -3,18 +3,30 @@
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>BulkTechStack — The DNS Signal Observatory</title>
+    <title>BulkTechStack — DNS Signal Observatory</title>
     <meta
       name="description"
-      content="Browser-local DNS-over-HTTPS intelligence console for B2B RevOps teams. Inspect 68 hidden vendor fingerprints plus SPF and DMARC policies across single domains or bulk CSV account lists with zero backend telemetry."
+      content="Browser-local DNS-over-HTTPS signal observatory for B2B RevOps teams. Inspect 68 vendor fingerprints plus SPF and DMARC policies across single domains or bulk CRM CSVs with zero server storage."
     />
-    <meta name="theme-color" content="#04070D" />
+    <meta property="og:title" content="BulkTechStack — DNS Signal Observatory" />
+    <meta
+      property="og:description"
+      content="Query live MX, TXT, CNAME, NS, and DMARC records directly from your browser. 68 B2B vendor fingerprints, CSV schema preservation, zero backend storage."
+    />
+    <meta property="og:type" content="website" />
+    <meta name="twitter:card" content="summary_large_image" />
+    <meta name="twitter:title" content="BulkTechStack — DNS Signal Observatory" />
+    <meta
+      name="twitter:description"
+      content="Browser-local DNS-over-HTTPS intelligence console for B2B RevOps teams."
+    />
+    <meta name="theme-color" content="#090A0C" />
     <meta name="color-scheme" content="dark light" />
     <link rel="icon" type="image/svg+xml" href="/favicon.svg" />
     <link rel="preconnect" href="https://fonts.googleapis.com" />
     <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
     <link
-      href="https://fonts.googleapis.com/css2?family=Instrument+Serif:ital@0;1&family=JetBrains+Mono:wght@400;500;600&family=Plus+Jakarta+Sans:wght@400;500;600;700&family=Space+Grotesk:wght@400;500;600;700&display=swap"
+      href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@400;500;600&family=IBM+Plex+Sans+Condensed:wght@500;600&family=IBM+Plex+Sans:wght@400;500;600&display=swap"
       rel="stylesheet"
     />
     <script>
@@ -22,15 +34,20 @@
         try {
           var stored = window.localStorage.getItem('bts_theme');
           var theme = stored === 'daylight' || stored === 'obsidian' ? stored : 'obsidian';
+          var isLight = theme === 'daylight';
           var root = document.documentElement;
           root.setAttribute('data-theme', theme);
-          root.style.colorScheme = theme === 'daylight' ? 'light' : 'dark';
+          root.style.colorScheme = isLight ? 'light' : 'dark';
+          root.style.backgroundColor = isLight ? '#EFEFED' : '#090A0C';
           var meta = document.querySelector('meta[name="theme-color"]');
           if (meta) {
-            meta.setAttribute('content', theme === 'daylight' ? '#F4F5F7' : '#04070D');
+            meta.setAttribute('content', isLight ? '#EFEFED' : '#090A0C');
           }
         } catch (_) {
-          document.documentElement.setAttribute('data-theme', 'obsidian');
+          var fallback = document.documentElement;
+          fallback.setAttribute('data-theme', 'obsidian');
+          fallback.style.colorScheme = 'dark';
+          fallback.style.backgroundColor = '#090A0C';
         }
       })();
     </script>

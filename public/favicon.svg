@@ -1,38 +1,41 @@
-<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="BulkTechStack DNS Signal Observatory emblem">
-  <!-- Deep obsidian chassis -->
-  <rect x="1" y="1" width="62" height="62" rx="14" fill="#04070D" />
-  <!-- Crisp engraved slate outer rim -->
-  <rect x="1.625" y="1.625" width="60.75" height="60.75" rx="13.375" stroke="#94A3B8" stroke-opacity="0.26" stroke-width="1.25" />
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64" fill="none" role="img" aria-label="BulkTechStack DNS Signal Observatory reticle emblem">
+  <!-- Machined Carbon Observatory housing -->
+  <rect x="1" y="1" width="62" height="62" rx="8" fill="#090A0C" />
+  <rect x="1.5" y="1.5" width="61" height="61" rx="7.5" stroke="#F3F2EE" stroke-opacity="0.22" stroke-width="1" />
 
-  <!-- Subtle architectural calibration crosshairs -->
-  <line x1="32" y1="8" x2="32" y2="56" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="1" />
-  <line x1="8" y1="32" x2="56" y2="32" stroke="#94A3B8" stroke-opacity="0.14" stroke-width="1" />
+  <!-- Corner registration ticks -->
+  <path d="M7 13V7H13M51 7H57V13M57 51V57H51M13 57H7V51" stroke="#F3F2EE" stroke-opacity="0.42" stroke-width="1.25" stroke-linecap="square" />
 
-  <!-- Outer cloud calibration orbit -->
-  <circle cx="32" cy="32" r="21.5" stroke="#94A3B8" stroke-opacity="0.22" stroke-width="1" stroke-dasharray="3 3" />
+  <!-- Orthogonal oscilloscope reticle axes -->
+  <line x1="32" y1="8" x2="32" y2="56" stroke="#F3F2EE" stroke-opacity="0.14" stroke-width="1" />
+  <line x1="8" y1="32" x2="56" y2="32" stroke="#F3F2EE" stroke-opacity="0.14" stroke-width="1" />
 
-  <!-- Primary crisp emerald DNS signal orbit (zero blur / zero glow) -->
-  <circle cx="32" cy="32" r="14.5" stroke="#10B981" stroke-width="2" />
+  <!-- Outer dashed telemetry perimeter -->
+  <circle cx="32" cy="32" r="21" stroke="#F3F2EE" stroke-opacity="0.24" stroke-width="1" stroke-dasharray="2.5 3.5" />
 
-  <!-- Secondary AI inner orbit -->
-  <circle cx="32" cy="32" r="8.25" stroke="#94A3B8" stroke-opacity="0.28" stroke-width="1" />
+  <!-- Primary Calibrated Cyan oscilloscope ring -->
+  <circle cx="32" cy="32" r="14.5" stroke="#2EC4D6" stroke-width="2" />
 
-  <!-- Precision radar bearing arm (top-right quadrant) -->
-  <line x1="32" y1="32" x2="46.8" y2="17.2" stroke="#10B981" stroke-opacity="0.72" stroke-width="1.4" stroke-linecap="round" />
+  <!-- Inner harmonic reference ring -->
+  <circle cx="32" cy="32" r="8" stroke="#F3F2EE" stroke-opacity="0.28" stroke-width="1" />
 
-  <!-- Crisp #38BDF8 Cloud node on outer orbit (bottom-left) -->
-  <circle cx="16.8" cy="47.2" r="4.6" fill="#04070D" />
-  <circle cx="16.8" cy="47.2" r="3.1" fill="#38BDF8" />
+  <!-- Vector signal filaments linking core to active spectral nodes -->
+  <line x1="32" y1="32" x2="43.5" y2="20.5" stroke="#2EC4D6" stroke-opacity="0.85" stroke-width="1.4" />
+  <line x1="32" y1="32" x2="17.5" y2="46.5" stroke="#5AA9FF" stroke-opacity="0.65" stroke-width="1.2" />
 
-  <!-- Crisp #818CF8 AI node on primary/inner boundary (top-right) -->
-  <circle cx="42.4" cy="21.6" r="4.6" fill="#04070D" />
-  <circle cx="42.4" cy="21.6" r="3.1" fill="#818CF8" />
+  <!-- Spectral node: Cloud (#5AA9FF) bottom-left -->
+  <circle cx="17.5" cy="46.5" r="4.5" fill="#090A0C" />
+  <circle cx="17.5" cy="46.5" r="2.8" fill="#5AA9FF" />
 
-  <!-- Crisp #10B981 Security lock pip on emerald orbit (bottom-right) -->
-  <circle cx="45.8" cy="36.5" r="3.4" fill="#04070D" />
-  <circle cx="45.8" cy="36.5" r="2.1" fill="#10B981" />
+  <!-- Spectral node: AI (#B095FF) top-right -->
+  <circle cx="43.5" cy="20.5" r="4.5" fill="#090A0C" />
+  <circle cx="43.5" cy="20.5" r="2.8" fill="#B095FF" />
 
-  <!-- #F1F5F9 core signal cross -->
-  <circle cx="32" cy="32" r="5" fill="#04070D" />
-  <path d="M32 27.25V36.75M27.25 32H36.75" stroke="#F1F5F9" stroke-width="1.85" stroke-linecap="round" />
+  <!-- Spectral node: CRM (#E5A93C) bottom-right on cyan orbit -->
+  <circle cx="45.8" cy="36.6" r="3.6" fill="#090A0C" />
+  <circle cx="45.8" cy="36.6" r="2.1" fill="#E5A93C" />
+
+  <!-- Central Machined Chalk (#F3F2EE) crosshair reticle -->
+  <circle cx="32" cy="32" r="4.8" fill="#090A0C" stroke="#2EC4D6" stroke-width="1" />
+  <path d="M32 28.4V35.6M28.4 32H35.6" stroke="#F3F2EE" stroke-width="1.6" stroke-linecap="square" />
 </svg>

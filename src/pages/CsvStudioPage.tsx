@@ -1,15 +1,25 @@
 import { useMemo } from 'react';
 import { Download, Play, Table2 } from 'lucide-react';
 import { InputDock } from '../components/InputDock';
-import { IntelligenceWorkbench } from '../components/IntelligenceWorkbench';
+import {
+  IntelligenceWorkbench,
+  type ActiveSnapshotDiffState,
+} from '../components/IntelligenceWorkbench';
+import { getDetectedVendors } from '../engine/domainSignals';
 import type {
   BatchProgress,
   BatchRow,
+  Category,
+  DnsRecordType,
   DomainScanResult,
+  GroupedSignal,
   ParsedSheet,
   PresetBatch,
+  SavedSnapshot,
+  StackComparison,
+  ThemeMode,
+  ViewMode,
 } from '../engine/types';
-import { PRESET_BATCHES } from '../engine/presets';
 
 export interface CsvStudioPageProps {
   domainsText: string;
@@ -17,77 +27,116 @@ export interface CsvStudioPageProps {
   sheet: ParsedSheet | null;
   activeSheet: ParsedSheet;
   results: Record<string, DomainScanResult>;
-  isSample: boolean;
+  isSnapshot: boolean;
+  activePresetId: PresetBatch['id'] | null;
   onFileUpload: (file: File) => void | Promise<void>;
   onClearFile: () => void;
   selectedColumn: string;
   onSelectColumn: (column: string) => void;
   onLoadPreset: (presetId: PresetBatch['id']) => void;
   onRunScan: () => void;
+  onStopScan: () => void;
+  onQuickProbe: (domain: string) => void;
+  onOpenCommandPalette: () => void;
   onDownloadSampleCsv: () => void;
   onLoadCrmSampleLive: () => void;
-  onOpenBrief: (target?: DomainScanResult) => void;
+  onOpenBrief: (target?: DomainScanResult, comparison?: StackComparison) => void;
   onExportCsv: (filteredRows: BatchRow[]) => void;
   onReset: () => void;
+  onRetryFailed: (hosts: string[]) => void;
+  onScanNextSlice: () => void;
+  onLiveRescan: () => void;
+  deferredHosts: string[];
+  inspectedHost: string | null;
+  inspectedRecordType: DnsRecordType | 'ALL';
+  onInspectHost: (host: string | null, recordType?: DnsRecordType | 'ALL') => void;
+  viewMode: ViewMode;
+  onViewModeChange: (mode: ViewMode) => void;
+  comparePair: [string, string] | null;
+  onComparePairChange: (pair: [string, string]) => void;
+  snapshots: SavedSnapshot[];
+  activeSnapshotDiff: ActiveSnapshotDiffState | null;
+  onLoadSnapshot: (snapshot: SavedSnapshot) => void;
+  onRescanAndDiffSnapshot: (snapshot: SavedSnapshot) => void;
+  onClearSnapshotDiff: () => void;
+  activeCategory: Category | 'all';
+  onCategoryChange: (category: Category | 'all') => void;
+  theme: ThemeMode;
   busy: boolean;
   progress: BatchProgress | null;
   error: string | null;
   notice: string | null;
 }
 
-interface PreviewRow {
-  rowId: string;
-  company: string;
-  owner: string;
-  arr: string;
+interface DynamicPreviewRow {
+  key: string;
+  rowNumber: number;
+  cells: string[];
   domain: string;
   isDup: boolean;
-  enriched: string[];
-  statusLabel: string;
+  isInvalid: boolean;
+  firstSeenRowNumber: number | null;
+  vendors: GroupedSignal[];
+  status: DomainScanResult['status'] | 'Ready' | 'Invalid';
 }
 
-const FALLBACK_SAMPLE_ROWS: readonly PreviewRow[] = [
+const SAMPLE_HEADERS = ['Account ID', 'Company', 'Owner', 'ARR'] as const;
+
+const SAMPLE_FALLBACK_ROWS: ReadonlyArray<{
+  rowNumber: number;
+  cells: string[];
+  domain: string;
+  isDup: boolean;
+  firstSeenRowNumber: number | null;
+}> = [
   {
-    rowId: 'A21',
-    company: 'Stripe Core',
-    owner: 'Maya Lin',
-    arr: '$420k',
+    rowNumber: 1,
+    cells: ['A21', 'Stripe Core', 'Maya Lin', '$420k'],
     domain: 'stripe.com',
     isDup: false,
-    enriched: ['1× lookup slot', 'Preserves ID A21'],
-    statusLabel: 'Ready',
+    firstSeenRowNumber: null,
   },
   {
-    rowId: 'B09',
-    company: 'Linear Labs',
-    owner: 'Daniel Cho',
-    arr: '$180k',
+    rowNumber: 2,
+    cells: ['B09', 'Linear Labs', 'Daniel Cho', '$180k'],
     domain: 'linear.app',
     isDup: false,
-    enriched: ['1× lookup slot', 'Preserves ID B09'],
-    statusLabel: 'Ready',
+    firstSeenRowNumber: null,
   },
   {
-    rowId: 'C14',
-    company: 'Figma Design',
-    owner: 'Hannah Patel',
-    arr: '$640k',
+    rowNumber: 3,
+    cells: ['C14', 'Figma Design', 'Hannah Patel', '$640k'],
     domain: 'figma.com',
     isDup: false,
-    enriched: ['1× lookup slot', 'Preserves ID C14'],
-    statusLabel: 'Ready',
+    firstSeenRowNumber: null,
   },
   {
-    rowId: 'D48',
-    company: 'Stripe Enterprise',
-    owner: 'Jordan Reyes',
-    arr: '$910k',
+    rowNumber: 4,
+    cells: ['D48', 'Stripe Enterprise', 'Jordan Reyes', '$910k'],
     domain: 'stripe.com',
     isDup: true,
-    enriched: ['Reuses A21 lookup', 'Same UTC stamp'],
-    statusLabel: 'Dup → 1× DoH',
+    firstSeenRowNumber: 1,
   },
 ];
+
+function renderStatusBadge(status: DynamicPreviewRow['status']) {
+  if (status === 'Inconclusive') {
+    return <span className="bts-badge bts-badge-err bts-mono">Inconclusive (Timeout)</span>;
+  }
+  if (status === 'Domain not found') {
+    return <span className="bts-badge bts-badge-warn bts-mono">Domain not found</span>;
+  }
+  if (status === 'Invalid') {
+    return <span className="bts-badge bts-badge-err bts-mono">Invalid domain</span>;
+  }
+  if (status === 'Deferred') {
+    return <span className="bts-badge bts-badge-neutral bts-mono">Deferred</span>;
+  }
+  if (status === 'No signal') {
+    return <span className="bts-badge bts-badge-neutral bts-mono">No signal</span>;
+  }
+  return <span className="bts-badge bts-badge-neutral bts-mono">{status}</span>;
+}
 
 export function CsvStudioPage({
   domainsText,
@@ -95,126 +144,156 @@ export function CsvStudioPage({
   sheet,
   activeSheet,
   results,
-  isSample,
+  isSnapshot,
+  activePresetId,
   onFileUpload,
   onClearFile,
   selectedColumn,
   onSelectColumn,
   onLoadPreset,
   onRunScan,
+  onStopScan,
+  onQuickProbe,
+  onOpenCommandPalette,
   onDownloadSampleCsv,
   onLoadCrmSampleLive,
   onOpenBrief,
   onExportCsv,
   onReset,
+  onRetryFailed,
+  onScanNextSlice,
+  onLiveRescan,
+  deferredHosts,
+  inspectedHost,
+  inspectedRecordType,
+  onInspectHost,
+  viewMode,
+  onViewModeChange,
+  comparePair,
+  onComparePairChange,
+  snapshots,
+  activeSnapshotDiff,
+  onLoadSnapshot,
+  onRescanAndDiffSnapshot,
+  onClearSnapshotDiff,
+  activeCategory,
+  onCategoryChange,
+  theme,
   busy,
   progress,
   error,
   notice,
 }: CsvStudioPageProps) {
-  const crmPreset = useMemo(
-    () => PRESET_BATCHES.find((p) => p.id === 'crm-dup-test'),
-    []
+  const hasCustomCsvLoaded = Boolean(
+    sheet && !sheet.error && sheet.headers.length > 1 && sheet.rows.length > 0
   );
-
-  const hasCustomCsvLoaded = Boolean(sheet && !sheet.error && sheet.headers.length > 1 && sheet.rows.length > 0);
   const hasResults = Object.keys(results).length > 0;
+  const deferredSet = useMemo(() => new Set(deferredHosts), [deferredHosts]);
 
-  const previewRows: PreviewRow[] = useMemo(() => {
-    if (!hasCustomCsvLoaded || !sheet) {
-      return [...FALLBACK_SAMPLE_ROWS];
+  // Dynamically read up to the first 4 non-domain headers from uploaded CSV
+  const previewHeaders = useMemo<string[]>(() => {
+    if (hasCustomCsvLoaded && sheet) {
+      const nonDomain = sheet.headers.filter((header) => header !== sheet.domainColumn);
+      return nonDomain.slice(0, 4);
+    }
+    return [...SAMPLE_HEADERS];
+  }, [hasCustomCsvLoaded, sheet]);
+
+  const previewRows = useMemo<DynamicPreviewRow[]>(() => {
+    if (hasCustomCsvLoaded && sheet) {
+      const firstRowByHost = new Map<string, number>();
+      return sheet.rows.slice(0, 8).map((row) => {
+        let firstSeen: number | null = null;
+        if (row.host) {
+          if (firstRowByHost.has(row.host)) {
+            firstSeen = firstRowByHost.get(row.host) ?? null;
+          } else {
+            firstRowByHost.set(row.host, row.rowNumber);
+          }
+        }
+        const res = row.host ? results[row.host] : undefined;
+        const vendors = res ? getDetectedVendors(res) : [];
+        const isDeferred = Boolean(row.host && !res && deferredSet.has(row.host));
+        return {
+          key: `${row.rowNumber}-${row.rawDomain}`,
+          rowNumber: row.rowNumber,
+          cells: previewHeaders.map((header) => {
+            const val = row.extraColumns[header];
+            return val !== undefined && val !== '' ? val : '—';
+          }),
+          domain: row.host || row.rawDomain || '—',
+          isDup: row.isDuplicate,
+          isInvalid: row.isInvalid,
+          firstSeenRowNumber: firstSeen,
+          vendors,
+          status: res
+            ? res.status
+            : row.isInvalid
+              ? 'Invalid'
+              : isDeferred
+                ? 'Deferred'
+                : 'Ready',
+        };
+      });
     }
 
-    return sheet.rows.slice(0, 8).map((row) => {
-      const id =
-        row.extraColumns['Account ID'] ||
-        row.extraColumns['ID'] ||
-        row.extraColumns['Id'] ||
-        String(row.rowNumber);
-      const company = row.extraColumns['Company'] || row.extraColumns['Account'] || '—';
-      const owner = row.extraColumns['Owner'] || row.extraColumns['Rep'] || '—';
-      const arr = row.extraColumns['ARR'] || row.extraColumns['Value'] || '—';
-      const res = row.host ? results[row.host] : undefined;
-      const vendorNames = (res?.groupedSignals ?? [])
-        .filter((s) => !s.isPolicy && !s.isSelfVerification)
-        .slice(0, 3)
-        .map((s) => s.name);
-
+    return SAMPLE_FALLBACK_ROWS.map((item) => {
+      const res = results[item.domain];
+      const vendors = res ? getDetectedVendors(res) : [];
       return {
-        rowId: id,
-        company,
-        owner,
-        arr,
-        domain: row.host || row.rawDomain,
-        isDup: row.isDuplicate,
-        enriched:
-          vendorNames.length > 0
-            ? vendorNames
-            : res
-              ? [res.status]
-              : row.isDuplicate
-                ? ['Reuses prior lookup']
-                : ['Pending scan'],
-        statusLabel: res
-          ? res.status
-          : row.isInvalid
-            ? 'Invalid'
-            : row.isDuplicate
-              ? 'Dup → 1× DoH'
-              : 'Ready',
+        key: `sample-${item.rowNumber}`,
+        rowNumber: item.rowNumber,
+        cells: item.cells,
+        domain: item.domain,
+        isDup: item.isDup,
+        isInvalid: false,
+        firstSeenRowNumber: item.firstSeenRowNumber,
+        vendors,
+        status: res ? res.status : 'Ready',
       };
     });
-  }, [hasCustomCsvLoaded, results, sheet]);
+  }, [deferredSet, hasCustomCsvLoaded, previewHeaders, results, sheet]);
+
+  const totalPreviewRows = hasCustomCsvLoaded && sheet ? sheet.totalRows : SAMPLE_FALLBACK_ROWS.length;
+  const uniquePreviewHosts = hasCustomCsvLoaded && sheet ? sheet.uniqueHosts.length : 3;
+  const duplicatePreviewRows = hasCustomCsvLoaded && sheet ? sheet.duplicateRows : 1;
 
   return (
-    <div style={{ position: 'relative', zIndex: 10 }}>
-      <section className="bts-page-hero">
-        <div className="bts-container-wide">
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              gap: '20px',
-            }}
-          >
-            <div>
-              <h1 className="bts-page-title">CSV Tech Stack Studio</h1>
-              <p className="bts-page-lead">
-                Upload any CRM or outbound CSV export. Every custom column, Account ID, and
-                duplicate row stays intact while unique apex domains resolve once via public DoH.
-              </p>
-            </div>
-            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
-              <button
-                type="button"
-                className="bts-btn bts-btn-secondary"
-                onClick={onDownloadSampleCsv}
-              >
-                <Download size={15} />
-                Download 4-row sample CSV
-              </button>
-              <button
-                type="button"
-                className="bts-btn bts-btn-primary"
-                onClick={onLoadCrmSampleLive}
-                disabled={busy}
-              >
-                <Play size={15} />
-                Load 4-row CRM sample live
-              </button>
-            </div>
-          </div>
+    <div className="csv-root">
+      {/* Blueprint 4 Header: Quiet secondary/ghost actions only (primary CTA lives inside ingest rail) */}
+      <header className="csv-header">
+        <div>
+          <h1 className="bts-page-title">CSV Tech Stack Studio</h1>
+          <p className="bts-page-lead">
+            Preserve every Account ID, custom column, and duplicate row locally while resolving
+            unique hosts once via browser DoH.
+          </p>
         </div>
-      </section>
 
-      {/* Command Dock (CSV Mode) + Custom Column Preview */}
-      <section className="bts-section" style={{ paddingBottom: '24px' }}>
-        <div
-          className="bts-container-wide"
-          style={{ display: 'flex', flexDirection: 'column', gap: '20px' }}
-        >
+        <div className="csv-header-actions">
+          <button
+            type="button"
+            className="bts-btn bts-btn-secondary"
+            onClick={onDownloadSampleCsv}
+          >
+            <Download size={15} aria-hidden="true" />
+            Download 4-row sample CSV
+          </button>
+          <button
+            type="button"
+            className="bts-btn bts-btn-ghost"
+            onClick={onLoadCrmSampleLive}
+            disabled={busy}
+          >
+            <Play size={15} aria-hidden="true" />
+            Load 4-row sample
+          </button>
+        </div>
+      </header>
+
+      {/* Blueprint 4 Asymmetric 400px | 1fr Workspace */}
+      <section className="csv-workspace" aria-label="CSV ingest and preserved schema preview">
+        <div className="csv-ingest-rail">
           <InputDock
             domainsText={domainsText}
             onDomainsTextChange={onDomainsTextChange}
@@ -225,7 +304,12 @@ export function CsvStudioPage({
             onSelectColumn={onSelectColumn}
             onLoadPreset={onLoadPreset}
             onRunScan={onRunScan}
+            onStopScan={onStopScan}
+            onQuickProbe={onQuickProbe}
+            onProbeDomain={onQuickProbe}
+            onOpenCommandPalette={onOpenCommandPalette}
             onDownloadSampleCsv={onDownloadSampleCsv}
+            activePresetId={activePresetId}
             busy={busy}
             progress={progress}
             error={error}
@@ -236,108 +320,203 @@ export function CsvStudioPage({
             hasResults={hasResults}
             onReset={onReset}
           />
+        </div>
 
-          <div
-            className="bts-surface"
-            style={{ overflow: 'hidden', display: 'flex', flexDirection: 'column' }}
-          >
-            <div
-              style={{
-                padding: '14px 16px',
-                borderBottom: '1px solid var(--bts-border-subtle)',
-                background: 'var(--bts-bg-elevated)',
-                display: 'flex',
-                flexWrap: 'wrap',
-                alignItems: 'center',
-                justifyContent: 'space-between',
-                gap: '10px',
-              }}
-            >
-              <div style={{ display: 'flex', alignItems: 'center', gap: '9px' }}>
-                <Table2 size={16} style={{ color: 'var(--bts-emerald-bright)' }} aria-hidden="true" />
-                <h2
-                  className="bts-display"
-                  style={{ margin: 0, fontSize: '1rem', fontWeight: 600 }}
-                >
-                  {hasCustomCsvLoaded
-                    ? `Preserved column preview (${sheet?.sourceName})`
-                    : 'Sample custom-column schema (4 rows → 3 DoH lookups)'}
-                </h2>
-              </div>
-              <span className="bts-badge bts-mono">
-                {hasCustomCsvLoaded
-                  ? `${sheet?.uniqueHosts.length ?? 0} unique / ${sheet?.totalRows ?? 0} rows`
-                  : crmPreset?.highlights[0] ?? '2× stripe.com rows'}
+        <div className="csv-preview-pane">
+          <div className="csv-preview-head">
+            <div style={{ display: 'flex', alignItems: 'center', gap: '8px', minWidth: 0 }}>
+              <Table2 size={14} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
+              <span className="bts-truncate" style={{ color: 'var(--bts-ink-primary)', fontWeight: 600 }}>
+                {hasCustomCsvLoaded && sheet
+                  ? `Preserved schema (${sheet.sourceName})`
+                  : 'Preserved schema & dedupe preview'}
               </span>
             </div>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
+              <span className="bts-badge bts-mono">
+                {totalPreviewRows} rows / {uniquePreviewHosts} lookups
+              </span>
+              {duplicatePreviewRows > 0 && (
+                <span className="bts-badge bts-badge-warn bts-mono">
+                  {duplicatePreviewRows} dup saved
+                </span>
+              )}
+            </div>
+          </div>
 
-            <div className="bts-table-wrap" style={{ border: 0, borderRadius: 0, boxShadow: 'none' }}>
-              <table className="bts-table" aria-label="Custom column CSV preview">
-                <thead>
-                  <tr>
-                    <th style={{ width: '92px' }}>Row/ID</th>
-                    <th>Company</th>
-                    <th>Owner</th>
-                    <th className="is-num">ARR</th>
-                    <th>Domain</th>
-                    <th>Enriched DNS Signals</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {previewRows.map((row, idx) => (
-                    <tr key={`${row.rowId}-${idx}`}>
-                      <td className="bts-mono" style={{ fontWeight: 500, color: 'var(--bts-ink-primary)' }}>
-                        {row.rowId}
-                      </td>
-                      <td style={{ color: 'var(--bts-ink-primary)' }}>{row.company}</td>
-                      <td>{row.owner}</td>
-                      <td className="is-num">{row.arr}</td>
+          {/* Desktop / Tablet Preserved Schema Table */}
+          <div className="csv-preview-table-wrap">
+            <table className="csv-preview-table" aria-label="Preserved CSV column preview">
+              <thead>
+                <tr>
+                  {previewHeaders.map((header) => (
+                    <th key={header}>{header}</th>
+                  ))}
+                  <th>Domain</th>
+                  <th>Enriched DNS Signals</th>
+                </tr>
+              </thead>
+              <tbody>
+                {previewRows.map((row) => {
+                  const shown = row.vendors.slice(0, 3);
+                  const hiddenCount = Math.max(0, row.vendors.length - shown.length);
+                  return (
+                    <tr key={row.key}>
+                      {row.cells.map((cell, cIdx) => (
+                        <td
+                          key={`${row.key}-c${cIdx}`}
+                          className={cIdx === 0 ? 'bts-mono' : undefined}
+                          style={cIdx <= 1 ? { color: 'var(--bts-ink-primary)' } : undefined}
+                        >
+                          {cell}
+                        </td>
+                      ))}
                       <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '6px' }}>
-                          <span className="bts-host-cell">{row.domain}</span>
+                        <div style={{ display: 'flex', flexDirection: 'column', alignItems: 'flex-start' }}>
+                          <span className="bts-mono" style={{ color: 'var(--bts-ink-primary)', fontWeight: 500 }}>
+                            {row.domain}
+                          </span>
                           {row.isDup && (
-                            <span className="bts-badge bts-badge-warn bts-mono">Dup → 1×</span>
+                            <span className="csv-dup-reuse">
+                              {row.firstSeenRowNumber
+                                ? `Reuses row #${row.firstSeenRowNumber} · 1× DoH`
+                                : 'Dup reused · 1× DoH'}
+                            </span>
                           )}
                         </div>
                       </td>
                       <td>
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
-                          {row.enriched.map((label) => (
-                            <span
-                              key={`${row.rowId}-${label}`}
-                              className={`bts-badge ${
-                                hasResults && row.statusLabel === 'Match'
-                                  ? 'bts-badge-ok'
-                                  : 'bts-badge-neutral'
-                              }`}
-                            >
-                              {label}
-                            </span>
-                          ))}
-                        </div>
+                        {shown.length > 0 ? (
+                          <div className="wb-stack-list">
+                            {shown.map((sig) => (
+                              <span
+                                key={`${row.key}-${sig.name}`}
+                                className="wb-vendor-tick"
+                                data-cat={sig.category !== 'auth' ? sig.category : undefined}
+                              >
+                                {sig.name}
+                              </span>
+                            ))}
+                            {hiddenCount > 0 && (
+                              <span className="bts-badge bts-badge-neutral bts-mono">
+                                +{hiddenCount} more
+                              </span>
+                            )}
+                          </div>
+                        ) : (
+                          renderStatusBadge(row.status)
+                        )}
                       </td>
                     </tr>
-                  ))}
-                </tbody>
-              </table>
-            </div>
+                  );
+                })}
+              </tbody>
+            </table>
+          </div>
+
+          {/* Mobile Card View (<= 768px / <= 680px) */}
+          <div className="csv-preview-cards" aria-label="Preserved CSV row cards">
+            {previewRows.map((row) => {
+              const shown = row.vendors.slice(0, 3);
+              const hiddenCount = Math.max(0, row.vendors.length - shown.length);
+              return (
+                <article key={`m-${row.key}`} className="csv-preview-card">
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '8px',
+                    }}
+                  >
+                    <span className="bts-mono" style={{ fontWeight: 600, color: 'var(--bts-ink-primary)' }}>
+                      {row.domain}
+                    </span>
+                    {row.isDup && (
+                      <span className="csv-dup-reuse" style={{ marginTop: 0 }}>
+                        {row.firstSeenRowNumber
+                          ? `Reuses row #${row.firstSeenRowNumber}`
+                          : 'Dup · 1× DoH'}
+                      </span>
+                    )}
+                  </div>
+
+                  <div className="csv-preview-kv-grid">
+                    {previewHeaders.map((header, hIdx) => (
+                      <div key={`m-${row.key}-${header}`} style={{ minWidth: 0 }}>
+                        <div className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
+                          {header}
+                        </div>
+                        <div
+                          className="bts-truncate"
+                          style={{ fontSize: '0.8125rem', color: 'var(--bts-ink-secondary)' }}
+                        >
+                          {row.cells[hIdx]}
+                        </div>
+                      </div>
+                    ))}
+                  </div>
+
+                  <div>
+                    {shown.length > 0 ? (
+                      <div className="wb-stack-list">
+                        {shown.map((sig) => (
+                          <span
+                            key={`m-${row.key}-${sig.name}`}
+                            className="wb-vendor-tick"
+                            data-cat={sig.category !== 'auth' ? sig.category : undefined}
+                          >
+                            {sig.name}
+                          </span>
+                        ))}
+                        {hiddenCount > 0 && (
+                          <span className="bts-badge bts-badge-neutral bts-mono">
+                            +{hiddenCount} more
+                          </span>
+                        )}
+                      </div>
+                    ) : (
+                      renderStatusBadge(row.status)
+                    )}
+                  </div>
+                </article>
+              );
+            })}
           </div>
         </div>
       </section>
 
-      {/* Full 3-mode Intelligence Workbench */}
-      <section className="bts-section-rule">
-        <div className="bts-container-wide">
-          <IntelligenceWorkbench
-            rows={activeSheet.rows}
-            results={results}
-            sheet={activeSheet}
-            isSample={isSample}
-            onOpenBrief={onOpenBrief}
-            onRunSample={onLoadCrmSampleLive}
-            onExportCsv={onExportCsv}
-          />
-        </div>
+      {/* Single continuous RevOps Workbench below workspace */}
+      <section id="workbench" aria-label="CSV Intelligence Workbench">
+        <IntelligenceWorkbench
+          rows={activeSheet.rows}
+          results={results}
+          sheet={activeSheet}
+          isSnapshot={isSnapshot}
+          isScanning={busy}
+          deferredHosts={deferredHosts}
+          viewMode={viewMode}
+          onViewModeChange={onViewModeChange}
+          inspectedHost={inspectedHost}
+          inspectedRecordType={inspectedRecordType}
+          onInspectHost={onInspectHost}
+          comparePair={comparePair}
+          onComparePairChange={onComparePairChange}
+          onOpenBrief={onOpenBrief}
+          onExportCsv={onExportCsv}
+          onRetryFailed={onRetryFailed}
+          onScanNextSlice={onScanNextSlice}
+          onLiveRescan={onLiveRescan}
+          onRunSample={onLoadCrmSampleLive}
+          snapshots={snapshots}
+          activeSnapshotDiff={activeSnapshotDiff}
+          onLoadSnapshot={onLoadSnapshot}
+          onRescanAndDiffSnapshot={onRescanAndDiffSnapshot}
+          onClearSnapshotDiff={onClearSnapshotDiff}
+          activeCategory={activeCategory}
+          onCategoryChange={onCategoryChange}
+          theme={theme}
+        />
       </section>
     </div>
   );

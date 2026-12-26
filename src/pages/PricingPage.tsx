@@ -1,13 +1,5 @@
-import React, { useMemo, useState } from 'react';
-import {
-  Check,
-  ChevronDown,
-  Copy,
-  Download,
-  ExternalLink,
-  Minus,
-  ShieldCheck,
-} from 'lucide-react';
+import React, { useMemo, useRef, useState } from 'react';
+import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
@@ -64,13 +56,13 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
   },
   {
     feature: 'Account Brief PNG (16:9 & 9:16)',
-    free: 'Watermarked-free',
-    pack: 'Watermarked-free',
+    free: 'Watermark-free',
+    pack: 'Watermark-free',
     pro: 'Batch & QBR presets',
     agency: 'White-label header',
   },
   {
-    feature: 'DoH dual-resolver failover',
+    feature: 'Hedged DoH dual-resolver failover',
     free: true,
     pack: true,
     pro: true,
@@ -85,7 +77,7 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
   },
   {
     feature: 'Saved batch snapshots (local)',
-    free: 'Current session',
+    free: 'Up to 15 local',
     pack: '5 pack credits',
     pro: 'Unlimited history',
     agency: 'Unlimited + folders',
@@ -120,73 +112,104 @@ const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   },
   {
     q: 'Do CSV Pack credits expire?',
-    a: 'No. The $29 one-time CSV Pack is designed for occasional enrichment sweeps—quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date.',
+    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date.',
   },
   {
     q: 'Can I receive a formal PDF invoice for procurement?',
-    a: 'Yes. Once checkout opens, every CSV Pack, Pro, and Agency receipt will include downloadable PDF invoices supporting company name, billing address, and tax or VAT ID fields.',
+    a: 'Yes. Once checkout opens, every CSV Pack, Pro, and Agency receipt includes downloadable PDF invoices supporting company name, billing address, and tax or VAT ID fields.',
   },
   {
     q: 'How do monthly and yearly renewals and cancellations work?',
-    a: 'Pro and Agency renew at the end of each billing interval unless canceled inside the billing portal beforehand. Yearly billing applies 2 months free (10 months charged for 12 months of access). Canceling stops future renewals while keeping access through the paid period.',
+    a: 'Pro and Agency renew at the end of each billing interval unless canceled inside the billing portal beforehand. Yearly billing applies 2 months free (10 months charged for 12 months of access).',
   },
   {
     q: 'What if a paid delivery fails or fails to activate?',
     a: 'Any duplicate charge, billing error, or undelivered paid pack that cannot be provisioned promptly qualifies for a full refund back to the original payment method. See the Refund Policy for exact processing details.',
   },
+  {
+    q: 'Does upgrading change how DNS records are queried?',
+    a: 'No. Every tier runs the exact same browser-local DoH engine against dns.google and cloudflare-dns.com with zero server-side domain storage.',
+  },
 ];
+
+function fallbackCopyText(text: string): boolean {
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
 
 function MatrixCell({ value }: { value: string | boolean }) {
   if (typeof value === 'boolean') {
     return value ? (
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          gap: '6px',
-          color: 'var(--bts-emerald-bright)',
-          fontWeight: 500,
-        }}
-      >
-        <Check size={15} aria-hidden="true" />
+      <>
+        <span className="pricing-dot-yes" aria-hidden="true">
+          ●
+        </span>
         <span className="bts-sr-only">Included</span>
-      </span>
+      </>
     ) : (
-      <span
-        style={{
-          display: 'inline-flex',
-          alignItems: 'center',
-          color: 'var(--bts-ink-subtle)',
-        }}
-      >
-        <Minus size={15} aria-hidden="true" />
+      <>
+        <span className="pricing-dot-no" aria-hidden="true">
+          —
+        </span>
         <span className="bts-sr-only">Not included</span>
-      </span>
+      </>
     );
   }
-  return <span style={{ color: 'var(--bts-ink-secondary)', fontSize: '0.84375rem' }}>{value}</span>;
+  return <span style={{ color: 'var(--bts-ink-secondary)', fontSize: '0.8125rem' }}>{value}</span>;
 }
 
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
-  const [openFaq, setOpenFaq] = useState<number>(0);
+  const monthlyRef = useRef<HTMLButtonElement>(null);
+  const yearlyRef = useRef<HTMLButtonElement>(null);
 
   const sampleCsv = useMemo(() => sampleAccountsCsv(), []);
 
   const proPrice = cycle === 'yearly' ? '$40.83' : '$49';
-  const proSub = cycle === 'yearly' ? 'per mo eq. · $490 billed yearly' : 'per month · cancel anytime';
+  const proSub = cycle === 'yearly' ? '$490 billed yearly' : 'billed monthly · cancel anytime';
   const agencyPrice = cycle === 'yearly' ? '$82.50' : '$99';
-  const agencySub =
-    cycle === 'yearly' ? 'per mo eq. · $990 billed yearly' : 'per month · cancel anytime';
+  const agencySub = cycle === 'yearly' ? '$990 billed yearly' : 'billed monthly · cancel anytime';
+
+  const handleCycleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
+    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
+      event.preventDefault();
+      const next: BillingCycle =
+        event.key === 'Home'
+          ? 'monthly'
+          : event.key === 'End'
+            ? 'yearly'
+            : cycle === 'monthly'
+              ? 'yearly'
+              : 'monthly';
+      setCycle(next);
+      (next === 'monthly' ? monthlyRef.current : yearlyRef.current)?.focus();
+    }
+  };
 
   const handleCopyCsv = async () => {
+    let ok = false;
     try {
       await navigator.clipboard.writeText(sampleCsv);
-      setCopiedCsv(true);
-      setTimeout(() => setCopiedCsv(false), 1800);
+      ok = true;
     } catch {
-      setCopiedCsv(false);
+      ok = fallbackCopyText(sampleCsv);
+    }
+    if (ok) {
+      setCopiedCsv(true);
+      window.setTimeout(() => setCopiedCsv(false), 1800);
     }
   };
 
@@ -208,421 +231,281 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   };
 
   return (
-    <div style={{ position: 'relative', zIndex: 10 }}>
-      <section className="bts-page-hero">
+    <div className="pricing-root">
+      <section className="bts-page-head">
         <div className="bts-container-wide">
-          <div
-            style={{
-              display: 'flex',
-              flexWrap: 'wrap',
-              alignItems: 'flex-end',
-              justifyContent: 'space-between',
-              gap: '20px',
-            }}
-          >
+          <div className="pricing-head-row">
             <div>
-              <h1 className="bts-page-title">Transparent pricing for DNS-verified prospecting</h1>
+              <h1 className="bts-page-title">Free in your browser. Paid at territory scale.</h1>
               <p className="bts-page-lead">
-                Run all {TOTAL_CHECK_COUNT} checks free right in your browser today. Paid batch packs
-                and team plans are built for higher-volume RevOps sweeps.
+                Run all <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks free in
+                your browser today. Paid batch packs and territory tiers expand throughput without
+                changing the local privacy boundary.
               </p>
             </div>
 
-            <div className="bts-segmented" role="tablist" aria-label="Billing interval">
+            <div
+              className="bts-segmented"
+              role="tablist"
+              aria-label="Billing interval"
+              onKeyDown={handleCycleKeyDown}
+            >
               <button
+                ref={monthlyRef}
                 type="button"
                 role="tab"
+                id="pricing-tab-monthly"
                 aria-selected={cycle === 'monthly'}
+                tabIndex={cycle === 'monthly' ? 0 : -1}
                 className={`bts-segmented-btn ${cycle === 'monthly' ? 'is-active' : ''}`}
                 onClick={() => setCycle('monthly')}
               >
                 Monthly
               </button>
               <button
+                ref={yearlyRef}
                 type="button"
                 role="tab"
+                id="pricing-tab-yearly"
                 aria-selected={cycle === 'yearly'}
+                tabIndex={cycle === 'yearly' ? 0 : -1}
                 className={`bts-segmented-btn ${cycle === 'yearly' ? 'is-active' : ''}`}
                 onClick={() => setCycle('yearly')}
               >
                 <span>Yearly</span>
-                <span
-                  className="bts-badge bts-badge-ok"
-                  style={{ minHeight: '20px', padding: '0 6px', fontSize: '0.6875rem' }}
-                >
+                <span className="bts-badge bts-badge-signal" style={{ minHeight: '18px', padding: '0 5px' }}>
                   2 mo free
                 </span>
               </button>
             </div>
           </div>
 
-          <div
-            className="bts-alert bts-alert-warn"
-            role="status"
-            style={{ marginTop: '20px', maxWidth: '820px' }}
-          >
-            <ShieldCheck size={17} style={{ flexShrink: 0, marginTop: '2px' }} aria-hidden="true" />
+          <div className="pricing-notice" role="status">
+            <ShieldCheck size={16} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
             <span>
-              Paid self-serve checkout is paused while billing &amp; invoicing finalize launch QA.
-              The Free Observatory and CSV Studio remain live with zero account required.
+              Paid checkout is paused during billing QA. Free Observatory and CSV Studio run live
+              now with zero account required.
             </span>
           </div>
         </div>
       </section>
 
+      {/* Asymmetric Swiss Tariff Ledger */}
       <section className="bts-section">
         <div className="bts-container-wide">
-          {/* 4-tier glass pricing grid */}
-          <div className="bts-pricing-grid">
-            {/* Tier 1: Free */}
-            <article className="bts-pricing-card is-featured">
+          <div className="pricing-ledger">
+            {/* Left Plate: LIVE NOW — Free Observatory */}
+            <article className="pricing-live-plate" aria-label="Free Observatory tier">
               <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <h2
-                    className="bts-display"
-                    style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}
-                  >
-                    Free
-                  </h2>
-                  <span className="bts-badge bts-badge-ok">Live now</span>
+                <div className="pricing-band-label is-live">
+                  <span>LIVE NOW</span>
+                  <span>Browser-local DoH</span>
                 </div>
-                <p style={{ margin: '6px 0 0', fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-                  Full browser-local observatory for single lookups and 10-domain batches.
-                </p>
+
+                <div className="pricing-tier-col" style={{ borderRight: 0 }}>
+                  <div>
+                    <h2
+                      className="bts-display"
+                      style={{ margin: 0, fontSize: '1.375rem', fontWeight: 600 }}
+                    >
+                      Free Observatory
+                    </h2>
+                    <p style={{ margin: '6px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
+                      Full live scanner, topology graph, forensic inspector, and CSV studio.
+                    </p>
+                  </div>
+
+                  <div>
+                    <div className="pricing-price">$0</div>
+                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.75rem', marginTop: '4px' }}>
+                      No account · runs locally via DoH
+                    </div>
+                  </div>
+
+                  <ul className="pricing-features">
+                    {[
+                      `All ${TOTAL_VENDOR_COUNT} vendors + SPF & DMARC`,
+                      'Up to 10 unique domains per batch',
+                      'Custom CSV column & dup-ID preservation',
+                      'UTF-8 BOM CSV & Plate PNG export',
+                    ].map((line) => (
+                      <li key={line}>
+                        <Check
+                          size={14}
+                          style={{ color: 'var(--bts-signal-bright)', flexShrink: 0, marginTop: '3px' }}
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div
-                  className="bts-display bts-num"
-                  style={{ fontSize: '2.25rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}
+              <div style={{ padding: '0 18px 18px' }}>
+                <a
+                  href="/"
+                  onClick={(e) => go(e, '/')}
+                  className="bts-btn bts-btn-primary"
+                  style={{ width: '100%' }}
                 >
-                  $0
-                </div>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--bts-ink-subtle)' }}>
-                  No signup · runs locally via DoH
+                  Open Free Observatory
+                </a>
+              </div>
+            </article>
+
+            {/* Right Shell: UPCOMING TERRITORY TIERS (3 flush hairline columns + 1 unified waitlist bar) */}
+            <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
+              <div className="pricing-band-label">
+                <span>UPCOMING TERRITORY TIERS</span>
+                <span className="bts-num">
+                  {cycle === 'yearly' ? 'Annual billing · 2 mo free' : 'Monthly billing'}
                 </span>
               </div>
 
-              <ul
-                style={{
-                  listStyle: 'none',
-                  margin: 0,
-                  padding: '12px 0 0',
-                  borderTop: '1px solid var(--bts-border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '9px',
-                  fontSize: '0.84375rem',
-                  color: 'var(--bts-ink-secondary)',
-                  flex: '1 1 auto',
-                }}
-              >
-                {[
-                  `${TOTAL_VENDOR_COUNT} vendors + SPF & DMARC`,
-                  'Up to 10 domains per batch',
-                  'Custom CSV column preservation',
-                  'BOM-safe CSV & PNG brief export',
-                ].map((line) => (
-                  <li key={line} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <Check
-                      size={15}
-                      style={{ color: 'var(--bts-emerald-bright)', flexShrink: 0, marginTop: '3px' }}
-                      aria-hidden="true"
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
+              <div className="pricing-tiers-3">
+                <article className="pricing-tier-col">
+                  <div>
+                    <h3>CSV Pack</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
+                      One-time enrichment credits for event lists and quarterly sweeps.
+                    </p>
+                  </div>
+                  <div>
+                    <div className="pricing-price">
+                      $29{' '}
+                      <span className="bts-muted" style={{ fontSize: '0.8125rem', fontWeight: 400 }}>
+                        once
+                      </span>
+                    </div>
+                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.72rem', marginTop: '4px' }}>
+                      Credits never expire
+                    </div>
+                  </div>
+                  <ul className="pricing-features">
+                    {[
+                      '5 × 250-row enrichment packs',
+                      'Duplicate-host lookup dedupe',
+                      'Exact Account ID rejoin export',
+                      'PDF receipt for expense claims',
+                    ].map((line) => (
+                      <li key={line}>
+                        <span className="pricing-dot-yes" aria-hidden="true">
+                          ●
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
 
-              <a
-                href="/"
-                onClick={(e) => go(e, '/')}
-                className="bts-btn bts-btn-primary"
-                style={{ width: '100%' }}
-              >
-                Start free
-              </a>
-            </article>
+                <article className="pricing-tier-col">
+                  <div>
+                    <h3>Pro</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
+                      Recurring territory console for outbound SDR and RevOps teams.
+                    </p>
+                  </div>
+                  <div>
+                    <div className="pricing-price">
+                      {proPrice}{' '}
+                      <span className="bts-muted" style={{ fontSize: '0.8125rem', fontWeight: 400 }}>
+                        /mo
+                      </span>
+                    </div>
+                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.72rem', marginTop: '4px' }}>
+                      {proSub}
+                    </div>
+                  </div>
+                  <ul className="pricing-features">
+                    {[
+                      'Up to 1,000 domains per run',
+                      'Unlimited local scan history',
+                      'Up to 3 team seats included',
+                      'Tax/VAT invoice & priority email',
+                    ].map((line) => (
+                      <li key={line}>
+                        <span className="pricing-dot-yes" aria-hidden="true">
+                          ●
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
 
-            {/* Tier 2: CSV Pack */}
-            <article className="bts-pricing-card">
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <h2
-                    className="bts-display"
-                    style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}
-                  >
-                    CSV Pack
-                  </h2>
-                  <span className="bts-badge bts-badge-neutral">Checkout paused</span>
-                </div>
-                <p style={{ margin: '6px 0 0', fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-                  One-time bundle for ad-hoc territory lists and event CSV sweeps.
-                </p>
+                <article className="pricing-tier-col">
+                  <div>
+                    <h3>Agency</h3>
+                    <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
+                      Multi-client workspaces and white-label briefs for GTM agencies.
+                    </p>
+                  </div>
+                  <div>
+                    <div className="pricing-price">
+                      {agencyPrice}{' '}
+                      <span className="bts-muted" style={{ fontSize: '0.8125rem', fontWeight: 400 }}>
+                        /mo
+                      </span>
+                    </div>
+                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.72rem', marginTop: '4px' }}>
+                      {agencySub}
+                    </div>
+                  </div>
+                  <ul className="pricing-features">
+                    {[
+                      'Up to 5,000 domains per run',
+                      'Up to 10 seats & client folders',
+                      'White-label Plate PNG headers',
+                      'Consolidated billing & Slack line',
+                    ].map((line) => (
+                      <li key={line}>
+                        <span className="pricing-dot-yes" aria-hidden="true">
+                          ●
+                        </span>
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </article>
               </div>
 
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div
-                  className="bts-display bts-num"
-                  style={{ fontSize: '2.25rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}
-                >
-                  $29
-                </div>
-                <span style={{ fontSize: '0.8125rem', color: 'var(--bts-ink-subtle)' }}>
-                  once · credits never expire
-                </span>
-              </div>
-
-              <ul
-                style={{
-                  listStyle: 'none',
-                  margin: 0,
-                  padding: '12px 0 0',
-                  borderTop: '1px solid var(--bts-border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '9px',
-                  fontSize: '0.84375rem',
-                  color: 'var(--bts-ink-secondary)',
-                  flex: '1 1 auto',
-                }}
-              >
-                {[
-                  '5 enrichment packs (250 rows each)',
-                  'Full duplicate-host dedupe engine',
-                  'Original Account ID rejoin export',
-                  'PDF receipt for expense claims',
-                ].map((line) => (
-                  <li key={line} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <Check
-                      size={15}
-                      style={{ color: 'var(--bts-emerald-bright)', flexShrink: 0, marginTop: '3px' }}
-                      aria-hidden="true"
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <a
-                href="/contact/?topic=launch"
-                onClick={(e) => go(e, '/contact/?topic=launch')}
-                className="bts-btn bts-btn-secondary"
-                style={{ width: '100%' }}
-              >
-                Notify me at launch
-              </a>
-            </article>
-
-            {/* Tier 3: Pro */}
-            <article className="bts-pricing-card">
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
-                >
-                  <h2
-                    className="bts-display"
-                    style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}
-                  >
-                    Pro
-                  </h2>
-                  <span className="bts-badge bts-badge-neutral">Checkout paused</span>
-                </div>
-                <p style={{ margin: '6px 0 0', fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-                  Recurring enrichment console for outbound SDR and RevOps teams.
-                </p>
-              </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div
-                  className="bts-display bts-num"
-                  style={{ fontSize: '2.25rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}
-                >
-                  {proPrice}
-                  <span
-                    style={{
-                      fontSize: '0.9375rem',
-                      fontWeight: 500,
-                      color: 'var(--bts-ink-muted)',
-                      marginLeft: '4px',
-                    }}
-                  >
-                    /mo
+              <div className="pricing-waitlist-bar">
+                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
+                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}>
+                    Paid billing finalizing QA
+                  </span>
+                  <span style={{ fontSize: '0.78rem', color: 'var(--bts-ink-muted)' }}>
+                    Receive a single notification when CSV Pack, Pro, and Agency checkout opens.
                   </span>
                 </div>
-                <span className="bts-num" style={{ fontSize: '0.8125rem', color: 'var(--bts-ink-subtle)' }}>
-                  {proSub}
-                </span>
-              </div>
-
-              <ul
-                style={{
-                  listStyle: 'none',
-                  margin: 0,
-                  padding: '12px 0 0',
-                  borderTop: '1px solid var(--bts-border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '9px',
-                  fontSize: '0.84375rem',
-                  color: 'var(--bts-ink-secondary)',
-                  flex: '1 1 auto',
-                }}
-              >
-                {[
-                  'Up to 1,000 domains per run',
-                  'Unlimited local scan snapshots',
-                  'Up to 3 team seats included',
-                  'Tax/VAT invoices & priority email',
-                ].map((line) => (
-                  <li key={line} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <Check
-                      size={15}
-                      style={{ color: 'var(--bts-emerald-bright)', flexShrink: 0, marginTop: '3px' }}
-                      aria-hidden="true"
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <a
-                href="/contact/?topic=launch"
-                onClick={(e) => go(e, '/contact/?topic=launch')}
-                className="bts-btn bts-btn-secondary"
-                style={{ width: '100%' }}
-              >
-                Notify me at launch
-              </a>
-            </article>
-
-            {/* Tier 4: Agency */}
-            <article className="bts-pricing-card">
-              <div>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '8px',
-                  }}
+                <a
+                  href="/contact/?topic=launch"
+                  onClick={(e) => go(e, '/contact/?topic=launch')}
+                  className="bts-btn bts-btn-secondary"
                 >
-                  <h2
-                    className="bts-display"
-                    style={{ margin: 0, fontSize: '1.125rem', fontWeight: 600 }}
-                  >
-                    Agency
-                  </h2>
-                  <span className="bts-badge bts-badge-neutral">Checkout paused</span>
-                </div>
-                <p style={{ margin: '6px 0 0', fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-                  Multi-client workspaces and white-label brief exports for GTM agencies.
-                </p>
+                  Request launch email
+                </a>
               </div>
-
-              <div style={{ display: 'flex', flexDirection: 'column', gap: '3px' }}>
-                <div
-                  className="bts-display bts-num"
-                  style={{ fontSize: '2.25rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}
-                >
-                  {agencyPrice}
-                  <span
-                    style={{
-                      fontSize: '0.9375rem',
-                      fontWeight: 500,
-                      color: 'var(--bts-ink-muted)',
-                      marginLeft: '4px',
-                    }}
-                  >
-                    /mo
-                  </span>
-                </div>
-                <span className="bts-num" style={{ fontSize: '0.8125rem', color: 'var(--bts-ink-subtle)' }}>
-                  {agencySub}
-                </span>
-              </div>
-
-              <ul
-                style={{
-                  listStyle: 'none',
-                  margin: 0,
-                  padding: '12px 0 0',
-                  borderTop: '1px solid var(--bts-border-subtle)',
-                  display: 'flex',
-                  flexDirection: 'column',
-                  gap: '9px',
-                  fontSize: '0.84375rem',
-                  color: 'var(--bts-ink-secondary)',
-                  flex: '1 1 auto',
-                }}
-              >
-                {[
-                  'Up to 5,000 domains per run',
-                  '10 seats + client folders',
-                  'White-label PNG brief headers',
-                  'Consolidated billing & Slack line',
-                ].map((line) => (
-                  <li key={line} style={{ display: 'flex', alignItems: 'flex-start', gap: '8px' }}>
-                    <Check
-                      size={15}
-                      style={{ color: 'var(--bts-emerald-bright)', flexShrink: 0, marginTop: '3px' }}
-                      aria-hidden="true"
-                    />
-                    <span>{line}</span>
-                  </li>
-                ))}
-              </ul>
-
-              <a
-                href="/contact/?topic=launch"
-                onClick={(e) => go(e, '/contact/?topic=launch')}
-                className="bts-btn bts-btn-secondary"
-                style={{ width: '100%' }}
-              >
-                Notify me at launch
-              </a>
-            </article>
+            </div>
           </div>
         </div>
       </section>
 
-      {/* 12-row Comparison Matrix */}
+      {/* 12-row Hairline Comparison Matrix */}
       <section className="bts-section bts-section-rule">
         <div className="bts-container-wide">
-          <div style={{ marginBottom: '20px' }}>
-            <h2
-              className="bts-display"
-              style={{ margin: 0, fontSize: '1.5rem', fontWeight: 600 }}
-            >
-              Plan comparison matrix
+          <div style={{ marginBottom: '18px' }}>
+            <h2 className="bts-display" style={{ margin: 0, fontSize: '1.5rem' }}>
+              Capability matrix
             </h2>
-            <p style={{ margin: '6px 0 0', fontSize: '0.9rem', color: 'var(--bts-ink-muted)' }}>
-              Every tier uses the exact same DNS-over-HTTPS detection engine and browser-local
-              privacy boundary.
+            <p style={{ margin: '6px 0 0', fontSize: '0.875rem', color: 'var(--bts-ink-muted)' }}>
+              Every tier uses the same hedged DoH engine and browser-local privacy boundary.
             </p>
           </div>
 
-          <div className="bts-table-wrap">
-            <table className="bts-table" aria-label="Pricing tier comparison matrix">
+          <div className="pricing-matrix-wrap">
+            <table className="pricing-matrix" aria-label="Pricing tier capability matrix">
               <thead>
                 <tr>
                   <th style={{ minWidth: '240px' }}>Capability</th>
@@ -635,9 +518,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               <tbody>
                 {COMPARISON_ROWS.map((row) => (
                   <tr key={row.feature}>
-                    <td style={{ fontWeight: 500, color: 'var(--bts-ink-primary)' }}>
-                      {row.feature}
-                    </td>
+                    <td>{row.feature}</td>
                     <td>
                       <MatrixCell value={row.free} />
                     </td>
@@ -658,16 +539,17 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
         </div>
       </section>
 
-      {/* Interactive accounts-sample.csv preview */}
+      {/* Interactive Sample CSV Inspection */}
       <section className="bts-section bts-section-rule">
         <div className="bts-container-wide">
           <div
-            className="bts-surface"
             style={{
-              padding: '22px',
+              border: 'var(--bd)',
+              background: 'var(--bts-bg-base)',
+              padding: '20px 22px',
               display: 'flex',
               flexDirection: 'column',
-              gap: '16px',
+              gap: '14px',
             }}
           >
             <div
@@ -680,15 +562,11 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               }}
             >
               <div>
-                <h2
-                  className="bts-display"
-                  style={{ margin: 0, fontSize: '1.25rem', fontWeight: 600 }}
-                >
+                <h2 className="bts-display" style={{ margin: 0, fontSize: '1.25rem' }}>
                   Inspect <span className="bts-mono">accounts-sample.csv</span>
                 </h2>
-                <p style={{ margin: '4px 0 0', fontSize: '0.84375rem', color: 'var(--bts-ink-muted)' }}>
-                  Test column preservation and duplicate-domain lookup savings with a real 4-row CRM
-                  export before upgrading.
+                <p style={{ margin: '4px 0 0', fontSize: '0.84rem', color: 'var(--bts-ink-muted)' }}>
+                  Verify custom-column preservation and duplicate-host dedupe on a 4-row CRM export.
                 </p>
               </div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
@@ -697,7 +575,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   onClick={handleCopyCsv}
                   className={`bts-btn bts-btn-secondary bts-btn-sm ${copiedCsv ? 'is-copied' : ''}`}
                 >
-                  {copiedCsv ? <Check size={14} /> : <Copy size={14} />}
+                  {copiedCsv ? <Check size={14} aria-hidden="true" /> : <Copy size={14} aria-hidden="true" />}
                   {copiedCsv ? 'Copied CSV' : 'Copy CSV'}
                 </button>
                 <button
@@ -705,7 +583,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   onClick={handleDownloadCsv}
                   className="bts-btn bts-btn-secondary bts-btn-sm"
                 >
-                  <Download size={14} />
+                  <Download size={14} aria-hidden="true" />
                   Download .csv
                 </button>
                 <button
@@ -713,94 +591,31 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   onClick={handleOpenStudio}
                   className="bts-btn bts-btn-primary bts-btn-sm"
                 >
-                  <ExternalLink size={14} />
+                  <ExternalLink size={14} aria-hidden="true" />
                   Open in CSV Studio
                 </button>
               </div>
             </div>
 
-            <pre className="bts-code-line" style={{ margin: 0, lineHeight: 1.65 }}>
-              {sampleCsv}
-            </pre>
+            <pre className="meth-wire-block">{sampleCsv}</pre>
           </div>
         </div>
       </section>
 
-      {/* 5 Billing FAQs */}
+      {/* Hairline Editorial FAQ */}
       <section className="bts-section bts-section-rule">
-        <div className="bts-container-narrow">
-          <h2
-            className="bts-display"
-            style={{ margin: '0 0 18px', fontSize: '1.5rem', fontWeight: 600 }}
-          >
+        <div className="bts-container-wide">
+          <h2 className="bts-display" style={{ margin: '0 0 20px', fontSize: '1.5rem' }}>
             Billing questions
           </h2>
 
-          <div
-            style={{
-              border: '1px solid var(--bts-border-default)',
-              borderRadius: 'var(--bts-radius-md)',
-              background: 'var(--bts-bg-base)',
-              overflow: 'hidden',
-            }}
-          >
-            {BILLING_FAQS.map((item, idx) => {
-              const isOpen = openFaq === idx;
-              return (
-                <div
-                  key={item.q}
-                  style={{
-                    borderBottom:
-                      idx < BILLING_FAQS.length - 1 ? '1px solid var(--bts-border-subtle)' : 'none',
-                  }}
-                >
-                  <button
-                    type="button"
-                    aria-expanded={isOpen}
-                    onClick={() => setOpenFaq(isOpen ? -1 : idx)}
-                    style={{
-                      width: '100%',
-                      display: 'flex',
-                      alignItems: 'center',
-                      justifyContent: 'space-between',
-                      gap: '16px',
-                      padding: '16px 18px',
-                      border: 0,
-                      background: isOpen ? 'var(--bts-bg-elevated)' : 'transparent',
-                      color: 'var(--bts-ink-primary)',
-                      textAlign: 'left',
-                      fontWeight: 500,
-                      fontSize: '0.9375rem',
-                    }}
-                  >
-                    <span>{item.q}</span>
-                    <ChevronDown
-                      size={17}
-                      style={{
-                        flexShrink: 0,
-                        color: 'var(--bts-ink-muted)',
-                        transform: isOpen ? 'rotate(180deg)' : 'rotate(0deg)',
-                        transition: 'transform 160ms var(--bts-ease-out)',
-                      }}
-                      aria-hidden="true"
-                    />
-                  </button>
-                  {isOpen && (
-                    <div
-                      style={{
-                        padding: '0 18px 18px',
-                        fontSize: '0.9rem',
-                        lineHeight: 1.62,
-                        color: 'var(--bts-ink-secondary)',
-                        background: 'var(--bts-bg-elevated)',
-                      }}
-                    >
-                      {item.a}
-                    </div>
-                  )}
-                </div>
-              );
-            })}
+          <div className="pricing-faq">
+            {BILLING_FAQS.map((item) => (
+              <article key={item.q} className="pricing-faq-item">
+                <h3>{item.q}</h3>
+                <p>{item.a}</p>
+              </article>
+            ))}
           </div>
         </div>
       </section>

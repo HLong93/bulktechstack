@@ -1,9 +1,14 @@
-import Papa from 'papaparse';
 import type { BatchRow, DomainScanResult, ParsedSheet } from './types';
-import { isValidDomain, normalizeDomain } from './domainSignals';
+import { getDetectedVendors, isValidDomain, normalizeDomain } from './domainSignals';
+import { formatHumanUtcDateTime } from './outreachTemplates';
+
+export const MAX_CSV_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
 export const UNSUPPORTED_FILE_ERROR =
   'Unsupported file. Use a CSV with headers and consistent columns.';
+
+export const FILE_TOO_LARGE_ERROR =
+  'File exceeds the 10 MB browser limit. Split your CSV into smaller chunks and retry.';
 
 const DOMAIN_HEADER_PATTERNS: readonly RegExp[] = [
   /^domain$/i,
@@ -86,7 +91,6 @@ export function detectDomainColumn(
     const hit = headers.find((header) => pattern.test(header.trim()));
     if (hit) return hit;
   }
-  // Fallback: pick column with highest valid-domain density in sample rows
   let bestHeader = headers[0] ?? 'Domain';
   let bestScore = -1;
   for (const header of headers) {
@@ -103,6 +107,145 @@ export function detectDomainColumn(
   return bestHeader;
 }
 
+/**
+ * Lean, zero-dependency RFC 4180 CSV parser so initial `/` bundle does not eagerly
+ * ship `papaparse`. Supports quoted fields, escaped `""`, embedded newlines, and
+ * auto-detection of `,` / `;` / `\t` delimiters.
+ */
+function parseCsvMatrixLean(text: string): { rows: string[][]; error: boolean } {
+  const firstLine = text.split(/\r?\n/, 1)[0] ?? '';
+  const candidates = [',', '\t', ';'] as const;
+  let delimiter = ',';
+  let bestCount = 0;
+  for (const cand of candidates) {
+    let count = 0;
+    let inQ = false;
+    for (let i = 0; i < firstLine.length; i++) {
+      const ch = firstLine[i];
+      if (ch === '"') inQ = !inQ;
+      else if (!inQ && ch === cand) count += 1;
+    }
+    if (count > bestCount) {
+      bestCount = count;
+      delimiter = cand;
+    }
+  }
+
+  const rows: string[][] = [];
+  let row: string[] = [];
+  let cell = '';
+  let inQuotes = false;
+
+  for (let i = 0; i < text.length; i++) {
+    const ch = text[i];
+
+    if (inQuotes) {
+      if (ch === '"') {
+        if (text[i + 1] === '"') {
+          cell += '"';
+          i += 1;
+        } else {
+          inQuotes = false;
+        }
+      } else {
+        cell += ch;
+      }
+      continue;
+    }
+
+    if (ch === '"') {
+      if (cell.length === 0) {
+        inQuotes = true;
+      } else {
+        // Malformed stray quote inside unquoted field
+        return { rows: [], error: true };
+      }
+    } else if (ch === delimiter) {
+      row.push(cell);
+      cell = '';
+    } else if (ch === '\r') {
+      row.push(cell);
+      cell = '';
+      rows.push(row);
+      row = [];
+      if (text[i + 1] === '\n') i += 1;
+    } else if (ch === '\n') {
+      row.push(cell);
+      cell = '';
+      rows.push(row);
+      row = [];
+    } else {
+      cell += ch;
+    }
+  }
+
+  if (inQuotes) {
+    return { rows: [], error: true };
+  }
+
+  if (cell.length > 0 || row.length > 0) {
+    row.push(cell);
+    rows.push(row);
+  }
+
+  return { rows, error: false };
+}
+
+function finalizeParsedMatrix(
+  rawMatrix: string[][],
+  sourceName: string,
+  preferredDomainColumn?: string
+): ParsedSheet {
+  const matrix = rawMatrix.filter(
+    (row) => Array.isArray(row) && row.some((cell) => (cell ?? '').trim().length > 0)
+  );
+  if (matrix.length < 2) {
+    return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
+  }
+
+  const rawHeaders = matrix[0].map((h) => (h ?? '').trim());
+  // Tolerate trailing empty header cells (e.g. trailing comma at end of header row)
+  while (rawHeaders.length > 0 && rawHeaders[rawHeaders.length - 1] === '') {
+    rawHeaders.pop();
+  }
+  if (rawHeaders.length === 0 || rawHeaders.every((h) => !h)) {
+    return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
+  }
+
+  const expectedCols = rawHeaders.length;
+  const dataRows = matrix.slice(1);
+  const normalizedDataRows: string[][] = [];
+
+  for (const row of dataRows) {
+    const trimmed = row.map((c) => (c ?? '').trim());
+    // Cleanly tolerate trailing empty cells (extra trailing commas) while still
+    // rejecting extra populated columns or structurally inconsistent rows.
+    while (trimmed.length > expectedCols && trimmed[trimmed.length - 1] === '') {
+      trimmed.pop();
+    }
+    if (trimmed.length !== expectedCols) {
+      return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
+    }
+    normalizedDataRows.push(trimmed);
+  }
+
+  const recordRows: Record<string, string>[] = normalizedDataRows.map((cells) => {
+    const record: Record<string, string> = {};
+    rawHeaders.forEach((header, idx) => {
+      record[header] = cells[idx] ?? '';
+    });
+    return record;
+  });
+
+  const domainColumn =
+    preferredDomainColumn && rawHeaders.includes(preferredDomainColumn)
+      ? preferredDomainColumn
+      : detectDomainColumn(rawHeaders, recordRows);
+
+  return buildParsedSheetFromRecords(sourceName, rawHeaders, domainColumn, recordRows);
+}
+
+/** Synchronous, zero-dependency CSV text parser (keeps initial bundle lean). */
 export function parseCsvText(
   csvText: string,
   sourceName = 'upload.csv',
@@ -116,49 +259,12 @@ export function parseCsvText(
     return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
   }
 
-  const parsed = Papa.parse<string[]>(cleanText, {
-    skipEmptyLines: 'greedy',
-    dynamicTyping: false,
-  });
-
-  if (parsed.errors.some((err) => err.type === 'Quotes' || err.type === 'Delimiter')) {
+  const parsed = parseCsvMatrixLean(cleanText);
+  if (parsed.error) {
     return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
   }
 
-  const matrix = parsed.data.filter((row) =>
-    Array.isArray(row) && row.some((cell) => (cell ?? '').trim().length > 0)
-  );
-  if (matrix.length < 2) {
-    return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
-  }
-
-  const rawHeaders = matrix[0].map((h) => (h ?? '').trim());
-  if (rawHeaders.length === 0 || rawHeaders.every((h) => !h)) {
-    return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
-  }
-  const expectedCols = rawHeaders.length;
-  const dataRows = matrix.slice(1);
-
-  // Enforce consistent column counts across data rows
-  const inconsistent = dataRows.some((r) => r.length !== expectedCols);
-  if (inconsistent) {
-    return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
-  }
-
-  const recordRows: Record<string, string>[] = dataRows.map((cells) => {
-    const record: Record<string, string> = {};
-    rawHeaders.forEach((header, idx) => {
-      record[header] = (cells[idx] ?? '').trim();
-    });
-    return record;
-  });
-
-  const domainColumn =
-    preferredDomainColumn && rawHeaders.includes(preferredDomainColumn)
-      ? preferredDomainColumn
-      : detectDomainColumn(rawHeaders, recordRows);
-
-  return buildParsedSheetFromRecords(sourceName, rawHeaders, domainColumn, recordRows);
+  return finalizeParsedMatrix(parsed.rows, sourceName, preferredDomainColumn);
 }
 
 export function parseDomainListText(
@@ -254,22 +360,65 @@ function emptyErrorSheet(sourceName: string, error: string): ParsedSheet {
   };
 }
 
-export async function parseUploadedFile(file: File): Promise<ParsedSheet> {
+/**
+ * Async CSV File parser with 10 MB size guard, binary/PDF magic-byte rejection,
+ * and lazy dynamic `import('papaparse')` to keep initial JS bundle lean.
+ */
+export async function parseCsvFile(
+  file: File,
+  preferredDomainColumn?: string
+): Promise<ParsedSheet> {
   try {
-    const buffer = await file.arrayBuffer();
-    const bytes = new Uint8Array(buffer);
-    if (hasBinaryOrPdfSignature(bytes)) {
-      return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
+    if (typeof file.size === 'number' && file.size > MAX_CSV_FILE_BYTES) {
+      return emptyErrorSheet(file.name, FILE_TOO_LARGE_ERROR);
     }
+
     const lowerName = file.name.toLowerCase();
     if (/\.(pdf|png|jpe?g|gif|webp|xlsx|xls|docx|doc|zip|pptx|exe|bin)$/.test(lowerName)) {
       return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
     }
-    const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-    return parseCsvText(text, file.name);
+
+    const buffer = await file.arrayBuffer();
+    if (buffer.byteLength > MAX_CSV_FILE_BYTES) {
+      return emptyErrorSheet(file.name, FILE_TOO_LARGE_ERROR);
+    }
+
+    const bytes = new Uint8Array(buffer);
+    if (hasBinaryOrPdfSignature(bytes)) {
+      return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
+    }
+
+    const text = new TextDecoder('utf-8', { fatal: false })
+      .decode(bytes)
+      .replace(/^\uFEFF/, '');
+
+    if (!text.trim() || /^%PDF-/i.test(text.trimStart()) || text.includes('\0')) {
+      return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
+    }
+
+    const PapaModule = await import('papaparse');
+    const Papa = PapaModule.default ?? PapaModule;
+    const parsed = Papa.parse<string[]>(text, {
+      skipEmptyLines: 'greedy',
+      dynamicTyping: false,
+    });
+
+    if (parsed.errors.some((err) => err.type === 'Quotes' || err.type === 'Delimiter')) {
+      return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
+    }
+
+    return finalizeParsedMatrix(parsed.data, file.name, preferredDomainColumn);
   } catch {
     return emptyErrorSheet(file.name, UNSUPPORTED_FILE_ERROR);
   }
+}
+
+/** Backwards-compatible alias for `parseCsvFile`. */
+export async function parseUploadedFile(
+  file: File,
+  preferredDomainColumn?: string
+): Promise<ParsedSheet> {
+  return parseCsvFile(file, preferredDomainColumn);
 }
 
 function escapeCsvCell(value: string): string {
@@ -283,7 +432,7 @@ function escapeCsvCell(value: string): string {
 export function buildExportCsv(
   sheet: ParsedSheet,
   results: Map<string, DomainScanResult>,
-  options: { includeBom?: boolean } = {}
+  options: { includeBom?: boolean; deferredLabel?: string } = {}
 ): string {
   const extraHeaders = sheet.headers.filter((h) => h !== sheet.domainColumn);
   const headers = [
@@ -308,10 +457,11 @@ export function buildExportCsv(
   ];
 
   const lines: string[] = [headers.map(escapeCsvCell).join(',')];
+  const unscannedStatus = options.deferredLabel ?? (results.size > 0 ? 'Deferred' : 'Pending');
 
   for (const row of sheet.rows) {
     const res = row.host ? results.get(row.host) : undefined;
-    const vendorSignals = res?.groupedSignals.filter((s) => !s.isPolicy) ?? [];
+    const vendorSignals = res ? getDetectedVendors(res) : [];
     const byCat = (cat: string) =>
       vendorSignals
         .filter((s) => s.category === cat)
@@ -319,6 +469,7 @@ export function buildExportCsv(
         .join('; ');
 
     const evidence = (res?.groupedSignals ?? [])
+      .filter((s) => !s.isOwnBrand)
       .map((s) => `${s.name} · ${s.recordTypes.join('/')}: ${s.bestExcerpt} (${s.highestConfidence})`)
       .join(' | ');
 
@@ -328,7 +479,7 @@ export function buildExportCsv(
       row.host || '',
       row.isDuplicate ? 'Yes' : 'No',
       ...extraHeaders.map((h) => row.extraColumns[h] ?? ''),
-      row.isInvalid ? 'Invalid' : (res?.status ?? 'Pending'),
+      row.isInvalid ? 'Invalid' : (res?.status ?? unscannedStatus),
       res ? String(res.latencyMs) : '',
       res?.resolverUsed ?? '',
       res?.dmarcPolicy ?? '',
@@ -339,7 +490,7 @@ export function buildExportCsv(
       byCat('security'),
       byCat('cloud'),
       byCat('workspace'),
-      res?.checkedUtc ?? '',
+      res ? formatHumanUtcDateTime(res.checkedUtc) : '',
       evidence,
     ];
 

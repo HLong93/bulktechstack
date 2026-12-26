@@ -1,124 +1,283 @@
-import type { BriefFormat, Category, DomainScanResult } from './types';
+import type {
+  BriefFormat,
+  Category,
+  DomainScanResult,
+  StackComparison,
+  ThemeMode,
+} from './types';
 import { getDetectedVendors } from './domainSignals';
-import { CATEGORY_META } from './vendorCatalog';
+import { CATEGORY_META, CATEGORY_ORDER } from './vendorCatalog';
 import { formatHumanUtcDate, generateOutreachDossier } from './outreachTemplates';
+import { computeMaturityScorecard } from './maturityScoring';
 
-function drawRoundedRect(
-  ctx: CanvasRenderingContext2D,
-  x: number,
-  y: number,
-  w: number,
-  h: number,
-  r: number
-): void {
-  const radius = Math.min(r, w / 2, h / 2);
-  ctx.beginPath();
-  ctx.moveTo(x + radius, y);
-  ctx.arcTo(x + w, y, x + w, y + h, radius);
-  ctx.arcTo(x + w, y + h, x, y + h, radius);
-  ctx.arcTo(x, y + h, x, y, radius);
-  ctx.arcTo(x, y, x + w, y, radius);
-  ctx.closePath();
+interface PlatePalette {
+  ground: string;
+  panel: string;
+  cell: string;
+  grid: string;
+  ruleSubtle: string;
+  ruleStrong: string;
+  inkPrimary: string;
+  inkSecondary: string;
+  inkMuted: string;
+  inkSubtle: string;
+  signal: string;
+  statusOk: string;
+  statusWarn: string;
+  statusErr: string;
+  barTrack: string;
 }
 
-function wrapTextLines(
-  ctx: CanvasRenderingContext2D,
+const OBSIDIAN_PALETTE: PlatePalette = {
+  ground: '#090A0C',
+  panel: '#0F1115',
+  cell: '#161920',
+  grid: 'rgba(243, 242, 238, 0.035)',
+  ruleSubtle: 'rgba(243, 242, 238, 0.12)',
+  ruleStrong: 'rgba(243, 242, 238, 0.28)',
+  inkPrimary: '#F3F2EE',
+  inkSecondary: '#C9C8C2',
+  inkMuted: '#A5A49D',
+  inkSubtle: '#94938C',
+  signal: '#2EC4D6',
+  statusOk: '#5EE2A6',
+  statusWarn: '#F0C065',
+  statusErr: '#FDA4AF',
+  barTrack: 'rgba(243, 242, 238, 0.10)',
+};
+
+const DAYLIGHT_PALETTE: PlatePalette = {
+  ground: '#EFEFED',
+  panel: '#F7F7F5',
+  cell: '#FFFFFF',
+  grid: 'rgba(17, 19, 23, 0.045)',
+  ruleSubtle: 'rgba(17, 19, 23, 0.14)',
+  ruleStrong: 'rgba(17, 19, 23, 0.34)',
+  inkPrimary: '#111317',
+  inkSecondary: '#2E323A',
+  inkMuted: '#4F545D',
+  inkSubtle: '#595E68',
+  signal: '#096574',
+  statusOk: '#0A6847',
+  statusWarn: '#8A4B04',
+  statusErr: '#B81437',
+  barTrack: 'rgba(17, 19, 23, 0.10)',
+};
+
+const FONT_DISPLAY = '"IBM Plex Sans Condensed", "IBM Plex Sans", system-ui, sans-serif';
+const FONT_SANS = '"IBM Plex Sans", system-ui, sans-serif';
+const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
+
+function getPalette(theme: ThemeMode): PlatePalette {
+  return theme === 'daylight' ? DAYLIGHT_PALETTE : OBSIDIAN_PALETTE;
+}
+
+function getCategoryColor(category: Category, theme: ThemeMode): string {
+  return theme === 'daylight'
+    ? CATEGORY_META[category].colorDaylight
+    : CATEGORY_META[category].colorObsidian;
+}
+
+const DANGLING_END_WORDS = new Set<string>([
+  'and',
+  'or',
+  'but',
+  'without',
+  'with',
+  'for',
+  'to',
+  'of',
+  'in',
+  'on',
+  'at',
+  'by',
+  'from',
+  'the',
+  'a',
+  'an',
+  'that',
+  'as',
+]);
+
+/**
+ * Wraps text into at most `maxLines` lines fitting `maxWidth`.
+ * If text exceeds `maxLines`, packs the final line up to `maxWidth - measureText('…')`,
+ * trims dangling trailing conjunctions/prepositions, and appends `…` cleanly.
+ */
+export function wrapTextLines(
+  ctx: { measureText(text: string): { width: number } },
   text: string,
   maxWidth: number,
   maxLines: number
 ): string[] {
   const words = text.split(/\s+/).filter(Boolean);
-  const lines: string[] = [];
-  let current = '';
+  if (words.length === 0 || maxLines <= 0) return [];
 
-  for (const word of words) {
-    const candidate = current ? `${current} ${word}` : word;
-    if (ctx.measureText(candidate).width <= maxWidth) {
-      current = candidate;
-    } else {
-      if (current) lines.push(current);
-      if (lines.length === maxLines - 1) {
-        current = word;
+  const lines: string[] = [];
+  let idx = 0;
+
+  while (idx < words.length && lines.length < maxLines - 1) {
+    let line = words[idx++];
+    while (idx < words.length) {
+      const candidate = `${line} ${words[idx]}`;
+      if (ctx.measureText(candidate).width <= maxWidth) {
+        line = candidate;
+        idx += 1;
+      } else {
         break;
       }
-      current = word;
     }
+    lines.push(line);
   }
-  if (current) lines.push(current);
 
-  if (lines.length > maxLines) {
-    lines.length = maxLines;
+  if (idx >= words.length) {
+    return lines;
   }
-  const lastIdx = lines.length - 1;
-  if (lastIdx >= 0 && ctx.measureText(lines[lastIdx]).width > maxWidth) {
-    let trimmed = lines[lastIdx];
-    while (trimmed.length > 3 && ctx.measureText(`${trimmed}…`).width > maxWidth) {
-      trimmed = trimmed.slice(0, -1);
+
+  const remaining = words.slice(idx).join(' ');
+  if (ctx.measureText(remaining).width <= maxWidth) {
+    lines.push(remaining);
+    return lines;
+  }
+
+  const ellipsis = '…';
+  const ellipsisW = ctx.measureText(ellipsis).width;
+  const budget = Math.max(0, maxWidth - ellipsisW);
+  const lastWords: string[] = [];
+  let current = '';
+
+  for (let j = idx; j < words.length; j++) {
+    const word = words[j];
+    const candidate = current ? `${current} ${word}` : word;
+    if (ctx.measureText(candidate).width <= budget) {
+      current = candidate;
+      lastWords.push(word);
+    } else {
+      break;
     }
-    lines[lastIdx] = `${trimmed}…`;
   }
+
+  while (lastWords.length > 2) {
+    const tailClean = lastWords[lastWords.length - 1]
+      .toLowerCase()
+      .replace(/[.,;:!?—-]+$/, '');
+    if (DANGLING_END_WORDS.has(tailClean)) {
+      lastWords.pop();
+    } else {
+      break;
+    }
+  }
+
+  let finalLine = lastWords.join(' ').replace(/[,;:\s—-]+$/, '');
+  if (!finalLine) {
+    let token = words[idx];
+    while (token.length > 1 && ctx.measureText(token).width > budget) {
+      token = token.slice(0, -1);
+    }
+    finalLine = token;
+  }
+
+  lines.push(`${finalLine}${ellipsis}`);
   return lines;
 }
 
-function drawGridBackground(ctx: CanvasRenderingContext2D, width: number, height: number): void {
-  ctx.fillStyle = '#04070D';
+/**
+ * Draws the Swiss Technical Intelligence Plate ground:
+ * solid Carbon (#090A0C) or Archival Drafting Paper (#EFEFED), hairline grid,
+ * crisp 1px outer frame, and engraved corner registration ticks. Zero radial blur halos.
+ */
+function drawSwissPlateBase(
+  ctx: CanvasRenderingContext2D,
+  width: number,
+  height: number,
+  palette: PlatePalette
+): void {
+  ctx.shadowBlur = 0;
+  ctx.shadowColor = 'transparent';
+
+  ctx.fillStyle = palette.ground;
   ctx.fillRect(0, 0, width, height);
 
-  const grad = ctx.createRadialGradient(
-    width * 0.78,
-    height * 0.14,
-    40,
-    width * 0.78,
-    height * 0.14,
-    Math.max(width, height) * 0.72
-  );
-  grad.addColorStop(0, 'rgba(16, 185, 129, 0.12)');
-  grad.addColorStop(0.42, 'rgba(15, 23, 42, 0.22)');
-  grad.addColorStop(1, 'rgba(4, 7, 13, 0)');
-  ctx.fillStyle = grad;
-  ctx.fillRect(0, 0, width, height);
-
-  if (height > width) {
-    const lowerGrad = ctx.createRadialGradient(
-      width * 0.22,
-      height * 0.84,
-      40,
-      width * 0.22,
-      height * 0.84,
-      width * 0.9
-    );
-    lowerGrad.addColorStop(0, 'rgba(129, 140, 248, 0.08)');
-    lowerGrad.addColorStop(0.6, 'rgba(15, 23, 42, 0.08)');
-    lowerGrad.addColorStop(1, 'rgba(4, 7, 13, 0)');
-    ctx.fillStyle = lowerGrad;
-    ctx.fillRect(0, 0, width, height);
-  }
-
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.05)';
+  // Subtle millimeter/drafting grid
+  ctx.strokeStyle = palette.grid;
   ctx.lineWidth = 1;
   const step = 48;
   for (let x = step; x < width; x += step) {
     ctx.beginPath();
-    ctx.moveTo(x, 0);
-    ctx.lineTo(x, height);
+    ctx.moveTo(x + 0.5, 0);
+    ctx.lineTo(x + 0.5, height);
     ctx.stroke();
   }
   for (let y = step; y < height; y += step) {
     ctx.beginPath();
-    ctx.moveTo(0, y);
-    ctx.lineTo(width, y);
+    ctx.moveTo(0, y + 0.5);
+    ctx.lineTo(width, y + 0.5);
     ctx.stroke();
   }
 
-  ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-  ctx.lineWidth = 1.5;
-  drawRoundedRect(ctx, 24, 24, width - 48, height - 48, 18);
-  ctx.stroke();
+  // Crisp 0px-radius outer plate frame
+  const inset = 24;
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(inset + 0.5, inset + 0.5, width - inset * 2 - 1, height - inset * 2 - 1);
+
+  // Engraved registration corner ticks (all 4 corners)
+  const tickLen = 18;
+  ctx.strokeStyle = palette.ruleStrong;
+  ctx.lineWidth = 2;
+  const corners: Array<[number, number, number, number]> = [
+    [inset, inset, 1, 1],
+    [width - inset, inset, -1, 1],
+    [inset, height - inset, 1, -1],
+    [width - inset, height - inset, -1, -1],
+  ];
+  for (const [cx, cy, dx, dy] of corners) {
+    ctx.beginPath();
+    ctx.moveTo(cx, cy + dy * tickLen);
+    ctx.lineTo(cx, cy);
+    ctx.lineTo(cx + dx * tickLen, cy);
+    ctx.stroke();
+  }
 }
 
+function drawScoreBar(
+  ctx: CanvasRenderingContext2D,
+  x: number,
+  y: number,
+  w: number,
+  h: number,
+  pct: number,
+  fill: string,
+  track: string
+): void {
+  ctx.fillStyle = track;
+  ctx.fillRect(x, y, w, h);
+  const clamped = Math.max(0, Math.min(100, pct));
+  if (clamped > 0) {
+    ctx.fillStyle = fill;
+    ctx.fillRect(x, y, Math.round((w * clamped) / 100), h);
+  }
+}
+
+/** Wait for loaded web fonts (IBM Plex) cleanly before canvas rendering. */
+export async function waitForBriefFonts(): Promise<void> {
+  if (typeof document !== 'undefined' && document.fonts?.ready) {
+    try {
+      await document.fonts.ready;
+    } catch {
+      // ignore font loading errors
+    }
+  }
+}
+
+/**
+ * Renders the v2 Swiss Technical Intelligence Plate (16:9 QBR Slide or 9:16 Share Card)
+ * in either Carbon Plate (`obsidian`) or Archival Drafting Plate (`daylight`).
+ */
 export function renderAccountBriefCanvas(
   result: DomainScanResult,
-  format: BriefFormat = '16:9'
+  format: BriefFormat = '16:9',
+  theme: ThemeMode = 'obsidian'
 ): HTMLCanvasElement {
   const isWide = format === '16:9';
   const width = isWide ? 1200 : 1080;
@@ -130,379 +289,559 @@ export function renderAccountBriefCanvas(
   const ctx = canvas.getContext('2d');
   if (!ctx) return canvas;
 
-  drawGridBackground(ctx, width, height);
+  const palette = getPalette(theme);
+  drawSwissPlateBase(ctx, width, height, palette);
 
-  const padX = isWide ? 64 : 72;
+  const padX = isWide ? 56 : 64;
   const contentW = width - padX * 2;
   const vendors = getDetectedVendors(result);
+  const thirdPartyCore = vendors.filter((v) => !v.isSelfVerification);
   const dateLabel = formatHumanUtcDate(result.checkedUtc);
   const host = result.normalizedHost || result.host;
   const dossier = generateOutreachDossier(result);
+  const maturity = computeMaturityScorecard(result);
 
-  // Top telemetry bar
-  ctx.fillStyle = '#10B981';
-  ctx.beginPath();
-  ctx.arc(padX + 6, isWide ? 66 : 86, 5, 0, Math.PI * 2);
-  ctx.fill();
+  // ── 1. Top Plate Registration Bar ────────────────────────────────────────
+  const topBarY = isWide ? 56 : 74;
+  ctx.fillStyle = palette.signal;
+  ctx.fillRect(padX, topBarY - 9, 8, 8);
 
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = `600 ${isWide ? 14 : 18}px "JetBrains Mono", ui-monospace, monospace`;
-  ctx.fillText('BULKTECHSTACK · DNS SIGNAL OBSERVATORY', padX + 24, isWide ? 71 : 92);
+  ctx.fillStyle = palette.inkMuted;
+  ctx.font = `600 ${isWide ? 12 : 16}px ${FONT_MONO}`;
+  ctx.fillText('BULKTECHSTACK // DNS INTELLIGENCE PLATE', padX + 18, topBarY);
 
   ctx.textAlign = 'right';
-  ctx.fillStyle = '#64748B';
-  ctx.fillText(`VERIFIED ${dateLabel.toUpperCase()}`, width - padX, isWide ? 71 : 92);
+  ctx.fillStyle = palette.inkSubtle;
+  const plateStamp = `${result.isSnapshot ? 'SNAPSHOT' : 'LIVE DOH'} · ${dateLabel.toUpperCase()} · ${format}`;
+  ctx.fillText(plateStamp, width - padX, topBarY);
   ctx.textAlign = 'left';
 
-  // Primary Domain Headline
-  ctx.fillStyle = '#F8FAFC';
-  ctx.font = `700 ${isWide ? 60 : 76}px "Space Grotesk", system-ui, sans-serif`;
-  ctx.fillText(host, padX, isWide ? 156 : 202, contentW);
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.lineWidth = 1;
+  ctx.beginPath();
+  ctx.moveTo(padX, topBarY + (isWide ? 14 : 20));
+  ctx.lineTo(width - padX, topBarY + (isWide ? 14 : 20));
+  ctx.stroke();
 
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = `400 ${isWide ? 20 : 26}px "Plus Jakarta Sans", system-ui, sans-serif`;
-  ctx.fillText(
-    `Authoritative public DNS snapshot · ${result.status} · Resolver ${result.resolverUsed}`,
-    padX,
-    isWide ? 196 : 252,
-    contentW
-  );
+  // ── 2. Domain Masthead + Status Tag ──────────────────────────────────────
+  const titleY = isWide ? 122 : 166;
+  ctx.fillStyle = palette.inkPrimary;
+  ctx.font = `600 ${isWide ? 52 : 70}px ${FONT_DISPLAY}`;
+  ctx.fillText(host, padX, titleY, contentW - (isWide ? 240 : 0));
 
-  // KPI Strip (4 boxes in 16:9, 2×2 grid in 9:16)
-  const kpis = [
-    { label: 'DETECTED VENDORS', value: String(vendors.length), accent: '#F8FAFC' },
-    {
-      label: 'DMARC POSTURE',
-      value: result.dmarcPolicy ?? 'None',
-      accent:
-        result.dmarcPolicy === 'p=reject'
-          ? '#10B981'
-          : result.dmarcPolicy === 'p=quarantine'
-            ? '#F59E0B'
-            : '#94A3B8',
-    },
-    {
-      label: 'SPF RECORD',
-      value: result.hasSpf ? 'Present' : 'Absent',
-      accent: result.hasSpf ? '#38BDF8' : '#64748B',
-    },
-    { label: 'DNS LATENCY', value: `${result.latencyMs} ms`, accent: '#818CF8' },
-  ];
-
-  const kpiTop = isWide ? 236 : 310;
-  const kpiGap = 18;
-  const kpiCols = isWide ? 4 : 2;
-  const kpiRows = isWide ? 1 : 2;
-  const kpiW = (contentW - kpiGap * (kpiCols - 1)) / kpiCols;
-  const kpiH = isWide ? 96 : 138;
-
-  kpis.forEach((item, idx) => {
-    const col = idx % kpiCols;
-    const row = Math.floor(idx / kpiCols);
-    const x = padX + col * (kpiW + kpiGap);
-    const y = kpiTop + row * (kpiH + kpiGap);
-
-    ctx.fillStyle = 'rgba(13, 21, 36, 0.92)';
-    drawRoundedRect(ctx, x, y, kpiW, kpiH, 14);
-    ctx.fill();
-
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = '#64748B';
-    ctx.font = `600 ${isWide ? 12 : 15}px "JetBrains Mono", ui-monospace, monospace`;
-    ctx.fillText(item.label, x + 22, y + (isWide ? 34 : 44));
-
-    ctx.fillStyle = item.accent;
-    ctx.font = `700 ${isWide ? 30 : 42}px "Space Grotesk", system-ui, sans-serif`;
-    ctx.fillText(item.value, x + 22, y + (isWide ? 74 : 102), kpiW - 44);
-  });
-
-  // Detected Vendors Pills section
-  const pillSectionY = kpiTop + kpiRows * kpiH + (kpiRows - 1) * kpiGap + (isWide ? 46 : 60);
-  ctx.fillStyle = '#94A3B8';
-  ctx.font = `600 ${isWide ? 13 : 16}px "JetBrains Mono", ui-monospace, monospace`;
-  ctx.fillText(`DETECTED VENDOR SIGNALS (${vendors.length})`, padX, pillSectionY);
-
-  let cursorX = padX;
-  let cursorY = pillSectionY + (isWide ? 24 : 28);
-  const pillH = isWide ? 42 : 52;
-  const pillGap = isWide ? 12 : 14;
-  const maxPills = isWide ? 16 : 20;
-  const pillMaxY = isWide ? height - 108 : 1030;
-
-  ctx.font = `600 ${isWide ? 16 : 20}px "Plus Jakarta Sans", system-ui, sans-serif`;
-
-  const displayList = vendors.slice(0, maxPills);
-  let renderedCount = 0;
-  if (displayList.length === 0) {
-    ctx.fillStyle = '#64748B';
-    ctx.font = `500 ${isWide ? 18 : 24}px "Plus Jakarta Sans", system-ui, sans-serif`;
-    ctx.fillText('No third-party vendor signatures detected in apex DNS records.', padX, cursorY + 30);
-  } else {
-    for (const sig of displayList) {
-      const catColor =
-        sig.category === 'auth'
-          ? '#10B981'
-          : CATEGORY_META[sig.category as Category].colorObsidian;
-      const label = sig.name;
-      const textW = ctx.measureText(label).width;
-      const pillW = Math.ceil(textW + (isWide ? 48 : 58));
-
-      if (cursorX + pillW > width - padX) {
-        cursorX = padX;
-        cursorY += pillH + pillGap;
-      }
-      if (cursorY + pillH > pillMaxY) break;
-
-      ctx.fillStyle = 'rgba(13, 21, 36, 0.94)';
-      drawRoundedRect(ctx, cursorX, cursorY, pillW, pillH, 10);
-      ctx.fill();
-
-      ctx.strokeStyle = sig.isSelfVerification
-        ? 'rgba(148, 163, 184, 0.32)'
-        : 'rgba(148, 163, 184, 0.22)';
-      ctx.lineWidth = 1;
-      if (sig.isSelfVerification) ctx.setLineDash([4, 3]);
-      ctx.stroke();
-      if (sig.isSelfVerification) ctx.setLineDash([]);
-
-      ctx.fillStyle = catColor;
-      ctx.beginPath();
-      ctx.arc(cursorX + (isWide ? 18 : 22), cursorY + pillH / 2, isWide ? 4.5 : 5.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = sig.isSelfVerification ? '#CBD5E1' : '#F1F5F9';
-      ctx.fillText(label, cursorX + (isWide ? 32 : 38), cursorY + pillH / 2 + (isWide ? 6 : 7));
-
-      cursorX += pillW + pillGap;
-      renderedCount += 1;
-    }
-
-    const overflowCount = vendors.length - renderedCount;
-    if (overflowCount > 0 && cursorY + pillH <= pillMaxY) {
-      const moreLabel = `+${overflowCount} more`;
-      const moreW = Math.ceil(ctx.measureText(moreLabel).width + 36);
-      if (cursorX + moreW > width - padX) {
-        cursorX = padX;
-        cursorY += pillH + pillGap;
-      }
-      if (cursorY + pillH <= pillMaxY) {
-        ctx.fillStyle = 'rgba(16, 185, 129, 0.12)';
-        drawRoundedRect(ctx, cursorX, cursorY, moreW, pillH, 10);
-        ctx.fill();
-        ctx.strokeStyle = 'rgba(16, 185, 129, 0.38)';
-        ctx.stroke();
-        ctx.fillStyle = '#34D399';
-        ctx.fillText(moreLabel, cursorX + 18, cursorY + pillH / 2 + (isWide ? 6 : 7));
-      }
-    }
-  }
-
-  // ── 9:16 Lower Panel: Buyer Routing & Security Posture ───────────────────
-  if (!isWide) {
-    const panelTop = Math.max(cursorY + pillH + 56, 1020);
-    const panelBottom = height - 152;
-    const panelH = Math.max(540, panelBottom - panelTop);
-
-    ctx.fillStyle = 'rgba(8, 14, 24, 0.92)';
-    drawRoundedRect(ctx, padX, panelTop, contentW, panelH, 18);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.18)';
-    ctx.lineWidth = 1.2;
-    ctx.stroke();
-
-    const innerX = padX + 40;
-    const innerW = contentW - 80;
-    let y = panelTop + 52;
-
-    // Panel Heading
-    ctx.fillStyle = '#10B981';
-    ctx.font = '600 16px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText('BUYER ROUTING & SECURITY POSTURE', innerX, y);
-    y += 30;
-
-    // Stakeholder row (2 cards side-by-side)
-    const cardGap = 20;
-    const cardW = (innerW - cardGap) / 2;
-    const cardH = 112;
-    const stakeholders = [
-      { label: 'PRIMARY STAKEHOLDER', value: dossier.primaryPersona, dot: '#818CF8' },
-      { label: 'SECONDARY STAKEHOLDER', value: dossier.secondaryPersona, dot: '#F59E0B' },
-    ];
-    stakeholders.forEach((s, idx) => {
-      const sx = innerX + idx * (cardW + cardGap);
-      ctx.fillStyle = 'rgba(13, 21, 36, 0.92)';
-      drawRoundedRect(ctx, sx, y, cardW, cardH, 12);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(148, 163, 184, 0.16)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = s.dot;
-      ctx.beginPath();
-      ctx.arc(sx + 24, y + 34, 4.5, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#64748B';
-      ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillText(s.label, sx + 38, y + 39);
-
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '600 22px "Space Grotesk", system-ui, sans-serif';
-      const lines = wrapTextLines(ctx, s.value, cardW - 44, 2);
-      lines.forEach((ln, li) => {
-        ctx.fillText(ln, sx + 22, y + 72 + li * 26);
-      });
-    });
-    y += cardH + 28;
-
-    // Security Posture & Record Coverage row
-    const dmarcDetail =
-      result.dmarcPolicy === 'p=reject'
-        ? 'DMARC p=reject · Strict spoofing enforcement'
-        : result.dmarcPolicy === 'p=quarantine'
-          ? 'DMARC p=quarantine · Partial enforcement'
-          : result.dmarcPolicy === 'p=none'
-            ? 'DMARC p=none · Monitoring mode only'
-            : 'No DMARC policy published at _dmarc';
-
-    const recordTypesSeen = Array.from(
-      new Set(result.groupedSignals.flatMap((g) => g.recordTypes))
-    );
-    const postureH = 114;
-    ctx.fillStyle = 'rgba(13, 21, 36, 0.85)';
-    drawRoundedRect(ctx, innerX, y, innerW, postureH, 12);
-    ctx.fill();
-    ctx.strokeStyle = 'rgba(16, 185, 129, 0.24)';
-    ctx.lineWidth = 1;
-    ctx.stroke();
-
-    ctx.fillStyle = '#64748B';
-    ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText('EMAIL AUTH & RECORD COVERAGE', innerX + 24, y + 34);
-
-    ctx.fillStyle = '#F1F5F9';
-    ctx.font = '600 22px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText(dmarcDetail, innerX + 24, y + 66, innerW - 48);
-
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '500 16px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(
-      `SPF: ${result.hasSpf ? 'Present' : 'Absent'}  ·  Records: ${recordTypesSeen.length > 0 ? recordTypesSeen.join(' · ') : 'None'}  ·  ${result.resolverUsed}`,
-      innerX + 24,
-      y + 96,
-      innerW - 48
-    );
-    y += postureH + 34;
-
-    // Talking points
-    ctx.fillStyle = '#64748B';
-    ctx.font = '600 14px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText('KEY ACCOUNT SIGNALS', innerX, y);
-    y += 28;
-
-    ctx.font = '400 20px "Plus Jakarta Sans", system-ui, sans-serif';
-    const maxTalkingPoints = 3;
-    dossier.talkingPoints.slice(0, maxTalkingPoints).forEach((point) => {
-      if (y > panelBottom - 180) return;
-      ctx.fillStyle = '#10B981';
-      ctx.beginPath();
-      ctx.arc(innerX + 8, y - 6, 4, 0, Math.PI * 2);
-      ctx.fill();
-
-      ctx.fillStyle = '#CBD5E1';
-      const wrapped = wrapTextLines(ctx, point, innerW - 30, 2);
-      wrapped.forEach((ln) => {
-        ctx.fillText(ln, innerX + 26, y);
-        y += 28;
-      });
-      y += 10;
-    });
-
-    // Suggested Outreach Angle Box
-    const angleTop = Math.max(y + 14, panelBottom - 160);
-    const angleH = panelBottom - angleTop - 28;
-    if (angleH >= 110) {
-      ctx.fillStyle = 'rgba(16, 185, 129, 0.07)';
-      drawRoundedRect(ctx, innerX, angleTop, innerW, angleH, 12);
-      ctx.fill();
-      ctx.strokeStyle = 'rgba(16, 185, 129, 0.25)';
-      ctx.lineWidth = 1;
-      ctx.stroke();
-
-      ctx.fillStyle = '#34D399';
-      ctx.font = '600 13px "JetBrains Mono", ui-monospace, monospace';
-      ctx.fillText('RECOMMENDED OUTREACH OPENER', innerX + 24, angleTop + 32);
-
-      ctx.fillStyle = '#F8FAFC';
-      ctx.font = '600 20px "Space Grotesk", system-ui, sans-serif';
-      ctx.fillText(dossier.emailSubject, innerX + 24, angleTop + 64, innerW - 48);
-
-      ctx.fillStyle = '#94A3B8';
-      ctx.font = '400 17px "Plus Jakarta Sans", system-ui, sans-serif';
-      const bodyLines = wrapTextLines(
-        ctx,
-        dossier.emailBody.replace(/\n+/g, ' '),
-        innerW - 48,
-        2
-      );
-      bodyLines.forEach((ln, li) => {
-        ctx.fillText(ln, innerX + 24, angleTop + 94 + li * 24);
-      });
-    }
-  }
-
-  // ── Footer (non-overlapping in BOTH 16:9 and 9:16) ───────────────────────
   if (isWide) {
-    const footerY = height - 56;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
-    ctx.lineWidth = 1;
-    ctx.beginPath();
-    ctx.moveTo(padX, footerY - 26);
-    ctx.lineTo(width - padX, footerY - 26);
-    ctx.stroke();
-
-    ctx.fillStyle = '#64748B';
-    ctx.font = '500 13px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(
-      'Zero server storage · Browser-local DNS-over-HTTPS · MX · CNAME · TXT · NS · _dmarc',
-      padX,
-      footerY,
-      contentW - 220
-    );
-
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#10B981';
-    ctx.font = '600 14px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText('bulktechstack.com', width - padX, footerY);
+    ctx.fillStyle =
+      result.status === 'Match'
+        ? palette.statusOk
+        : result.status === 'Partial match' || result.status === 'Inconclusive'
+          ? palette.statusWarn
+          : palette.inkMuted;
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.fillText(
+      `${result.status.toUpperCase()} · ${thirdPartyCore.length} THIRD-PARTY · ${result.latencyMs} MS`,
+      width - padX,
+      titleY - 12
+    );
+    ctx.fillStyle = palette.inkSubtle;
+    ctx.font = `400 12px ${FONT_MONO}`;
+    ctx.fillText(
+      `RESOLVER ${result.resolverUsed.toUpperCase()} · ${result.dmarcPolicy ?? 'NO DMARC'} · SPF ${result.hasSpf ? 'YES' : 'NO'}`,
+      width - padX,
+      titleY + 10
+    );
     ctx.textAlign = 'left';
   } else {
-    const ruleY = height - 122;
-    ctx.strokeStyle = 'rgba(148, 163, 184, 0.14)';
+    ctx.fillStyle = palette.inkSecondary;
+    ctx.font = `400 22px ${FONT_SANS}`;
+    ctx.fillText(
+      `${result.status} · ${thirdPartyCore.length} third-party vendors · ${result.resolverUsed} (${result.latencyMs} ms)`,
+      padX,
+      titleY + 42,
+      contentW
+    );
+  }
+
+  // ── 3. Deterministic Maturity Telemetry Strip ────────────────────────────
+  const stripY = isWide ? 146 : 244;
+  const stripH = isWide ? 88 : 132;
+  const stripCols = isWide ? 4 : 2;
+  const stripRows = isWide ? 1 : 2;
+  const cellW = contentW / stripCols;
+
+  ctx.fillStyle = palette.panel;
+  ctx.fillRect(padX, stripY, contentW, stripH * stripRows);
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.lineWidth = 1;
+  ctx.strokeRect(padX + 0.5, stripY + 0.5, contentW - 1, stripH * stripRows - 1);
+
+  const telemetryCells = [
+    {
+      label: 'COMPOSITE MATURITY',
+      value: `${maturity.composite}`,
+      unit: '/100',
+      sub: `${thirdPartyCore.length} third-party vendors`,
+      pct: maturity.composite,
+      accent: palette.signal,
+    },
+    {
+      label: 'AI READINESS',
+      value: `${maturity.aiReadiness}`,
+      unit: '/100',
+      sub: maturity.aiTier,
+      pct: maturity.aiReadiness,
+      accent: getCategoryColor('ai', theme),
+    },
+    {
+      label: 'EMAIL AUTH GRADE',
+      value: maturity.emailAuthGrade,
+      unit: ` (${maturity.emailAuthScore})`,
+      sub: `${result.dmarcPolicy ?? 'No DMARC'} · SPF ${result.hasSpf ? 'Yes' : 'No'}`,
+      pct: maturity.emailAuthScore,
+      accent:
+        maturity.emailAuthScore >= 80
+          ? palette.statusOk
+          : maturity.emailAuthScore >= 60
+            ? palette.statusWarn
+            : palette.statusErr,
+    },
+    {
+      label: 'SECURITY DEPTH',
+      value: `${maturity.securityDepth}`,
+      unit: '/100',
+      sub: maturity.securityTier,
+      pct: maturity.securityDepth,
+      accent: getCategoryColor('security', theme),
+    },
+  ];
+
+  telemetryCells.forEach((cell, idx) => {
+    const col = idx % stripCols;
+    const row = Math.floor(idx / stripCols);
+    const cx = padX + col * cellW;
+    const cy = stripY + row * stripH;
+
+    if (col > 0) {
+      ctx.strokeStyle = palette.ruleSubtle;
+      ctx.beginPath();
+      ctx.moveTo(cx + 0.5, cy);
+      ctx.lineTo(cx + 0.5, cy + stripH);
+      ctx.stroke();
+    }
+    if (row > 0) {
+      ctx.strokeStyle = palette.ruleSubtle;
+      ctx.beginPath();
+      ctx.moveTo(cx, cy + 0.5);
+      ctx.lineTo(cx + cellW, cy + 0.5);
+      ctx.stroke();
+    }
+
+    const innerPad = isWide ? 16 : 24;
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 ${isWide ? 10.5 : 13}px ${FONT_MONO}`;
+    ctx.fillText(cell.label, cx + innerPad, cy + (isWide ? 22 : 30));
+
+    ctx.fillStyle = palette.inkPrimary;
+    ctx.font = `600 ${isWide ? 28 : 40}px ${FONT_DISPLAY}`;
+    const valW = ctx.measureText(cell.value).width;
+    ctx.fillText(cell.value, cx + innerPad, cy + (isWide ? 54 : 78));
+
+    ctx.fillStyle = palette.inkSubtle;
+    ctx.font = `500 ${isWide ? 13 : 18}px ${FONT_MONO}`;
+    ctx.fillText(cell.unit, cx + innerPad + valW + 3, cy + (isWide ? 54 : 78));
+
+    ctx.fillStyle = palette.inkSecondary;
+    ctx.font = `400 ${isWide ? 11.5 : 15}px ${FONT_SANS}`;
+    ctx.fillText(cell.sub, cx + innerPad, cy + (isWide ? 72 : 104), cellW - innerPad * 2);
+
+    drawScoreBar(
+      ctx,
+      cx + innerPad,
+      cy + stripH - (isWide ? 8 : 12),
+      cellW - innerPad * 2,
+      isWide ? 3 : 4,
+      cell.pct,
+      cell.accent,
+      palette.barTrack
+    );
+  });
+
+  // ── 4. Categorized Vendor Table + Buyer Routing ──────────────────────────
+  if (isWide) {
+    const bodyTop = stripY + stripH + 22;
+    const bodyBottom = height - 74;
+    const bodyH = bodyBottom - bodyTop;
+    const leftW = Math.round(contentW * 0.64);
+    const rightX = padX + leftW + 20;
+    const rightW = contentW - leftW - 20;
+
+    // Left: 5-Category Hairline Vendor Table
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(padX, bodyTop, leftW, bodyH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.strokeRect(padX + 0.5, bodyTop + 0.5, leftW - 1, bodyH - 1);
+
+    const headerH = 32;
+    ctx.fillStyle = palette.cell;
+    ctx.fillRect(padX + 1, bodyTop + 1, leftW - 2, headerH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(padX, bodyTop + headerH + 0.5);
+    ctx.lineTo(padX + leftW, bodyTop + headerH + 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillText(`DETECTED STACK BY CATEGORY (${thirdPartyCore.length})`, padX + 16, bodyTop + 20);
+    ctx.textAlign = 'right';
+    ctx.fillText('THIRD-PARTY PUBLIC DNS', padX + leftW - 16, bodyTop + 20);
+    ctx.textAlign = 'left';
+
+    const rowH = Math.floor((bodyH - headerH) / CATEGORY_ORDER.length);
+    CATEGORY_ORDER.forEach((cat, idx) => {
+      const ry = bodyTop + headerH + idx * rowH;
+      if (idx > 0) {
+        ctx.strokeStyle = palette.ruleSubtle;
+        ctx.beginPath();
+        ctx.moveTo(padX, ry + 0.5);
+        ctx.lineTo(padX + leftW, ry + 0.5);
+        ctx.stroke();
+      }
+
+      const catColor = getCategoryColor(cat, theme);
+      const matches = thirdPartyCore.filter((v) => v.category === cat);
+
+      // Category spectral bar & label
+      ctx.fillStyle = catColor;
+      ctx.fillRect(padX + 12, ry + 14, 3, rowH - 28);
+
+      ctx.fillStyle = palette.inkPrimary;
+      ctx.font = `600 12.5px ${FONT_SANS}`;
+      ctx.fillText(CATEGORY_META[cat].shortLabel, padX + 24, ry + 26);
+
+      ctx.fillStyle = palette.inkSubtle;
+      ctx.font = `500 11px ${FONT_MONO}`;
+      ctx.fillText(`${matches.length}`, padX + 24, ry + 44);
+
+      const listX = padX + 112;
+      const listW = leftW - 128;
+      if (matches.length === 0) {
+        ctx.fillStyle = palette.inkSubtle;
+        ctx.font = `400 12.5px ${FONT_MONO}`;
+        ctx.fillText('— No verified signals', listX, ry + Math.round(rowH / 2) + 4);
+      } else {
+        const names = matches.map((m) => m.name).join(' · ');
+        ctx.fillStyle = palette.inkSecondary;
+        ctx.font = `500 13px ${FONT_SANS}`;
+        const lines = wrapTextLines(ctx, names, listW, 2);
+        const startTextY = lines.length === 1 ? ry + Math.round(rowH / 2) + 4 : ry + 24;
+        lines.forEach((ln, li) => {
+          ctx.fillText(ln, listX, startTextY + li * 19);
+        });
+      }
+    });
+
+    // Right: Buyer Routing & Tailored Opener Plate
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(rightX, bodyTop, rightW, bodyH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.strokeRect(rightX + 0.5, bodyTop + 0.5, rightW - 1, bodyH - 1);
+
+    ctx.fillStyle = palette.cell;
+    ctx.fillRect(rightX + 1, bodyTop + 1, rightW - 2, headerH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(rightX, bodyTop + headerH + 0.5);
+    ctx.lineTo(rightX + rightW, bodyTop + headerH + 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.signal;
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillText('BUYER ROUTING & OUTREACH', rightX + 16, bodyTop + 20);
+
+    let ry = bodyTop + headerH + 20;
+    const innerW = rightW - 32;
+
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 10px ${FONT_MONO}`;
+    ctx.fillText('PRIMARY STAKEHOLDER', rightX + 16, ry);
+    ry += 18;
+    ctx.fillStyle = palette.inkPrimary;
+    ctx.font = `600 16px ${FONT_DISPLAY}`;
+    ctx.fillText(dossier.primaryPersona, rightX + 16, ry, innerW);
+
+    ry += 22;
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 10px ${FONT_MONO}`;
+    ctx.fillText('SECONDARY STAKEHOLDER', rightX + 16, ry);
+    ry += 17;
+    ctx.fillStyle = palette.inkSecondary;
+    ctx.font = `500 14px ${FONT_SANS}`;
+    ctx.fillText(dossier.secondaryPersona, rightX + 16, ry, innerW);
+
+    ry += 14;
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(rightX + 16, ry);
+    ctx.lineTo(rightX + rightW - 16, ry);
+    ctx.stroke();
+
+    ry += 18;
+    const activeVariant = dossier.variants[dossier.defaultPersona];
+    ctx.fillStyle = palette.signal;
+    ctx.font = `600 10px ${FONT_MONO}`;
+    ctx.fillText(`OPENER · ${activeVariant.label.toUpperCase()}`, rightX + 16, ry);
+    ry += 18;
+
+    ctx.fillStyle = palette.inkPrimary;
+    ctx.font = `600 13px ${FONT_SANS}`;
+    const subjLines = wrapTextLines(ctx, activeVariant.emailSubject, innerW, 2);
+    subjLines.forEach((ln) => {
+      ctx.fillText(ln, rightX + 16, ry);
+      ry += 17;
+    });
+
+    ry += 4;
+    ctx.fillStyle = palette.inkSecondary;
+    ctx.font = `400 12px ${FONT_SANS}`;
+    const availableOpenerH = Math.max(48, bodyBottom - 12 - ry);
+    const maxOpenerLines = Math.max(5, Math.min(8, Math.floor(availableOpenerH / 16.5)));
+    const bodyLines = wrapTextLines(
+      ctx,
+      activeVariant.emailBody.replace(/\n+/g, ' '),
+      innerW,
+      maxOpenerLines
+    );
+    bodyLines.forEach((ln) => {
+      if (ry <= bodyBottom - 10) {
+        ctx.fillText(ln, rightX + 16, ry);
+        ry += 16.5;
+      }
+    });
+  } else {
+    // ── 9:16 Vertical Technical Intelligence Card ──────────────────────────
+    let curY = stripY + stripH * stripRows + 34;
+
+    // Categorized Vendor Table
+    const tableHeaderH = 44;
+    const rowH = 112;
+    const tableH = tableHeaderH + CATEGORY_ORDER.length * rowH;
+
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(padX, curY, contentW, tableH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.strokeRect(padX + 0.5, curY + 0.5, contentW - 1, tableH - 1);
+
+    ctx.fillStyle = palette.cell;
+    ctx.fillRect(padX + 1, curY + 1, contentW - 2, tableHeaderH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(padX, curY + tableHeaderH + 0.5);
+    ctx.lineTo(padX + contentW, curY + tableHeaderH + 0.5);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 14px ${FONT_MONO}`;
+    ctx.fillText(`CATEGORIZED STACK LEDGER (${thirdPartyCore.length})`, padX + 24, curY + 28);
+
+    CATEGORY_ORDER.forEach((cat, idx) => {
+      const ry = curY + tableHeaderH + idx * rowH;
+      if (idx > 0) {
+        ctx.strokeStyle = palette.ruleSubtle;
+        ctx.beginPath();
+        ctx.moveTo(padX, ry + 0.5);
+        ctx.lineTo(padX + contentW, ry + 0.5);
+        ctx.stroke();
+      }
+      const catColor = getCategoryColor(cat, theme);
+      const matches = thirdPartyCore.filter((v) => v.category === cat);
+
+      ctx.fillStyle = catColor;
+      ctx.fillRect(padX + 20, ry + 20, 4, rowH - 40);
+
+      ctx.fillStyle = palette.inkPrimary;
+      ctx.font = `600 18px ${FONT_SANS}`;
+      ctx.fillText(CATEGORY_META[cat].label, padX + 38, ry + 42);
+
+      ctx.fillStyle = palette.inkSubtle;
+      ctx.font = `500 14px ${FONT_MONO}`;
+      ctx.fillText(`${matches.length} matched`, padX + 38, ry + 68);
+
+      const listX = padX + 250;
+      const listW = contentW - 274;
+      if (matches.length === 0) {
+        ctx.fillStyle = palette.inkSubtle;
+        ctx.font = `400 16px ${FONT_MONO}`;
+        ctx.fillText('— No verified signals', listX, ry + 56);
+      } else {
+        ctx.fillStyle = palette.inkSecondary;
+        ctx.font = `500 18px ${FONT_SANS}`;
+        const lines = wrapTextLines(ctx, matches.map((m) => m.name).join(' · '), listW, 3);
+        lines.forEach((ln, li) => {
+          ctx.fillText(ln, listX, ry + 38 + li * 26);
+        });
+      }
+    });
+
+    curY += tableH + 34;
+
+    // Buyer Routing & Outreach Panel
+    const footerTop = height - 134;
+    const routingH = Math.max(420, footerTop - curY - 26);
+    ctx.fillStyle = palette.panel;
+    ctx.fillRect(padX, curY, contentW, routingH);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.strokeRect(padX + 0.5, curY + 0.5, contentW - 1, routingH - 1);
+
+    ctx.fillStyle = palette.cell;
+    ctx.fillRect(padX + 1, curY + 1, contentW - 2, 44);
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(padX, curY + 45.5);
+    ctx.lineTo(padX + contentW, curY + 45.5);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.signal;
+    ctx.font = `600 14px ${FONT_MONO}`;
+    ctx.fillText('BUYER ROUTING & OUTREACH BRIEF', padX + 24, curY + 28);
+
+    const innerX = padX + 28;
+    const innerW = contentW - 56;
+    let y = curY + 74;
+
+    // Stakeholders 2-column split
+    const halfW = (innerW - 24) / 2;
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 12px ${FONT_MONO}`;
+    ctx.fillText('PRIMARY STAKEHOLDER', innerX, y);
+    ctx.fillText('SECONDARY STAKEHOLDER', innerX + halfW + 24, y);
+    y += 28;
+
+    ctx.fillStyle = palette.inkPrimary;
+    ctx.font = `600 23px ${FONT_DISPLAY}`;
+    ctx.fillText(dossier.primaryPersona, innerX, y, halfW);
+    ctx.fillText(dossier.secondaryPersona, innerX + halfW + 24, y, halfW);
+    y += 26;
+
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.beginPath();
+    ctx.moveTo(innerX, y);
+    ctx.lineTo(innerX + innerW, y);
+    ctx.stroke();
+    y += 28;
+
+    // Key signals
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 13px ${FONT_MONO}`;
+    ctx.fillText('KEY ACCOUNT PROOFS', innerX, y);
+    y += 26;
+
+    const openerReserve = 212;
+    const proofCeilingY = curY + routingH - openerReserve;
+    ctx.font = `400 17px ${FONT_SANS}`;
+    for (const pt of dossier.talkingPoints.slice(0, 3)) {
+      if (y + 24 > proofCeilingY) break;
+      const lines = wrapTextLines(ctx, pt, innerW - 24, 3);
+      if (y + lines.length * 23 > proofCeilingY + 8) {
+        const fitted = wrapTextLines(ctx, pt, innerW - 24, 2);
+        ctx.fillStyle = palette.signal;
+        ctx.fillRect(innerX, y - 10, 6, 6);
+        ctx.fillStyle = palette.inkSecondary;
+        fitted.forEach((ln) => {
+          ctx.fillText(ln, innerX + 20, y);
+          y += 23;
+        });
+      } else {
+        ctx.fillStyle = palette.signal;
+        ctx.fillRect(innerX, y - 10, 6, 6);
+        ctx.fillStyle = palette.inkSecondary;
+        lines.forEach((ln) => {
+          ctx.fillText(ln, innerX + 20, y);
+          y += 23;
+        });
+      }
+      y += 8;
+    }
+
+    // Recommended Opener
+    const openerY = Math.max(y + 8, curY + routingH - openerReserve + 10);
+    const openerH = curY + routingH - openerY - 20;
+    if (openerH >= 120) {
+      ctx.fillStyle = palette.cell;
+      ctx.fillRect(innerX, openerY, innerW, openerH);
+      ctx.strokeStyle = palette.ruleStrong;
+      ctx.strokeRect(innerX + 0.5, openerY + 0.5, innerW - 1, openerH - 1);
+
+      const variant = dossier.variants[dossier.defaultPersona];
+      ctx.fillStyle = palette.signal;
+      ctx.font = `600 12px ${FONT_MONO}`;
+      ctx.fillText(`SUGGESTED OPENER · ${variant.label.toUpperCase()}`, innerX + 20, openerY + 26);
+
+      ctx.fillStyle = palette.inkPrimary;
+      ctx.font = `600 19px ${FONT_DISPLAY}`;
+      ctx.fillText(variant.emailSubject, innerX + 20, openerY + 54, innerW - 40);
+
+      ctx.fillStyle = palette.inkSecondary;
+      ctx.font = `400 15.5px ${FONT_SANS}`;
+      const bLines = wrapTextLines(ctx, variant.emailBody.replace(/\n+/g, ' '), innerW - 40, 5);
+      bLines.forEach((ln, li) => {
+        const ly = openerY + 82 + li * 21.5;
+        if (ly <= openerY + openerH - 10) {
+          ctx.fillText(ln, innerX + 20, ly);
+        }
+      });
+    }
+  }
+
+  // ── 5. Clean Non-Overlapping Footer ──────────────────────────────────────
+  if (isWide) {
+    const ruleY = height - 62;
+    ctx.strokeStyle = palette.ruleSubtle;
     ctx.lineWidth = 1;
     ctx.beginPath();
     ctx.moveTo(padX, ruleY);
     ctx.lineTo(width - padX, ruleY);
     ctx.stroke();
 
-    ctx.fillStyle = '#64748B';
-    ctx.font = '500 14px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = palette.inkSubtle;
+    ctx.font = `500 11.5px ${FONT_MONO}`;
     ctx.fillText(
-      'Zero server storage · Browser-local DoH · MX · CNAME · TXT · NS · _dmarc',
+      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · _dmarc',
+      padX,
+      height - 38,
+      contentW - 210
+    );
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = palette.signal;
+    ctx.font = `600 12.5px ${FONT_MONO}`;
+    ctx.fillText('bulktechstack.com', width - padX, height - 38);
+    ctx.textAlign = 'left';
+  } else {
+    const ruleY = height - 118;
+    ctx.strokeStyle = palette.ruleSubtle;
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(padX, ruleY);
+    ctx.lineTo(width - padX, ruleY);
+    ctx.stroke();
+
+    ctx.fillStyle = palette.inkSubtle;
+    ctx.font = `500 14px ${FONT_MONO}`;
+    ctx.fillText(
+      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · _dmarc',
       padX,
       ruleY + 34,
       contentW
     );
 
-    ctx.fillStyle = '#94A3B8';
-    ctx.font = '500 14px "JetBrains Mono", ui-monospace, monospace';
-    ctx.fillText(`Public DNS Snapshot · ${dateLabel}`, padX, ruleY + 66);
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `500 14px ${FONT_MONO}`;
+    ctx.fillText(`Public DNS Plate · ${dateLabel}`, padX, ruleY + 66);
 
     ctx.textAlign = 'right';
-    ctx.fillStyle = '#10B981';
-    ctx.font = '600 17px "JetBrains Mono", ui-monospace, monospace';
+    ctx.fillStyle = palette.signal;
+    ctx.font = `600 16px ${FONT_MONO}`;
     ctx.fillText('bulktechstack.com', width - padX, ruleY + 66);
     ctx.textAlign = 'left';
   }
@@ -510,31 +849,248 @@ export function renderAccountBriefCanvas(
   return canvas;
 }
 
-export async function downloadAccountBriefPng(
+/** Font-ready async wrapper for `renderAccountBriefCanvas`. */
+export async function renderAccountBriefCanvasAsync(
   result: DomainScanResult,
-  format: BriefFormat = '16:9'
-): Promise<void> {
-  const canvas = renderAccountBriefCanvas(result, format);
-  const host = (result.normalizedHost || result.host).replace(/[^a-z0-9.-]/gi, '_');
-  const suffix = format === '16:9' ? 'qbr-16x9' : 'card-9x16';
-  const filename = `${host}-dns-brief-${suffix}.png`;
+  format: BriefFormat = '16:9',
+  theme: ThemeMode = 'obsidian'
+): Promise<HTMLCanvasElement> {
+  await waitForBriefFonts();
+  return renderAccountBriefCanvas(result, format, theme);
+}
 
-  await new Promise<void>((resolve) => {
+/**
+ * Renders a 16:9 Head-to-Head Compare A vs B Swiss Technical Intelligence Plate.
+ */
+export function renderComparisonBriefCanvas(
+  comparison: StackComparison,
+  theme: ThemeMode = 'obsidian'
+): HTMLCanvasElement {
+  const width = 1200;
+  const height = 675;
+  const canvas = document.createElement('canvas');
+  canvas.width = width;
+  canvas.height = height;
+  const ctx = canvas.getContext('2d');
+  if (!ctx) return canvas;
+
+  const palette = getPalette(theme);
+  drawSwissPlateBase(ctx, width, height, palette);
+
+  const padX = 56;
+  const contentW = width - padX * 2;
+  const dateLabel = formatHumanUtcDate(comparison.resultA.checkedUtc || comparison.resultB.checkedUtc);
+
+  // Header bar
+  ctx.fillStyle = palette.signal;
+  ctx.fillRect(padX, 47, 8, 8);
+  ctx.fillStyle = palette.inkMuted;
+  ctx.font = `600 12px ${FONT_MONO}`;
+  ctx.fillText('BULKTECHSTACK // COMPETITIVE STACK DIFF PLATE', padX + 18, 56);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = palette.inkSubtle;
+  ctx.fillText(`${dateLabel.toUpperCase()} · 16:9`, width - padX, 56);
+  ctx.textAlign = 'left';
+
+  // Headline
+  ctx.fillStyle = palette.inkPrimary;
+  ctx.font = `600 42px ${FONT_DISPLAY}`;
+  ctx.fillText(`${comparison.hostA}  vs  ${comparison.hostB}`, padX, 114, contentW - 220);
+
+  ctx.textAlign = 'right';
+  ctx.fillStyle = palette.signal;
+  ctx.font = `600 22px ${FONT_DISPLAY}`;
+  ctx.fillText(`${comparison.jaccardPct}% OVERLAP`, width - padX, 108);
+  ctx.fillStyle = palette.inkSubtle;
+  ctx.font = `500 11.5px ${FONT_MONO}`;
+  ctx.fillText(
+    `${comparison.shared.length} SHARED · ${comparison.uniqueA.length} ONLY A · ${comparison.uniqueB.length} ONLY B`,
+    width - padX,
+    126
+  );
+  ctx.textAlign = 'left';
+
+  // 3-Column Comparison Matrix
+  const topY = 148;
+  const colH = 342;
+  const colW = contentW / 3;
+  ctx.fillStyle = palette.panel;
+  ctx.fillRect(padX, topY, contentW, colH);
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.strokeRect(padX + 0.5, topY + 0.5, contentW - 1, colH - 1);
+
+  const columns = [
+    {
+      title: `ONLY ON ${comparison.hostA.toUpperCase()} (${comparison.uniqueA.length})`,
+      items: comparison.uniqueA.map((s) => s.name),
+      accent: getCategoryColor('ai', theme),
+    },
+    {
+      title: `SHARED STACK (${comparison.shared.length})`,
+      items: comparison.shared.map((s) => s.name),
+      accent: palette.signal,
+    },
+    {
+      title: `ONLY ON ${comparison.hostB.toUpperCase()} (${comparison.uniqueB.length})`,
+      items: comparison.uniqueB.map((s) => s.name),
+      accent: getCategoryColor('crm', theme),
+    },
+  ];
+
+  columns.forEach((col, idx) => {
+    const cx = padX + idx * colW;
+    if (idx > 0) {
+      ctx.strokeStyle = palette.ruleSubtle;
+      ctx.beginPath();
+      ctx.moveTo(cx + 0.5, topY);
+      ctx.lineTo(cx + 0.5, topY + colH);
+      ctx.stroke();
+    }
+    ctx.fillStyle = palette.cell;
+    ctx.fillRect(cx + 1, topY + 1, colW - 2, 34);
+    ctx.fillStyle = col.accent;
+    ctx.fillRect(cx + 1, topY + 1, colW - 2, 2);
+
+    ctx.fillStyle = palette.inkMuted;
+    ctx.font = `600 11px ${FONT_MONO}`;
+    ctx.fillText(col.title, cx + 14, topY + 22, colW - 28);
+
+    let y = topY + 56;
+    if (col.items.length === 0) {
+      ctx.fillStyle = palette.inkSubtle;
+      ctx.font = `400 13px ${FONT_MONO}`;
+      ctx.fillText('— None', cx + 14, y);
+    } else {
+      ctx.fillStyle = palette.inkSecondary;
+      ctx.font = `500 13.5px ${FONT_SANS}`;
+      for (const name of col.items.slice(0, 11)) {
+        ctx.fillText(`• ${name}`, cx + 14, y, colW - 28);
+        y += 24;
+      }
+      if (col.items.length > 11) {
+        ctx.fillStyle = palette.signal;
+        ctx.font = `600 12px ${FONT_MONO}`;
+        ctx.fillText(`+${col.items.length - 11} more`, cx + 14, y);
+      }
+    }
+  });
+
+  // Bottom Displacement Strip
+  const dispY = topY + colH + 16;
+  const dispH = 92;
+  ctx.fillStyle = palette.panel;
+  ctx.fillRect(padX, dispY, contentW, dispH);
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.strokeRect(padX + 0.5, dispY + 0.5, contentW - 1, dispH - 1);
+
+  const leadAngle = comparison.displacementAngles[0];
+  ctx.fillStyle = palette.signal;
+  ctx.font = `600 10.5px ${FONT_MONO}`;
+  ctx.fillText('LEAD DISPLACEMENT SIGNAL', padX + 16, dispY + 22);
+
+  if (leadAngle) {
+    ctx.fillStyle = palette.inkPrimary;
+    ctx.font = `600 16px ${FONT_DISPLAY}`;
+    ctx.fillText(leadAngle.headline, padX + 16, dispY + 46, contentW - 32);
+    ctx.fillStyle = palette.inkSecondary;
+    ctx.font = `400 13px ${FONT_SANS}`;
+    ctx.fillText(`${leadAngle.evidence} ${leadAngle.angle}`, padX + 16, dispY + 70, contentW - 32);
+  }
+
+  // Footer
+  ctx.strokeStyle = palette.ruleSubtle;
+  ctx.beginPath();
+  ctx.moveTo(padX, height - 56);
+  ctx.lineTo(width - padX, height - 56);
+  ctx.stroke();
+  ctx.fillStyle = palette.inkSubtle;
+  ctx.font = `500 11.5px ${FONT_MONO}`;
+  ctx.fillText(
+    'Zero server storage · Browser-local RFC 8484 DoH comparison plate',
+    padX,
+    height - 34
+  );
+  ctx.textAlign = 'right';
+  ctx.fillStyle = palette.signal;
+  ctx.font = `600 12.5px ${FONT_MONO}`;
+  ctx.fillText('bulktechstack.com', width - padX, height - 34);
+  ctx.textAlign = 'left';
+
+  return canvas;
+}
+
+export async function renderComparisonBriefCanvasAsync(
+  comparison: StackComparison,
+  theme: ThemeMode = 'obsidian'
+): Promise<HTMLCanvasElement> {
+  await waitForBriefFonts();
+  return renderComparisonBriefCanvas(comparison, theme);
+}
+
+/** Async non-blocking HTMLCanvasElement -> PNG Blob helper for clipboard & downloads. */
+export function canvasToBlob(
+  canvas: HTMLCanvasElement,
+  type = 'image/png'
+): Promise<Blob> {
+  return new Promise<Blob>((resolve, reject) => {
+    if (typeof canvas.toBlob !== 'function') {
+      reject(new Error('Canvas.toBlob is unavailable in this environment.'));
+      return;
+    }
     canvas.toBlob((blob) => {
       if (!blob) {
-        resolve();
+        reject(new Error('Failed to encode canvas to PNG blob.'));
         return;
       }
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement('a');
-      a.href = url;
-      a.download = filename;
-      a.style.display = 'none';
-      document.body.appendChild(a);
-      a.click();
-      document.body.removeChild(a);
-      setTimeout(() => URL.revokeObjectURL(url), 1000);
-      resolve();
-    }, 'image/png');
+      resolve(blob);
+    }, type);
   });
+}
+
+/** Copy rendered Brief Plate PNG directly to the system clipboard (for Slack / Notion / Slides). */
+export async function copyBriefCanvasToClipboard(
+  canvas: HTMLCanvasElement
+): Promise<boolean> {
+  if (
+    typeof navigator === 'undefined' ||
+    !navigator.clipboard ||
+    typeof navigator.clipboard.write !== 'function' ||
+    typeof ClipboardItem === 'undefined'
+  ) {
+    return false;
+  }
+  try {
+    const blob = await canvasToBlob(canvas, 'image/png');
+    await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+export async function downloadAccountBriefPng(
+  result: DomainScanResult,
+  format: BriefFormat = '16:9',
+  theme: ThemeMode = 'obsidian'
+): Promise<void> {
+  const canvas = await renderAccountBriefCanvasAsync(result, format, theme);
+  const host = (result.normalizedHost || result.host).replace(/[^a-z0-9.-]/gi, '_');
+  const suffix = format === '16:9' ? 'qbr-16x9' : 'card-9x16';
+  const filename = `${host}-dns-plate-${theme}-${suffix}.png`;
+
+  try {
+    const blob = await canvasToBlob(canvas, 'image/png');
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url;
+    a.download = filename;
+    a.style.display = 'none';
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
+  } catch {
+    // Graceful no-op in headless/unsupported environments
+  }
 }
