@@ -1,3 +1,4 @@
 User-agent: *
 Allow: /
 # Release v2 Observatory
+# Release v3 Category Killer
