@@ -1253,5 +1253,7 @@
       "google_sign_in"
     ],
     "reviewPricing": true
-  }
+  },
+  "attribution": false,
+  "googleSiteVerification": "f47KazmXAvzshBaJm_EDFqPjNxjkTrd3u4Lf2QrbxUQ"
 }
