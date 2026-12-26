@@ -83,7 +83,8 @@
 [data-tone=amber]{color:#824300;background:#fff1ce}
 [data-tone=red],.bts-alert{color:#99223f;background:#fff1f4}
 .bts-alert{border:1px solid #f4bbc7;border-radius:8px;padding:10px}
-#main .bts-toolbar input{flex:1;width:0;min-width:0}
+.bts-toolbar details{flex:1;min-width:0}
+.bts-toolbar summary{cursor:pointer;color:#065F46;font-weight:700;padding-block:10px}
 #main .bts-toolbar .bts-export{flex:none;width:auto;padding:0 10px;font-size:13px}
 #main .bts-toolbar :is(input,button){min-height:40px;height:40px}
 #main .bts-pane .ss-scroll{min-width:0;overflow:auto;border:1px solid #d8e1ec;border-radius:9px;max-height:360px}
@@ -226,6 +227,8 @@ footer.bts-footer { background:#06090F; color:#CBD5E1; padding-block:48px 24px; 
 .wave-tele b,.wave-tele span:last-child,.wave-catalog h4{color:#6ee7b7}
 .bts-obsidian-band .wave-panel,#main .bts-anatomy-card{background:#0B1120;border-color:#293447}
 .wave-wide{grid-column:1/-1}
+.wave-wide summary{cursor:pointer}
+.wave-wide summary h3{display:inline}
 .wave-catalog h4{padding-block:14px 6px}
 .wave-names{display:grid;gap:4px;font-size:1rem}
 .wave-steps{counter-reset:step;list-style:none;padding:0}
@@ -249,8 +252,9 @@ footer.bts-footer { background:#06090F; color:#CBD5E1; padding-block:48px 24px; 
 #main .bts-pane .bts-inspect-btn:hover{text-decoration:underline}
 #main .bts-example-title{text-align:left}
 .bts-example-title .bts-between{flex-wrap:wrap}
-#main .bts-pane button.bts-live{height:34px;min-height:34px;width:auto;padding:0 14px;background:#ECFDF5;color:#065F46;border:1px solid rgba(5,122,85,.3);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer}
-#main .bts-pane .bts-excerpt{display:flex;padding:10px 14px;align-items:center;gap:10px;text-align:left;white-space:nowrap;overflow:auto}
+#main .bts-pane button.bts-live{height:auto;min-height:44px;flex:auto;padding:6px 14px;background:#ECFDF5;color:#065F46;border:1px solid rgba(5,122,85,.3);border-radius:7px;font-size:13px;font-weight:700;cursor:pointer}
+#main .bts-pane .bts-excerpt{display:flex;flex-wrap:wrap;padding:10px 14px;align-items:center;gap:10px;text-align:left}
+#main .bts-pane .bts-excerpt code{white-space:normal;overflow-wrap:anywhere;min-width:0}
 .bts-excerpt strong{flex:none}
 #main .ss-hero .ss-hero-intro{max-width:760px;margin-inline:auto;text-align:center}
 #main .ss-hero .ss-hero-intro p{font-size:13px;color:#64748B;text-align:center}

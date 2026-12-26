@@ -17,10 +17,10 @@ function RowRejoinDiagram(){return <svg className="bts-diagram" viewBox="0 0 360
 <rect x="48" y="110" width="264" height="52" rx="8" fill="var(--text)"/><text x="180" y="141" textAnchor="middle" fill="white">1 DoH lookup · stripe.com</text><text x="18" y="271">CSV output · 3 rows · example time</text></svg>}
 function PricingTiersSection(){const paused=<><strong>Coming soon</strong><a className="ss-secondary" href="/contact/?topic=launch">Notify me at launch</a></>;return <Plans periods={{month:'Monthly',year:'Yearly · 2 mo free'}}>
 <PlanCard name="Free" price="$0" terms="No account required" features={['Preview up to 10 domains','Inspect matched DNS excerpts and see why a row returned no result.']} action={<a className="ss-primary" href="/#tool">Start free</a>}/>
-<PlanCard name="CSV Pack" price="$29" period="once" terms="No subscription or renewal" features={['Up to 1,000 total domains','Keep your original rows and columns in a CSV export.']} action={paused}/>
+<PlanCard name="One-Time CSV Pack" price="$29" period="once" terms="No subscription or renewal" features={['Up to 1,000 total domains','Keep your original rows and columns in a CSV export.']} action={paused}/>
 {(['month','year'] as const).flatMap(billing=>{const yearly=billing==='year';return [
-<PlanCard key={'pro'+billing} name="Pro" featured billing={billing} price={yearly?'$40.83':'$49'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $490 yearly. Renews yearly.':'Renews monthly.'} features={['5,000 scans per month','5,000 domains per batch','250 watched domains weekly','CSV export']} action={paused}/>,
-<PlanCard key={'agency'+billing} name="Agency" billing={billing} price={yearly?'$82.50':'$99'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $990 yearly. Renews yearly.':'Renews monthly.'} features={['20,000 scans per month','20,000 domains per batch','1,000 watched domains weekly','CSV export and 1 API key']} action={paused}/>]})}</Plans>}
+<PlanCard key={'pro'+billing} name="Pro" featured billing={billing} price={yearly?'$40.83':'$49'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $490 yearly. Renews yearly.':'Renews monthly. $490/year billed yearly.'} features={['5,000 scans per month','5,000 domains per batch','250 watched domains weekly','CSV export']} action={paused}/>,
+<PlanCard key={'agency'+billing} name="Agency" billing={billing} price={yearly?'$82.50':'$99'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $990 yearly. Renews yearly.':'Renews monthly. $990/year billed yearly.'} features={['20,000 scans per month','20,000 domains per batch','1,000 watched domains weekly','CSV export and 1 API key']} action={paused}/>]})}</Plans>}
 function answer(text:string){return text.split(/(List Privacy|Refunds and Cancellation|bulk tech stack checker)/ig).map((part,i)=>i%2?<a key={i} href={/^list/i.test(part)?'/privacy/':/^refund/i.test(part)?'/refunds/':'/'}>{part}</a>:part)}
 function Page(props:Props & {children?:ReactNode}){
  const {config,route}=props;
@@ -34,7 +34,7 @@ function PageContent({content:c,children,route}:Props & {children?:ReactNode}){
  const home=route.path==='/', csv=route.path==='/csv-tech-stack-checker/', tool=home||csv, pricing=route.path==='/pricing/';
  const closing=c.sections.find(s=>s.id==='return'), faq=c.sections.find(s=>s.id==='faq');
  return <>
- {tool?<HeroTool title={c.h1} intro={home?"Paste a list or upload a CSV to find DNS-verified B2B tech stack signals. A match shows configuration, not active use.":inline(c.heroText)}>{children}</HeroTool>:<Section level={1} title={c.h1} lead={inline(c.heroText)}>{children}</Section>}
+ {tool?<HeroTool title={c.h1} intro={home?"Paste a list or upload a CSV to find DNS-verified B2B tech stack signals. A match shows configuration, not active use.":inline(c.heroText)}>{children}</HeroTool>:<Section level={1} title={c.h1} lead={inline(c.heroText)}>{pricing&&<small>Last updated <time dateTime="2026-12-26">December 26, 2026</time></small>}{children}</Section>}
  {c.sections.map((s,i)=>{
  if(s.id==='return'||(s.id==='faq'&&c.faq?.length))return null;
  if(home||route.path==='/contact/')return null;

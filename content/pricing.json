@@ -21,7 +21,7 @@
           "body": "Preview up to 10 domains. Inspect matched DNS excerpts and see why a row returned no result."
         },
         {
-          "title": "CSV Pack · $29 once",
+          "title": "One-Time CSV Pack · $29 once",
           "body": "Up to 1,000 total domains. Keep original rows and columns without a subscription."
         },
         {
@@ -51,7 +51,7 @@
         "columns": [
           "Feature",
           "Free",
-          "CSV Pack",
+          "One-Time CSV Pack",
           "Pro",
           "Agency"
         ],
