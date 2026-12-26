@@ -94,11 +94,11 @@
   "faq": [
     {
       "question": "Do I need to include contact names?",
-      "answer": "No. Remove personal details and private sales notes from your working copy. See [list privacy](/privacy/) for details on handling domain data."
+      "answer": "No. Remove personal details and private sales notes from your working copy. See list privacy for details on handling domain data."
     },
     {
       "question": "What if I only have a list of domains?",
-      "answer": "Paste the list into the [bulk tech stack checker](/) without creating a spreadsheet."
+      "answer": "Paste the list into the bulk tech stack checker without creating a spreadsheet."
     },
     {
       "question": "Which accounts belong on a weekly watchlist?",

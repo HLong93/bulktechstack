@@ -43,27 +43,38 @@
   --radius-panel: var(--radius);
   --radius-control: var(--radius-control);
 }
-/* Section already sits inside the page container. */
-#main .ss-container > .ss-section > .ss-container {width:100%;max-width:none;padding-inline:0;grid-column:1}
-#main .ss-section .ss-head {text-wrap:pretty}
 #main .ss-section .ss-head h2 {text-wrap:balance}
 #main [data-tool-output] progress {width:100%;accent-color:var(--accent)}
 #main [data-tool-output] td {font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
-#main .ss-section.ss-lines {grid-template-columns:minmax(0,1fr)}
 #main .ss-button--secondary, #main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {padding:12px 24px;min-height:55px;cursor:pointer}
 #main [data-tool-primary], #main [data-tool-output] button, #main form[data-shipsite-contact] button {background:var(--accent);color:white;border-color:var(--accent);font-weight:700;cursor:pointer}
-#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):hover {background:#004d39}
-#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):active {background:#102f29}
-#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):is(:disabled,[aria-disabled=true]) {background:#aedbcc;color:var(--text);cursor:default}
+#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):hover {background:var(--accent-hover)}
+#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):active {background:var(--accent-active)}
+#main :is([data-tool-primary],[data-tool-output] button,form[data-shipsite-contact] button):is(:disabled,[aria-disabled=true]) {background:var(--accent-line);color:var(--text);cursor:default}
 #main table {background:white;text-align:left;font-variant-numeric:tabular-nums}
 #main th {background:var(--surface-alt)}
-#main tr:nth-child(even) td {background:#f0fbf7}
-#main [data-tool-output] td {min-width:9rem}
+#main tr:nth-child(even) td {background:var(--background)}
 header a[aria-current=page] {text-decoration:underline;text-underline-offset:5px;font-weight:700}
 footer {background:var(--surface-alt)}
 @media (prefers-reduced-motion:no-preference){[data-tool-output][data-state=complete] table{animation:rows-in .2s ease-out}@keyframes rows-in{from{opacity:0;transform:translateY(5px)}to{opacity:1;transform:none}}}
-.stack-name{display:inline-flex;align-items:center;gap:6px;font-weight:750;text-decoration:none}
 header a[aria-current=page]{text-decoration:underline;text-underline-offset:5px}
 .ss-footer-columns a{display:inline-flex;align-items:center;min-height:32px}
-.ss-skip {position:fixed;z-index:100;inset-inline-start:max(16px, (100vw - 1200px)/2);top:12px;padding:12px 18px;background:#004d39;color:white;border-radius:6px;transform:translateY(-160%)}
-.ss-skip:focus {transform:none;outline:3px solid #102f29;outline-offset:3px;color:white}
+.ss-skip {position:fixed;z-index:100;inset-inline-start:max(16px, (100vw - 1200px)/2);top:12px;padding:12px 18px;background:var(--accent-hover);color:white;border-radius:6px;transform:translateY(-160%)}
+.ss-skip:focus {transform:none;outline:3px solid var(--accent-active);outline-offset:3px;color:white}
+:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+::selection{background:var(--secondary-line);color:var(--text)}
+body .ss-header{background:#fff;border-bottom:1px solid var(--line)}
+body .ss-footer{background:#EEF3F8;border-top:1px solid var(--line)}
+#main .ss-tool{box-shadow:0 1px 2px rgba(11,25,44,.05),0 8px 24px -12px rgba(11,25,44,.10)}
+#main .ss-hero h1{font-size:clamp(1.75rem,1.45rem + 1.05vw,2.3rem);font-weight:800}
+#main h2{font-size:clamp(1.375rem,1.18rem + .7vw,1.85rem);font-weight:700}
+:is(h1,h2,h3,.ss-lead){text-wrap:balance}
+:is(p,li){text-wrap:pretty}
+.bts-card{background:white;border:1px solid var(--line);border-radius:10px;padding:20px}
+.bts-diagram{display:block;width:100%;background:white;border-radius:var(--radius);border:1px solid var(--line);font:500 12px 'JetBrains Mono',monospace;fill:var(--text)}
+#main :is(code,pre,td,textarea){font-family:'JetBrains Mono',monospace;font-size:.875rem}
+#main :is(.ss-tool label:has(textarea),form[data-shipsite-contact] label){display:grid;gap:.4rem}
+#main .ss-plans{grid-template-columns:minmax(0,1fr)}
+@media(min-width:42rem){#main .ss-plans{grid-template-columns:repeat(2,minmax(0,1fr))}}
+@media(min-width:60rem){#main .ss-tool-body[data-split]{grid-template-columns:minmax(310px,360px) minmax(0,1fr)}#main .ss-tool{min-height:26rem}}
+@media(min-width:70rem){#main .ss-plans{grid-template-columns:repeat(4,minmax(0,1fr))}}

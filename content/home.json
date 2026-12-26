@@ -158,7 +158,7 @@
   "faq": [
     {
       "question": "Which parts of my file leave the browser?",
-      "answer": "The preview reads your file locally. It sends DNS queries for the names being checked to dns.google first, then to cloudflare-dns.com if a lookup fails. Other columns, such as account owner and deal size, stay in your browser. Read the [list privacy policy](/privacy/) before using client data."
+      "answer": "The preview reads your file locally. It sends DNS queries for the names being checked to dns.google first, then to cloudflare-dns.com if a lookup fails. Other columns, such as account owner and deal size, stay in your browser. Read the list privacy policy before using client data."
     },
     {
       "question": "Can I group subsidiaries under a parent company?",

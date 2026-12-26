@@ -73,6 +73,33 @@
               "Yes",
               "Yes"
             ]
+          },
+          {
+            "cells": [
+              "Domains per batch",
+              "10",
+              "1,000",
+              "5,000",
+              "20,000"
+            ]
+          },
+          {
+            "cells": [
+              "API keys",
+              "None",
+              "None",
+              "None",
+              "1"
+            ]
+          },
+          {
+            "cells": [
+              "Renewal",
+              "None",
+              "None",
+              "Monthly or yearly",
+              "Monthly or yearly"
+            ]
           }
         ]
       }
@@ -94,7 +121,7 @@
     },
     {
       "question": "What if my purchase never arrives?",
-      "answer": "If we cannot deliver the purchase, we refund it. See [refunds and cancellation](/refunds/) for the request details."
+      "answer": "If we cannot deliver the purchase, we refund it. See refunds and cancellation for the request details."
     }
   ],
   "schema": {
