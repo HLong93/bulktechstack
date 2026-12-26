@@ -70,5 +70,6 @@ export function Checker({csv=false,t}:{csv?:boolean,t:import('@/lib/ui-strings')
  <strong role="status">{busy?`Checking public DNS: ${progress}/${batch.length}`:done?`Last check: ${done} unique domains`:input?.rows.length?`${input.rows.length} rows · ${current.unique.length} unique domains`:'CSV preview · original rows + dated evidence'}</strong>
  {busy&&<progress aria-label="Checked domains" value={progress} max={batch.length}/>}
  {!!done&&<><label>Filter rows<input type="search" value={filter} onChange={e=>find(e.target.value)}/></label><button disabled={!rows.length} onClick={async()=>{try{await download([headers,...rows]);reset()}catch{error('Allow downloads and try again.')}}}>Download preview CSV</button><div className="ss-scroll"><table><thead><tr>{headers.map((x,i)=><th key={i}>{x}</th>)}</tr></thead><tbody>{rows.map(r=><tr key={r[0]} data-result-row="">{r.map((x,i)=><td key={i}>{x}</td>)}</tr>)}</tbody></table></div></>}
+ {!busy&&!reading&&!err&&rows.length>0&&Object.values(results).some(([status])=>status==='Match'||status==='No signal')&&<p>Was this preview useful? <a href="/contact/">Share feedback</a> without sending your list.</p>}
  </div>}/></div>
 }

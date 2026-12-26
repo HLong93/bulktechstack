@@ -1246,6 +1246,7 @@
     }
   ],
   "footerNote": "BulkTechStack is independent of the vendors named here. DNS records do not prove active use.",
+  "attribution": false,
   "freeFirstLaunch": {
     "reason": "no_domain",
     "deferred": [
@@ -1254,6 +1255,5 @@
     ],
     "reviewPricing": true
   },
-  "attribution": false,
   "googleSiteVerification": "f47KazmXAvzshBaJm_EDFqPjNxjkTrd3u4Lf2QrbxUQ"
 }
