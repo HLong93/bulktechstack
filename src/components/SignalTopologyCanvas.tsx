@@ -1,13 +1,16 @@
 import { type ReactNode, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { Maximize2, Minus, Plus, RefreshCw, Search, X } from 'lucide-react';
 import type {
+  AccountIcpAssessment,
   Category,
   DohPacketTrace,
   DomainScanResult,
+  IcpPlaybook,
   LivePacketBeam,
   ThemeMode,
   TopologyGraphModel,
   TopologyLayoutMode,
+  TopologyLensMode,
   TopologyNode,
 } from '../engine/types';
 import {
@@ -16,8 +19,14 @@ import {
   settleTopologyGraph,
   stepTopologyPhysics,
 } from '../engine/topologyGraph';
-import { getDetectedVendors } from '../engine/domainSignals';
-import { CATEGORY_META, CATEGORY_ORDER } from '../engine/vendorCatalog';
+import { getDetectedVendors, getVendorExtensionStats } from '../engine/domainSignals';
+import { CATEGORY_META, CATEGORY_ORDER, getVendorSpec } from '../engine/vendorCatalog';
+import {
+  BUILTIN_ICP_PLAYBOOKS,
+  evaluateAccountIcp,
+  formatUsdFloorRange,
+} from '../engine/icpPlaybooks';
+import { auditSpfRecord } from '../engine/spfAudit';
 
 export interface SignalTopologyCanvasProps {
   /** Scan results driving the bipartite Account <-> Vendor topology graph. */
@@ -37,6 +46,13 @@ export interface SignalTopologyCanvasProps {
   /** Optional externally synchronized category filter lens. */
   selectedCategory?: Category | 'all';
   onCategoryChange?: (category: Category | 'all') => void;
+  /** 3-state Canvas Lens ('all' | 'blind-spot' | 'icp-match'). */
+  lensMode?: TopologyLensMode;
+  onLensModeChange?: (mode: TopologyLensMode) => void;
+  /** Active ICP Playbook illuminating matched vendor nodes & Hot accounts under the ICP lens. */
+  activePlaybook?: IcpPlaybook | null;
+  /** Optional explicit vendor ID / name set illuminated under the ICP lens. */
+  icpMatchedVendorIds?: Set<string>;
   /** Triggered when clicking an Account node or the Wire HUD "Inspect <host>" button. */
   onInspectHost: (host: string) => void;
   /** Triggered when Shift+Clicking two distinct Account nodes to launch Compare A vs B. */
@@ -145,6 +161,29 @@ const FONT_SANS = '"IBM Plex Sans", system-ui, sans-serif';
 
 function clamp(v: number, min: number, max: number): number {
   return Math.max(min, Math.min(max, v));
+}
+
+const HOVER_LENS_W = 264;
+const HOVER_LENS_H = 116;
+
+function computeHoverLensRect(
+  anchorX: number,
+  anchorY: number,
+  nodeScreenR: number,
+  stageW: number,
+  stageH: number
+): { left: number; top: number; width: number; height: number } {
+  const padX = 12;
+  const topSafe = 58;
+  const bottomSafe = 66;
+  const preferRight = anchorX + nodeScreenR + 14 + HOVER_LENS_W <= stageW - padX;
+  const rawLeft = preferRight
+    ? anchorX + nodeScreenR + 14
+    : anchorX - nodeScreenR - 14 - HOVER_LENS_W;
+  const left = clamp(rawLeft, padX, Math.max(padX, stageW - HOVER_LENS_W - padX));
+  const maxTop = Math.max(topSafe, stageH - bottomSafe - HOVER_LENS_H);
+  const top = clamp(anchorY - HOVER_LENS_H * 0.5, topSafe, maxTop);
+  return { left, top, width: HOVER_LENS_W, height: HOVER_LENS_H };
 }
 
 function drawOctagonPath(ctx: CanvasRenderingContext2D, cx: number, cy: number, r: number): void {
@@ -286,6 +325,10 @@ export function SignalTopologyCanvas({
   activeHost = null,
   selectedCategory,
   onCategoryChange,
+  lensMode,
+  onLensModeChange,
+  activePlaybook = null,
+  icpMatchedVendorIds,
   onInspectHost,
   onCompareHosts,
   onLiveRescan,
@@ -294,10 +337,13 @@ export function SignalTopologyCanvas({
 }: SignalTopologyCanvasProps) {
   const [layoutMode, setLayoutMode] = useState<TopologyLayoutMode>('bipartite-force');
   const [internalCat, setInternalCat] = useState<Category | 'all'>('all');
+  const [internalLens, setInternalLens] = useState<TopologyLensMode>('all');
   const [hoveredNodeId, setHoveredNodeId] = useState<string | null>(null);
+  const [isDraggingCanvas, setIsDraggingCanvas] = useState<boolean>(false);
   const [lockedNodeId, setLockedNodeId] = useState<string | null>(null);
   const [compareAnchorHost, setCompareAnchorHost] = useState<string | null>(null);
   const [zoomPct, setZoomPct] = useState<number>(100);
+  const [stageWidth, setStageWidth] = useState<number>(960);
 
   const activeCategory = selectedCategory ?? internalCat;
   const setCategoryFilter = useCallback(
@@ -307,6 +353,17 @@ export function SignalTopologyCanvas({
     },
     [onCategoryChange]
   );
+
+  const activeLensMode = lensMode ?? internalLens;
+  const setLensFilter = useCallback(
+    (next: TopologyLensMode) => {
+      setInternalLens(next);
+      onLensModeChange?.(next);
+    },
+    [onLensModeChange]
+  );
+
+  const effectivePlaybook = activePlaybook ?? BUILTIN_ICP_PLAYBOOKS[0];
 
   // Refs for zero-churn 60fps canvas rendering
   const stageRef = useRef<HTMLDivElement | null>(null);
@@ -338,10 +395,14 @@ export function SignalTopologyCanvas({
   const layoutModeRef = useRef<TopologyLayoutMode>(layoutMode);
   const isScanningRef = useRef<boolean>(isScanning);
   const categoryRef = useRef<Category | 'all'>(activeCategory);
+  const lensModeRef = useRef<TopologyLensMode>(activeLensMode);
   const hoveredIdRef = useRef<string | null>(hoveredNodeId);
   const lockedIdRef = useRef<string | null>(lockedNodeId);
   const activeHostRef = useRef<string | null>(activeHost);
   const compareAnchorRef = useRef<string | null>(compareAnchorHost);
+  const icpVendorKeysRef = useRef<Set<string>>(new Set());
+  const icpHotHostsRef = useRef<Set<string>>(new Set());
+  const icpWarmHostsRef = useRef<Set<string>>(new Set());
 
   const dragRef = useRef<{
     mode: 'none' | 'node' | 'pan';
@@ -365,15 +426,16 @@ export function SignalTopologyCanvas({
   layoutModeRef.current = layoutMode;
   isScanningRef.current = isScanning;
   categoryRef.current = activeCategory;
+  lensModeRef.current = activeLensMode;
   hoveredIdRef.current = hoveredNodeId;
   lockedIdRef.current = lockedNodeId;
   activeHostRef.current = activeHost;
   compareAnchorRef.current = compareAnchorHost;
 
-  // Derived graph summary stats & category counts for HUD pills
+  // Derived graph summary stats, ICP match sets, and Extension Blind-Spot metrics
   const graphSummary = useMemo(() => {
     const valid = results.filter((r) => r.status !== 'Invalid' && r.status !== 'Deferred');
-    const vendorMap = new Map<string, { category: Category; hosts: string[] }>();
+    const vendorMap = new Map<string, { category: Category; hosts: string[]; isSelfVerification: boolean }>();
     const catCounts: Record<Category, number> = {
       ai: 0,
       crm: 0,
@@ -389,7 +451,11 @@ export function SignalTopologyCanvas({
         const cat = sig.category as Category;
         const entry = vendorMap.get(sig.name);
         if (!entry) {
-          vendorMap.set(sig.name, { category: cat, hosts: [host] });
+          vendorMap.set(sig.name, {
+            category: cat,
+            hosts: [host],
+            isSelfVerification: Boolean(sig.isSelfVerification),
+          });
           catCounts[cat] += 1;
         } else if (!entry.hosts.includes(host)) {
           entry.hosts.push(host);
@@ -397,13 +463,108 @@ export function SignalTopologyCanvas({
       }
     }
 
+    let batchBlindSpotCount = 0;
+    let batchPartialCount = 0;
+    for (const [vendorName, info] of vendorMap.entries()) {
+      if (info.isSelfVerification) continue;
+      const spec = getVendorSpec(vendorName);
+      if (spec?.extensionVisible === 'partial') {
+        batchPartialCount += 1;
+      } else {
+        batchBlindSpotCount += 1;
+      }
+    }
+
     return {
+      valid,
       accountCount: valid.length,
       vendorCount: vendorMap.size,
       catCounts,
       accounts: valid.map((r) => r.normalizedHost || r.host),
+      batchBlindSpotCount,
+      batchPartialCount,
+      batchCoreCount: batchBlindSpotCount + batchPartialCount,
     };
   }, [results]);
+
+  const icpAnalytics = useMemo(() => {
+    const assessmentsByHost = new Map<string, AccountIcpAssessment>();
+    const hotHosts = new Set<string>();
+    const warmHosts = new Set<string>();
+    const vendorKeys = new Set<string>();
+
+    for (const name of effectivePlaybook.targetVendors) {
+      const lower = name.toLowerCase();
+      vendorKeys.add(lower);
+      vendorKeys.add(`ven:${lower}`);
+      const spec = getVendorSpec(name);
+      if (spec) vendorKeys.add(spec.id.toLowerCase());
+    }
+    if (icpMatchedVendorIds) {
+      for (const raw of icpMatchedVendorIds) {
+        const lower = raw.toLowerCase();
+        vendorKeys.add(lower);
+        vendorKeys.add(`ven:${lower}`);
+      }
+    }
+
+    for (const res of graphSummary.valid) {
+      const host = res.normalizedHost || res.host;
+      const assessment = evaluateAccountIcp(res, effectivePlaybook);
+      assessmentsByHost.set(host, assessment);
+      if (assessment.priorityTier === 'Hot') hotHosts.add(host);
+      else if (assessment.priorityTier === 'Warm') warmHosts.add(host);
+    }
+
+    return { assessmentsByHost, hotHosts, warmHosts, vendorKeys };
+  }, [graphSummary.valid, effectivePlaybook, icpMatchedVendorIds]);
+
+  icpVendorKeysRef.current = icpAnalytics.vendorKeys;
+  icpHotHostsRef.current = icpAnalytics.hotHosts;
+  icpWarmHostsRef.current = icpAnalytics.warmHosts;
+
+  const blindSpotSummary = useMemo(() => {
+    const lockedHost =
+      lockedNodeId && lockedNodeId.startsWith('acc:') ? lockedNodeId.slice(4) : null;
+    const focusHost =
+      lockedHost ??
+      activeHost ??
+      (graphSummary.valid.length === 1
+        ? graphSummary.valid[0].normalizedHost || graphSummary.valid[0].host
+        : null);
+
+    if (focusHost) {
+      const targetRes = graphSummary.valid.find(
+        (r) => (r.normalizedHost || r.host) === focusHost
+      );
+      if (targetRes) {
+        const stats = getVendorExtensionStats(targetRes);
+        const partialPct = stats.total > 0 ? 100 - stats.blindSpotPct : 0;
+        return {
+          total: stats.total,
+          blindSpotCount: stats.blindSpotCount,
+          partialCount: stats.partialCount,
+          blindSpotPct: stats.blindSpotPct,
+          partialPct,
+          scopeText: `${focusHost} · zero frontend script or DOM tag`,
+        };
+      }
+    }
+
+    const total = graphSummary.batchCoreCount;
+    const blindSpotCount = graphSummary.batchBlindSpotCount;
+    const partialCount = graphSummary.batchPartialCount;
+    const blindSpotPct = total > 0 ? Math.round((blindSpotCount / total) * 100) : 0;
+    const partialPct = total > 0 ? 100 - blindSpotPct : 0;
+    return {
+      total,
+      blindSpotCount,
+      partialCount,
+      blindSpotPct,
+      partialPct,
+      scopeText: `${graphSummary.accountCount} ${graphSummary.accountCount === 1 ? 'account' : 'accounts'} · zero frontend script or DOM tag`,
+    };
+  }, [graphSummary, lockedNodeId, activeHost]);
 
   // Convert screen px <-> world coords
   const screenToWorld = useCallback((sx: number, sy: number): [number, number] => {
@@ -515,14 +676,35 @@ export function SignalTopologyCanvas({
     drawStation(cfPos[0], cfPos[1], '1.1.1.1', palette.cat.ai, cfLit);
     drawStation(localPos[0], localPos[1], 'LOCAL', palette.signal, hasActiveBeams);
 
-    // Determine focus & isolation sets
+    // Determine focus, isolation, and v3 Canvas Lens visibility sets
     const focusId = hoveredIdRef.current ?? lockedIdRef.current ?? (activeHostRef.current ? `acc:${activeHostRef.current}` : null);
     const catFilter = categoryRef.current;
+    const lens = lensModeRef.current;
 
     const nodeById = new Map<string, TopologyNode>();
     for (const node of model.nodes) {
       nodeById.set(node.id, node);
     }
+
+    const isVendorLensActive = (node: TopologyNode): boolean => {
+      if (lens === 'all') return true;
+      if (lens === 'blind-spot') return node.extensionVisible !== 'partial';
+      const labelLower = node.label.toLowerCase();
+      if (icpVendorKeysRef.current.has(labelLower) || icpVendorKeysRef.current.has(node.id.toLowerCase())) {
+        return true;
+      }
+      const spec = getVendorSpec(node.label);
+      return Boolean(spec && icpVendorKeysRef.current.has(spec.id.toLowerCase()));
+    };
+
+    const isAccountLensActive = (node: TopologyNode): boolean => {
+      if (lens !== 'icp-match') return true;
+      if (!node.host) return false;
+      if (icpHotHostsRef.current.size > 0) {
+        return icpHotHostsRef.current.has(node.host);
+      }
+      return icpWarmHostsRef.current.has(node.host);
+    };
 
     const connectedNodes = new Set<string>();
     const connectedEdges = new Set<string>();
@@ -569,18 +751,29 @@ export function SignalTopologyCanvas({
       ctx.restore();
     }
 
-    // 4. Bipartite account <-> vendor filaments
-    for (const edge of model.edges) {
+    // 4. Bipartite account <-> vendor filaments + subtle live DoH carrier pulses while scanning
+    for (let edgeIdx = 0; edgeIdx < model.edges.length; edgeIdx++) {
+      const edge = model.edges[edgeIdx];
       const src = nodeById.get(edge.sourceId);
       const tgt = nodeById.get(edge.targetId);
       if (!src || !tgt) continue;
 
       const catMatch = catFilter === 'all' || edge.category === catFilter;
       const edgeFocused = isIsolationActive ? connectedEdges.has(edge.id) : false;
+      const lensMatch =
+        lens === 'all'
+          ? true
+          : lens === 'blind-spot'
+            ? isVendorLensActive(tgt)
+            : isVendorLensActive(tgt) && (isAccountLensActive(src) || icpHotHostsRef.current.size === 0);
 
       let alpha: number;
       if (isIsolationActive) {
-        alpha = edgeFocused && catMatch ? 0.88 : 0.06;
+        alpha = edgeFocused && catMatch ? (lensMatch ? 0.90 : 0.26) : 0.05;
+      } else if (!lensMatch) {
+        alpha = 0.05;
+      } else if (lens !== 'all') {
+        alpha = catMatch ? (themeRef.current === 'daylight' ? 0.48 : 0.44) : 0.05;
       } else {
         alpha = catMatch ? (themeRef.current === 'daylight' ? 0.30 : 0.24) : 0.05;
       }
@@ -594,7 +787,9 @@ export function SignalTopologyCanvas({
           : edge.confidence === 'medium'
             ? 1.35
             : 1.0
-        : 1.0;
+        : lens !== 'all' && lensMatch
+          ? 1.25
+          : 1.0;
       ctx.lineWidth = baseW / zoom;
 
       if (edge.confidence === 'medium') {
@@ -616,6 +811,31 @@ export function SignalTopologyCanvas({
       ctx.moveTo(src.x, src.y);
       ctx.quadraticCurveTo(cpx, cpy, tgt.x, tgt.y);
       ctx.stroke();
+
+      // Subtle live DoH carrier pulses traveling along active account-vendor filaments while scanning (zero shadowBlur)
+      if (isScanningRef.current && !reducedMotionRef.current && catMatch && lensMatch) {
+        const pulseT = ((now * 0.00052) + (edgeIdx * 0.173)) % 1;
+        const tailT = Math.max(0, pulseT - 0.09);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.72;
+        ctx.strokeStyle = palette.cat[edge.category];
+        ctx.lineWidth = 1.6 / zoom;
+        ctx.beginPath();
+        for (let s = 0; s <= 4; s++) {
+          const tt = tailT + ((pulseT - tailT) * s) / 4;
+          const [px, py] = quadPoint(src.x, src.y, cpx, cpy, tgt.x, tgt.y, tt);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const [hx, hy] = quadPoint(src.x, src.y, cpx, cpy, tgt.x, tgt.y, pulseT);
+        const bead = 2.6 / zoom;
+        ctx.fillStyle = palette.inkPrimary;
+        ctx.globalAlpha = 0.88;
+        ctx.fillRect(hx - bead * 0.5, hy - bead * 0.5, bead, bead);
+      }
+
       ctx.restore();
     }
 
@@ -626,7 +846,16 @@ export function SignalTopologyCanvas({
       const catMatch = catFilter === 'all' || cat === catFilter;
       const isFocused = node.id === focusId;
       const isConnected = isIsolationActive ? connectedNodes.has(node.id) : true;
-      const alpha = (!isConnected || !catMatch) ? 0.14 : 1;
+      const lensMatch = isVendorLensActive(node);
+
+      let alpha: number;
+      if (!catMatch || !isConnected) {
+        alpha = 0.14;
+      } else if (!lensMatch) {
+        alpha = isFocused ? 0.85 : 0.18;
+      } else {
+        alpha = 1;
+      }
 
       const color = palette.cat[cat];
       const r = node.radius;
@@ -654,6 +883,17 @@ export function SignalTopologyCanvas({
         ctx.fill();
       }
 
+      // Crisp illumination ring under active v3 Canvas Lens (zero shadowBlur)
+      if (lens !== 'all' && lensMatch && catMatch && isConnected) {
+        ctx.strokeStyle = lens === 'icp-match' ? palette.ok : palette.signal;
+        ctx.lineWidth = 1.15 / zoom;
+        ctx.globalAlpha = 0.72;
+        ctx.beginPath();
+        ctx.arc(node.x, node.y, r + 3.2 / zoom, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.globalAlpha = alpha;
+      }
+
       // Hover/Selected reticle brackets
       if (isFocused || node.pinned) {
         const rr = r + 5 / zoom;
@@ -673,7 +913,14 @@ export function SignalTopologyCanvas({
       const isFocused = node.id === focusId;
       const isCompareAnchor = Boolean(compareAnchorRef.current && node.host === compareAnchorRef.current);
       const isConnected = isIsolationActive ? connectedNodes.has(node.id) : true;
-      const alpha = isConnected ? 1 : 0.22;
+      const isHotIcp = Boolean(node.host && icpHotHostsRef.current.has(node.host));
+      const lensMatch = isAccountLensActive(node);
+
+      const alpha = !isConnected
+        ? 0.22
+        : !lensMatch && !isFocused
+          ? 0.24
+          : 1;
       const r = node.radius;
 
       ctx.save();
@@ -683,8 +930,13 @@ export function SignalTopologyCanvas({
       drawOctagonPath(ctx, node.x, node.y, r);
       ctx.fillStyle = palette.nodeFill;
       ctx.fill();
-      ctx.strokeStyle = isFocused || isCompareAnchor ? palette.signal : palette.reg;
-      ctx.lineWidth = (isFocused || isCompareAnchor ? 1.8 : 1.2) / zoom;
+      ctx.strokeStyle =
+        isFocused || isCompareAnchor
+          ? palette.signal
+          : lens === 'icp-match' && isHotIcp
+            ? palette.ok
+            : palette.reg;
+      ctx.lineWidth = (isFocused || isCompareAnchor || (lens === 'icp-match' && isHotIcp) ? 1.8 : 1.2) / zoom;
       ctx.stroke();
 
       // Outer Maturity Arc sweep (-PI/2 clockwise)
@@ -698,7 +950,7 @@ export function SignalTopologyCanvas({
           -Math.PI / 2,
           -Math.PI / 2 + (score / 100) * Math.PI * 2
         );
-        ctx.strokeStyle = palette.signal;
+        ctx.strokeStyle = lens === 'icp-match' && isHotIcp ? palette.ok : palette.signal;
         ctx.lineWidth = 1.8 / zoom;
         ctx.stroke();
       }
@@ -744,7 +996,47 @@ export function SignalTopologyCanvas({
       ctx.restore();
     }
 
-    ctx.restore(); // Exit world space -> back to screen CSS pixels
+    ctx.restore(); // Exit world space back to screen CSS pixels
+
+    // 6b. Subtle Live Resolver Carrier Pulses while isScanning (screen space, zero shadowBlur)
+    if (isScanningRef.current && !reducedMotionRef.current) {
+      const resolverLegs: Array<[[number, number], [number, number], string, number]> = [
+        [localPos, googlePos, palette.signal, 0],
+        [localPos, cfPos, palette.cat.ai, 0.5],
+      ];
+      for (const [startPt, endPt, color, phaseOffset] of resolverLegs) {
+        const cpx = (startPt[0] + endPt[0]) * 0.5;
+        const cpy = Math.min(startPt[1], endPt[1]) - 34;
+        ctx.save();
+        ctx.strokeStyle = color;
+        ctx.globalAlpha = 0.14;
+        ctx.lineWidth = 1;
+        ctx.setLineDash([3, 5]);
+        ctx.beginPath();
+        ctx.moveTo(startPt[0], startPt[1]);
+        ctx.quadraticCurveTo(cpx, cpy, endPt[0], endPt[1]);
+        ctx.stroke();
+
+        const pulseT = ((now * 0.00085) + phaseOffset) % 1;
+        const tailT = Math.max(0, pulseT - 0.12);
+        ctx.setLineDash([]);
+        ctx.globalAlpha = 0.78;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        for (let s = 0; s <= 5; s++) {
+          const tt = tailT + ((pulseT - tailT) * s) / 5;
+          const [px, py] = quadPoint(startPt[0], startPt[1], cpx, cpy, endPt[0], endPt[1], tt);
+          if (s === 0) ctx.moveTo(px, py);
+          else ctx.lineTo(px, py);
+        }
+        ctx.stroke();
+
+        const [hx, hy] = quadPoint(startPt[0], startPt[1], cpx, cpy, endPt[0], endPt[1], pulseT);
+        ctx.fillStyle = palette.inkPrimary;
+        ctx.fillRect(hx - 1.5, hy - 1.5, 3, 3);
+        ctx.restore();
+      }
+    }
 
     // 7. Live Animated DoH Packet Beams & Arrival Rings (Screen Space, ZERO blur halos)
     for (const beam of beamsRef.current) {
@@ -836,6 +1128,13 @@ export function SignalTopologyCanvas({
     // 8. Collision-Free Screen-Space Labels (2D AABB + node-body collision guard, crisp 1:1 px)
     const labelMarginX = 6;
     const labelMarginY = 5;
+    const hoverLensActive = Boolean(
+      hoveredIdRef.current &&
+        dragRef.current.mode === 'none' &&
+        width >= 420 &&
+        height >= 240 &&
+        nodeById.has(hoveredIdRef.current)
+    );
     const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [
       // Reserve HUD zones & resolver station zones so labels never bleed under HUD chrome
       { x1: 0, y1: 0, x2: width, y2: 64 },
@@ -844,6 +1143,19 @@ export function SignalTopologyCanvas({
       { x1: cfPos[0] - 36, y1: cfPos[1] - 12, x2: cfPos[0] + 36, y2: cfPos[1] + 24 },
       { x1: localPos[0] - 32, y1: localPos[1] - 12, x2: localPos[0] + 32, y2: localPos[1] + 24 },
     ];
+    if (hoverLensActive && hoveredIdRef.current) {
+      const hoveredNode = nodeById.get(hoveredIdRef.current);
+      if (hoveredNode) {
+        const [hx, hy] = worldToScreen(hoveredNode.x, hoveredNode.y);
+        const rect = computeHoverLensRect(hx, hy, hoveredNode.radius * zoom, width, height);
+        placedBoxes.push({
+          x1: rect.left - 8,
+          y1: rect.top - 8,
+          x2: rect.left + rect.width + 8,
+          y2: rect.top + rect.height + 8,
+        });
+      }
+    }
 
     // Precompute screen-space node circles so vendor labels never land on top of other nodes
     const screenNodes: Array<{ id: string; sx: number; sy: number; r: number }> = [];
@@ -971,6 +1283,9 @@ export function SignalTopologyCanvas({
       if (isIsolationActive && !connectedNodes.has(node.id)) continue;
 
       const isFocused = node.id === focusId;
+      if (!isVendorLensActive(node) && !isFocused) continue;
+      // Suppress duplicate canvas hover pill while floating DOM .obs-hover-lens is displayed
+      if (hoverLensActive && node.id === hoveredIdRef.current) continue;
       const isDirectNeighbor = isIsolationActive && connectedNodes.has(node.id);
       const [sx, sy] = worldToScreen(node.x, node.y);
       const overlapSuffix =
@@ -1146,10 +1461,27 @@ export function SignalTopologyCanvas({
     }
   }, [layoutMode, fitCameraToGraph, renderFrame, wakeLoop]);
 
-  // Repaint on visual state changes (hover, lock, activeHost, category filter, compare anchor)
+  // Repaint on visual state changes (hover, lock, activeHost, category filter, lens, playbook, compare anchor)
   useEffect(() => {
     renderFrame(performance.now());
-  }, [hoveredNodeId, lockedNodeId, activeHost, activeCategory, compareAnchorHost, renderFrame]);
+  }, [
+    hoveredNodeId,
+    lockedNodeId,
+    activeHost,
+    activeCategory,
+    activeLensMode,
+    effectivePlaybook,
+    icpMatchedVendorIds,
+    compareAnchorHost,
+    renderFrame,
+  ]);
+
+  // Wake animation loop immediately when live DoH scanning starts so carrier pulses animate cleanly
+  useEffect(() => {
+    if (isScanning) {
+      wakeLoop();
+    }
+  }, [isScanning, wakeLoop]);
 
   // Spawn real DoH packet beams from incoming DohPacketTrace events
   useEffect(() => {
@@ -1254,6 +1586,7 @@ export function SignalTopologyCanvas({
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     sizeRef.current = { width, height, dpr };
+    setStageWidth((prev) => (Math.abs(prev - width) >= 8 ? width : prev));
     canvas.width = Math.round(width * dpr);
     canvas.height = Math.round(height * dpr);
 
@@ -1463,7 +1796,10 @@ export function SignalTopologyCanvas({
 
     if (drag.mode === 'node' && drag.nodeId) {
       const dist = Math.hypot(sx - drag.startX, sy - drag.startY);
-      if (dist > 4) drag.moved = true;
+      if (dist > 4) {
+        drag.moved = true;
+        setIsDraggingCanvas(true);
+      }
       const node = modelRef.current.nodes.find((n) => n.id === drag.nodeId);
       if (node && drag.moved) {
         const [wx, wy] = screenToWorld(sx, sy);
@@ -1483,7 +1819,10 @@ export function SignalTopologyCanvas({
     if (drag.mode === 'pan') {
       const dx = sx - drag.startX;
       const dy = sy - drag.startY;
-      if (Math.hypot(dx, dy) > 4) drag.moved = true;
+      if (Math.hypot(dx, dy) > 4) {
+        drag.moved = true;
+        setIsDraggingCanvas(true);
+      }
       cameraRef.current.panX = drag.panStartX + dx;
       cameraRef.current.panY = drag.panStartY + dy;
       renderFrame(performance.now());
@@ -1491,7 +1830,7 @@ export function SignalTopologyCanvas({
     }
 
     const hit = hitTestNode(sx, sy, event.pointerType === 'touch');
-    const nextId = hit?.id ?? null;
+    const nextId = hit && event.pointerType !== 'touch' ? hit.id : null;
     if (nextId !== hoveredIdRef.current) {
       setHoveredNodeId(nextId);
     }
@@ -1516,6 +1855,7 @@ export function SignalTopologyCanvas({
       panStartY: 0,
       moved: false,
     };
+    setIsDraggingCanvas(false);
 
     if (!wasClick) return;
 
@@ -1617,8 +1957,155 @@ export function SignalTopologyCanvas({
     return null;
   }, [hoveredNodeId, lockedNodeId, results]);
 
+  // Viewport-clamped floating Hover Telemetry Lens (tracks zoom, zero HUD collision, zero overflow)
+  const hoverTelemetry = useMemo(() => {
+    if (!hoveredNodeId || isDraggingCanvas) return null;
+    const { width, height } = sizeRef.current;
+    if (width < 420 || height < 240) return null;
+
+    const model = modelRef.current;
+    const node = model.nodes.find((n) => n.id === hoveredNodeId);
+    if (!node) return null;
+
+    const [anchorX, anchorY] = worldToScreen(node.x, node.y);
+    const { left, top } = computeHoverLensRect(
+      anchorX,
+      anchorY,
+      node.radius * cameraRef.current.zoom,
+      width,
+      height
+    );
+
+    if (node.kind === 'vendor') {
+      const spec = getVendorSpec(node.label);
+      const cat = (node.category ?? spec?.category ?? 'workspace') as Category;
+      const matchingEdges = model.edges.filter((e) => e.targetId === node.id);
+      const recordTypeSet = new Set<string>();
+      for (const edge of matchingEdges) {
+        for (const rt of edge.recordTypes) recordTypeSet.add(rt);
+      }
+      const recordTypes =
+        recordTypeSet.size > 0
+          ? Array.from(recordTypeSet)
+          : spec?.recordTypes ?? ['TXT'];
+      const totalAccounts = Math.max(1, model.accountIds.length);
+      const estTier = spec ? formatUsdFloorRange(spec.estAnnualTierUsd) : '—';
+      const isPartial = (node.extensionVisible ?? spec?.extensionVisible) === 'partial';
+      const note =
+        activeLensMode === 'icp-match' && spec
+          ? effectivePlaybook.mode === 'sell-against'
+            ? spec.displacementCue
+            : spec.coSellCue
+          : spec?.whyHiddenFromExtensions ?? matchingEdges[0]?.excerpt ?? '';
+
+      return {
+        kind: 'vendor' as const,
+        left,
+        top,
+        name: node.label,
+        category: cat,
+        categoryLabel: CATEGORY_META[cat].label,
+        recordTypes: recordTypes.join(' / '),
+        isPartial,
+        overlapCount: matchingEdges.length,
+        totalAccounts,
+        estTier,
+        note,
+      };
+    }
+
+    if (node.kind === 'account' && node.host) {
+      const scanRes = results.find((r) => (r.normalizedHost || r.host) === node.host);
+      if (!scanRes) return null;
+      const vendors = getDetectedVendors(scanRes);
+      const extStats = getVendorExtensionStats(scanRes);
+      const spfAudit = auditSpfRecord(scanRes);
+      const icp = icpAnalytics.assessmentsByHost.get(node.host) ?? evaluateAccountIcp(scanRes, effectivePlaybook);
+      return {
+        kind: 'account' as const,
+        left,
+        top,
+        host: node.host,
+        vendorCount: vendors.length,
+        blindSpotPct: extStats.blindSpotPct,
+        blindSpotCount: extStats.blindSpotCount,
+        coreTotal: extStats.total,
+        dmarc: scanRes.dmarcPolicy ?? 'No DMARC',
+        spfSummary: `SPF ${spfAudit.lookupCount}/10 (${spfAudit.status})`,
+        tier: icp.priorityTier,
+        fitScore: icp.fitScore,
+        estFloor: formatUsdFloorRange(icp.estAnnualFootprintUsd),
+      };
+    }
+
+    return null;
+  }, [
+    hoveredNodeId,
+    isDraggingCanvas,
+    zoomPct,
+    stageWidth,
+    results,
+    activeLensMode,
+    effectivePlaybook,
+    icpAnalytics.assessmentsByHost,
+    worldToScreen,
+  ]);
+
+  const isCompactHud = stageWidth < 1040;
+  const fullStatusTitle = isScanning
+    ? 'Live DoH Resolving'
+    : isSnapshot
+      ? snapshotDateLabel
+        ? `Verified Snapshot · ${snapshotDateLabel}`
+        : 'Verified Snapshot'
+      : 'Live DoH Verified';
+  const statusPillLabel = isScanning
+    ? 'Live DoH'
+    : isSnapshot
+      ? 'Snapshot'
+      : 'Live DoH';
+  const extraVerifyCount = Math.max(0, graphSummary.vendorCount - graphSummary.batchCoreCount);
+
   return (
     <div className="obs-stage" aria-label="Interactive DNS Signal Topology Observatory">
+      {/* Stage Extension Blind-Spot % Telemetry Strip */}
+      {blindSpotSummary.total > 0 && (
+        <div className="obs-xray-strip" aria-label="Extension blind-spot telemetry readout">
+          <div className="obs-xray-metric">
+            <span style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'baseline', gap: '8px' }}>
+              <span className="obs-blindspot-pct">{blindSpotSummary.blindSpotPct}%</span>
+              <span style={{ color: 'var(--bts-ink-primary)', fontWeight: 500 }}>
+                invisible to browser extensions
+              </span>
+              <span className="obs-blindspot-badge">
+                {blindSpotSummary.blindSpotCount}/{blindSpotSummary.total} DNS-only
+              </span>
+            </span>
+            <span className="bts-mono bts-muted" style={{ fontSize: '0.72rem' }}>
+              {blindSpotSummary.scopeText}
+              {isSnapshot && snapshotDateLabel ? ` · ${snapshotDateLabel}` : ''}
+            </span>
+          </div>
+
+          <div className="obs-blindspot-meter">
+            <div className="obs-blindspot-track" aria-hidden="true">
+              <div
+                className="obs-blindspot-fill"
+                style={{ ['--pct' as string]: (blindSpotSummary.blindSpotPct / 100).toFixed(4) }}
+              />
+              <div
+                className="obs-blindspot-fill is-partial"
+                style={{ ['--pct' as string]: (blindSpotSummary.partialPct / 100).toFixed(4) }}
+              />
+            </div>
+            <div className="obs-blindspot-legend">
+              <span>DNS-Only ({blindSpotSummary.blindSpotCount})</span>
+              <span>Partial DOM/Script ({blindSpotSummary.partialCount})</span>
+            </div>
+          </div>
+        </div>
+      )}
+
       <div ref={stageRef} className="obs-stage-canvas">
         <canvas
           ref={canvasRef}
@@ -1634,10 +2121,100 @@ export function SignalTopologyCanvas({
           onDoubleClick={handleDoubleClick}
         />
 
-        {/* Top Floating HUD */}
+        {/* Viewport-Clamped Hover Telemetry Lens */}
+        {hoverTelemetry && (
+          <div
+            className="obs-hover-lens"
+            role="status"
+            aria-live="polite"
+            style={{
+              left: `${Math.round(hoverTelemetry.left)}px`,
+              top: `${Math.round(hoverTelemetry.top)}px`,
+              width: '264px',
+            }}
+          >
+            {hoverTelemetry.kind === 'vendor' ? (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                  }}
+                >
+                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                    <span className="bts-cat-dot" data-cat={hoverTelemetry.category} aria-hidden="true" />
+                    <strong className="bts-truncate">{hoverTelemetry.name}</strong>
+                  </span>
+                  <span
+                    className={
+                      hoverTelemetry.isPartial ? 'bts-badge bts-mono' : 'obs-blindspot-badge'
+                    }
+                  >
+                    {hoverTelemetry.isPartial ? 'Partial DOM' : 'Hidden from extensions'}
+                  </span>
+                </div>
+                <small>
+                  {hoverTelemetry.categoryLabel} · {hoverTelemetry.recordTypes}
+                </small>
+                <small>
+                  Seen in {hoverTelemetry.overlapCount}/{hoverTelemetry.totalAccounts}{' '}
+                  {hoverTelemetry.totalAccounts === 1 ? 'account' : 'accounts'} · Est.{' '}
+                  {hoverTelemetry.estTier}
+                </small>
+                {hoverTelemetry.note && (
+                  <span
+                    style={{
+                      fontSize: '0.71rem',
+                      color: 'var(--bts-ink-secondary)',
+                      display: '-webkit-box',
+                      WebkitLineClamp: 2,
+                      WebkitBoxOrient: 'vertical',
+                      overflow: 'hidden',
+                    }}
+                  >
+                    {hoverTelemetry.note}
+                  </span>
+                )}
+              </>
+            ) : (
+              <>
+                <div
+                  style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'space-between',
+                    gap: '6px',
+                  }}
+                >
+                  <strong className="bts-truncate">{hoverTelemetry.host}</strong>
+                  <span className="obs-blindspot-badge">
+                    {hoverTelemetry.blindSpotPct}% DNS-only
+                  </span>
+                </div>
+                <small>
+                  {hoverTelemetry.vendorCount} vendors · {hoverTelemetry.dmarc} · {hoverTelemetry.spfSummary}
+                </small>
+                <small>
+                  ICP {hoverTelemetry.tier} ({hoverTelemetry.fitScore}/100) · Est.{' '}
+                  {hoverTelemetry.estFloor}
+                </small>
+                <small style={{ color: 'var(--bts-signal-bright)' }}>
+                  {hoverTelemetry.blindSpotCount}/{hoverTelemetry.coreTotal} hidden from extensions · Click to inspect
+                </small>
+              </>
+            )}
+          </div>
+        )}
+
+        {/* Top Floating HUD (Single-Row Guaranteed at 1280px & 1440px) */}
         <div className="obs-hud-top">
           <div className="obs-hud-group">
-            <div className="obs-hud-pill">
+            <div
+              className="obs-hud-pill bts-mono"
+              title={`${fullStatusTitle} · ${graphSummary.accountCount} accounts · ${graphSummary.batchCoreCount} core vendors${extraVerifyCount > 0 ? ` (+${extraVerifyCount} site verification)` : ''}`}
+            >
               <span
                 className={`bts-status-dot ${
                   isScanning ? 'is-warn' : isSnapshot ? 'is-warn' : 'is-ok'
@@ -1645,18 +2222,12 @@ export function SignalTopologyCanvas({
                 aria-hidden="true"
               />
               <span style={{ fontWeight: 500, color: 'var(--bts-ink-primary)' }}>
-                {isScanning
-                  ? 'Live DoH Resolving'
-                  : isSnapshot
-                    ? `Verified Snapshot${snapshotDateLabel ? ` · ${snapshotDateLabel}` : ''}`
-                    : 'Live DoH Verified'}
+                {statusPillLabel}
               </span>
-            </div>
-
-            <div className="obs-hud-pill bts-mono">
-              <span>{graphSummary.accountCount} accounts</span>
               <span className="bts-subtle">·</span>
-              <span>{graphSummary.vendorCount} vendors</span>
+              <span>{graphSummary.accountCount} acc</span>
+              <span className="bts-subtle">·</span>
+              <span>{graphSummary.batchCoreCount} core</span>
             </div>
 
             <button
@@ -1667,11 +2238,40 @@ export function SignalTopologyCanvas({
               style={{ pointerEvents: 'auto' }}
             >
               <RefreshCw size={12} aria-hidden="true" />
-              <span>Live Re-Scan</span>
+              <span>{isCompactHud ? 'Re-Scan' : 'Live Re-Scan'}</span>
             </button>
           </div>
 
           <div className="obs-hud-group">
+            <div className="obs-canvas-lens" role="group" aria-label="Canvas visibility lens">
+              <button
+                type="button"
+                className={`obs-canvas-lens-btn${activeLensMode === 'all' ? ' is-active' : ''}`}
+                aria-pressed={activeLensMode === 'all'}
+                onClick={() => setLensFilter('all')}
+              >
+                All signals
+              </button>
+              <button
+                type="button"
+                className={`obs-canvas-lens-btn${activeLensMode === 'blind-spot' ? ' is-active' : ''}`}
+                aria-pressed={activeLensMode === 'blind-spot'}
+                onClick={() => setLensFilter('blind-spot')}
+                title="Dim partial DOM/script vendors to 18% and illuminate DNS-only blind-spot signals"
+              >
+                Blind-spot only
+              </button>
+              <button
+                type="button"
+                className={`obs-canvas-lens-btn${activeLensMode === 'icp-match' ? ' is-active' : ''}`}
+                aria-pressed={activeLensMode === 'icp-match'}
+                onClick={() => setLensFilter('icp-match')}
+                title={`Illuminate vendors and Hot accounts matching ${effectivePlaybook.name}`}
+              >
+                ICP matches
+              </button>
+            </div>
+
             <div className="bts-segmented" role="tablist" aria-label="Topology graph layout">
               <button
                 type="button"
@@ -1680,7 +2280,7 @@ export function SignalTopologyCanvas({
                 className={`bts-segmented-btn${layoutMode === 'bipartite-force' ? ' is-active' : ''}`}
                 onClick={() => setLayoutMode('bipartite-force')}
               >
-                Topology Force
+                {isCompactHud ? 'Force' : 'Topology Force'}
               </button>
               <button
                 type="button"
@@ -1689,7 +2289,7 @@ export function SignalTopologyCanvas({
                 className={`bts-segmented-btn${layoutMode === 'category-orbit' ? ' is-active' : ''}`}
                 onClick={() => setLayoutMode('category-orbit')}
               >
-                Category Rings
+                {isCompactHud ? 'Rings' : 'Category Rings'}
               </button>
             </div>
 

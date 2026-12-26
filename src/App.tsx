@@ -27,7 +27,11 @@ import {
   triggerCsvDownload,
   UNSUPPORTED_FILE_ERROR,
 } from './engine/csvParser';
-import { inspectBatchHosts, normalizeDomain } from './engine/domainSignals';
+import {
+  inspectBatchHosts,
+  isValidDomain,
+  normalizeDomain,
+} from './engine/domainSignals';
 import { getPresetById } from './engine/presets';
 import {
   isAudioTelemetryEnabled,
@@ -48,6 +52,17 @@ import {
   listSavedSnapshots,
   saveSnapshot,
 } from './engine/snapshotStore';
+import { BUILTIN_ICP_PLAYBOOKS, getPlaybookById } from './engine/icpPlaybooks';
+import { getVendorSpec } from './engine/vendorCatalog';
+import {
+  acknowledgeAllDriftEvents,
+  acknowledgeDriftEvent,
+  addToWatchlist,
+  isHostWatched,
+  loadWatchlistState,
+  reconcileWatchlistBatch,
+  removeFromWatchlist,
+} from './engine/watchlistStore';
 import type {
   BatchProgress,
   BatchRow,
@@ -55,16 +70,22 @@ import type {
   DnsRecordType,
   DohPacketTrace,
   DomainScanResult,
+  IcpPlaybook,
   ParsedSheet,
   PresetBatch,
   SavedSnapshot,
   StackComparison,
   ThemeMode,
+  TopologyLensMode,
   ViewMode,
+  WatchlistState,
 } from './engine/types';
 
 const CsvStudioPage = lazy(() =>
   import('./pages/CsvStudioPage').then((m) => ({ default: m.CsvStudioPage }))
+);
+const CompareArenaPage = lazy(() =>
+  import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
 const PricingPage = lazy(() =>
   import('./pages/PricingPage').then((m) => ({ default: m.PricingPage }))
@@ -91,6 +112,10 @@ const SpecimenAtlas = lazy(() =>
 type CanonicalPath =
   | '/'
   | '/csv-tech-stack-checker/'
+  | '/compare/'
+  | '/builtwith-alternative/'
+  | '/wappalyzer-alternative/'
+  | '/vs-runsonwhat/'
   | '/pricing/'
   | '/about/'
   | '/contact/'
@@ -103,8 +128,12 @@ type CanonicalPath =
 const FREE_BATCH_LIMIT = 10;
 
 const PAGE_TITLES: Record<CanonicalPath, string> = {
-  '/': 'BulkTechStack — DNS Signal Observatory',
+  '/': 'BulkTechStack — Live DNS Tech Stack Observatory',
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
+  '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
+  '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
+  '/wappalyzer-alternative/': 'Wappalyzer Alternative for Back-Office SaaS — BulkTechStack',
+  '/vs-runsonwhat/': 'BulkTechStack vs RunsOnWhat — DNS Observatory Comparison',
   '/pricing/': 'Pricing — BulkTechStack',
   '/about/': 'Methodology & Signal Integrity — BulkTechStack',
   '/contact/': 'Contact — BulkTechStack',
@@ -113,6 +142,30 @@ const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/refunds/': 'Refund Policy — BulkTechStack',
   '/cookies/': 'Cookie Notice — BulkTechStack',
   '/404': 'Page Not Found — BulkTechStack',
+};
+
+const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
+  '/': 'Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser. Fingerprint 134 B2B vendors with zero server storage.',
+  '/csv-tech-stack-checker/':
+    'Enrich CRM CSV exports locally in your browser via RFC 8484 DoH with lossless Account ID preservation and duplicate host deduplication.',
+  '/compare/':
+    'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
+  '/builtwith-alternative/':
+    'Transparent BuiltWith alternative for RevOps: live RFC 8484 DNS records, lossless CRM CSV rejoin, 134 B2B vendor fingerprints, and zero server storage.',
+  '/wappalyzer-alternative/':
+    'See the back-office AI, IAM, and security stack browser extensions miss via live authoritative MX, TXT, NS, CAA, and DMARC lookups.',
+  '/vs-runsonwhat/':
+    'Compare BulkTechStack vs RunsOnWhat: bulk CRM CSV enrichment, 134 MIT-clean rules, RFC 7208 SPF audits, ICP scoring, and Clay/Claude export.',
+  '/pricing/':
+    'Free live DNS Observatory in your browser today with transparent planned territory tiers and zero server storage.',
+  '/about/':
+    'RFC 8484 hedged DoH transport, CAA PKI resolution, opt-in subdomain CNAME probes, RFC 7208 SPF audits, and 2-check anti-flake watchlist.',
+  '/contact/': 'Reach the BulkTechStack team for DNS signal reports, CSV workflow questions, or launch notices.',
+  '/privacy/': 'Zero server domain storage: all CSV parsing and DNS enrichment run strictly in browser memory.',
+  '/terms/': 'Terms of Service for BulkTechStack browser-local DNS inspection and intelligence exports.',
+  '/refunds/': 'Clear refund commitments for BulkTechStack CSV Packs and territory plans.',
+  '/cookies/': 'BulkTechStack sets zero tracking or advertising cookies.',
+  '/404': 'The requested BulkTechStack observatory route does not exist.',
 };
 
 function getScrollBehavior(): ScrollBehavior {
@@ -145,6 +198,18 @@ function normalizeRoutePath(rawPath: string): { path: CanonicalPath; hash: strin
   }
   if (clean === '/csv-tech-stack-checker' || clean === '/csv-studio') {
     return { path: '/csv-tech-stack-checker/', hash, search };
+  }
+  if (clean === '/compare' || clean === '/alternatives') {
+    return { path: '/compare/', hash, search };
+  }
+  if (clean === '/builtwith-alternative' || clean === '/vs-builtwith') {
+    return { path: '/builtwith-alternative/', hash, search };
+  }
+  if (clean === '/wappalyzer-alternative' || clean === '/vs-wappalyzer') {
+    return { path: '/wappalyzer-alternative/', hash, search };
+  }
+  if (clean === '/vs-runsonwhat' || clean === '/runsonwhat-alternative') {
+    return { path: '/vs-runsonwhat/', hash, search };
   }
   if (clean === '/pricing') {
     return { path: '/pricing/', hash, search };
@@ -226,6 +291,31 @@ function isEditableElement(target: EventTarget | null): boolean {
   return tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT';
 }
 
+async function copyTextSafe(text: string): Promise<boolean> {
+  try {
+    if (navigator.clipboard && typeof navigator.clipboard.writeText === 'function') {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+  } catch {
+    // fallback below
+  }
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 function RouteFallback() {
   return (
     <div className="bts-container-wide" style={{ paddingBlock: '36px' }} aria-busy="true">
@@ -265,7 +355,7 @@ export default function App() {
   const [error, setError] = useState<string | null>(null);
   const [notice, setNotice] = useState<string | null>(null);
 
-  // Synchronized Workbench / Observatory / Atlas / Palette UI state
+  // Synchronized v3 Observatory / Workbench / Atlas / Palette UI state
   const [viewMode, setViewMode] = useState<ViewMode>('table');
   const [inspectedHost, setInspectedHost] = useState<string | null>(null);
   const [inspectedRecordType, setInspectedRecordType] = useState<DnsRecordType | 'ALL'>('ALL');
@@ -273,6 +363,15 @@ export default function App() {
   const [activeCategory, setActiveCategory] = useState<Category | 'all'>('all');
   const [selectedAtlasVendor, setSelectedAtlasVendor] = useState<string | null>(null);
   const [commandOpen, setCommandOpen] = useState<boolean>(false);
+
+  // v3 Capabilities: Deep Subdomain Probes, ICP Playbooks, Canvas Lens, Share URL, Watchlist
+  const [deepSubdomains, setDeepSubdomains] = useState<boolean>(false);
+  const [shareUrlCopied, setShareUrlCopied] = useState<boolean>(false);
+  const [activePlaybook, setActivePlaybook] = useState<IcpPlaybook | null>(
+    () => BUILTIN_ICP_PLAYBOOKS[0]
+  );
+  const [lensMode, setLensMode] = useState<TopologyLensMode>('all');
+  const [watchlistState, setWatchlistState] = useState<WatchlistState>(() => loadWatchlistState());
 
   // Local snapshot history & diffing
   const [snapshots, setSnapshots] = useState<SavedSnapshot[]>(() => listSavedSnapshots());
@@ -287,12 +386,14 @@ export default function App() {
     initialMode: 'account' | 'compare';
   }>({ open: false, target: null, comparison: null, initialMode: 'account' });
 
-  // Scan cancellation + RAF-coalesced streaming refs
+  // Scan cancellation + RAF-coalesced streaming + one-shot URL hydration refs
   const abortRef = useRef<AbortController | null>(null);
   const rafFlushRef = useRef<number | null>(null);
   const pendingResultsRef = useRef<Record<string, DomainScanResult>>({ ...VERIFIED_SNAPSHOT_RESULTS });
   const pendingTracesMapRef = useRef<Map<string, DohPacketTrace>>(new Map());
   const pendingProgressRef = useRef<BatchProgress | null>(null);
+  const didHydrateUrlRef = useRef<boolean>(false);
+  const shareTimerRef = useRef<number | null>(null);
 
   // Sync theme to document root + meta theme-color + localStorage
   useEffect(() => {
@@ -310,12 +411,16 @@ export default function App() {
     }
   }, [theme]);
 
-  // Sync document title on route change
+  // Sync document title & meta description on route change
   useEffect(() => {
     document.title = PAGE_TITLES[route.path] ?? PAGE_TITLES['/'];
+    const descMeta = document.querySelector('meta[name="description"]');
+    if (descMeta) {
+      descMeta.setAttribute('content', PAGE_DESCRIPTIONS[route.path] ?? PAGE_DESCRIPTIONS['/']);
+    }
   }, [route.path]);
 
-  // Cleanup any in-flight scan or RAF flush on unmount
+  // Cleanup any in-flight scan or timers on unmount
   useEffect(() => {
     return () => {
       if (abortRef.current) {
@@ -323,6 +428,9 @@ export default function App() {
       }
       if (rafFlushRef.current !== null) {
         window.cancelAnimationFrame(rafFlushRef.current);
+      }
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
       }
     };
   }, []);
@@ -380,6 +488,10 @@ export default function App() {
     });
   }, []);
 
+  const toggleDeepSubdomains = useCallback(() => {
+    setDeepSubdomains((prev) => !prev);
+  }, []);
+
   // Active sheet passed into IntelligenceWorkbench & CSV Studio
   const activeSheet = useMemo<ParsedSheet>(() => {
     if (sheet && !sheet.error) return sheet;
@@ -391,6 +503,20 @@ export default function App() {
   }, [sheet, isSnapshot, domainsText]);
 
   const scanResultsList = useMemo<DomainScanResult[]>(() => Object.values(results), [results]);
+
+  const icpMatchedVendorIds = useMemo<Set<string>>(() => {
+    const set = new Set<string>();
+    if (!activePlaybook) return set;
+    for (const name of activePlaybook.targetVendors) {
+      set.add(name);
+      set.add(name.toLowerCase());
+      const spec = getVendorSpec(name);
+      if (spec) {
+        set.add(spec.id);
+      }
+    }
+    return set;
+  }, [activePlaybook]);
 
   const resolverTelemetry = useMemo<{
     label: string;
@@ -455,6 +581,7 @@ export default function App() {
       options: {
         mergeWithExisting: boolean;
         forceRefresh?: boolean;
+        deepOverride?: boolean;
         sourceName: string;
         snapshotLabel?: string;
         diffBaseline?: SavedSnapshot | null;
@@ -472,6 +599,7 @@ export default function App() {
 
       const controller = new AbortController();
       abortRef.current = controller;
+      const useDeep = options.deepOverride ?? deepSubdomains;
 
       setBusy(true);
       setError(null);
@@ -511,6 +639,7 @@ export default function App() {
           staggerMs: 50,
           signal: controller.signal,
           forceRefresh: options.forceRefresh ?? false,
+          deepSubdomainScan: useDeep,
           onRecordUpdate: (trace) => {
             if (controller.signal.aborted) return;
             pendingTracesMapRef.current.set(trace.id, trace);
@@ -555,6 +684,9 @@ export default function App() {
               results: finalResults,
             });
             setSnapshots(listSavedSnapshots());
+
+            const reconciled = reconcileWatchlistBatch(finalResults);
+            setWatchlistState(reconciled.state);
           }
 
           if (options.diffBaseline) {
@@ -579,11 +711,11 @@ export default function App() {
         }
       }
     },
-    [flushStreamImmediately, results, scheduleStreamFlush, traces]
+    [deepSubdomains, flushStreamImmediately, results, scheduleStreamFlush, traces]
   );
 
   const executeScanForSheet = useCallback(
-    async (targetSheet: ParsedSheet, forceRefresh = false) => {
+    async (targetSheet: ParsedSheet, forceRefresh = false, deepOverride?: boolean) => {
       if (targetSheet.uniqueHosts.length === 0) {
         setError('Enter at least one valid domain such as stripe.com.');
         return;
@@ -602,6 +734,7 @@ export default function App() {
       await runLiveHosts(hostsToRun, {
         mergeWithExisting: false,
         forceRefresh,
+        deepOverride,
         sourceName: targetSheet.sourceName,
         remainingDeferred: remaining,
         customNotice: statusNote,
@@ -609,6 +742,84 @@ export default function App() {
     },
     [runLiveHosts]
   );
+
+  // One-shot Shareable URL Hydration (?scan=stripe.com,linear.app&deep=1&playbook=...&view=...)
+  useEffect(() => {
+    if (didHydrateUrlRef.current) return;
+    didHydrateUrlRef.current = true;
+
+    const search = window.location.search;
+    if (!search) return;
+
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(search);
+    } catch {
+      return;
+    }
+
+    const viewParam = params.get('view');
+    if (
+      viewParam === 'table' ||
+      viewParam === 'heatmap' ||
+      viewParam === 'compare' ||
+      viewParam === 'diff' ||
+      viewParam === 'watchlist'
+    ) {
+      setViewMode(viewParam);
+    }
+
+    const playbookParam = params.get('playbook');
+    if (playbookParam) {
+      const matched = BUILTIN_ICP_PLAYBOOKS.find((p) => p.id === playbookParam);
+      if (matched) {
+        setActivePlaybook(matched);
+      }
+    }
+
+    const deepParam = params.get('deep');
+    const parsedDeep = deepParam === '1' || deepParam === 'true';
+    if (parsedDeep) {
+      setDeepSubdomains(true);
+    }
+
+    const rawScan = params.get('scan') ?? params.get('d');
+    if (!rawScan) return;
+
+    const tokens = rawScan
+      .split(/[,\s]+/)
+      .map((item) => item.trim())
+      .filter(Boolean);
+
+    const uniqueValid: string[] = [];
+    const seen = new Set<string>();
+    for (const token of tokens) {
+      const normalized = normalizeDomain(token);
+      if (normalized && isValidDomain(normalized) && !seen.has(normalized)) {
+        seen.add(normalized);
+        uniqueValid.push(normalized);
+        if (uniqueValid.length >= FREE_BATCH_LIMIT) break;
+      }
+    }
+
+    if (uniqueValid.length === 0) {
+      setError('Shared scan URL contained no valid domain hostnames.');
+      return;
+    }
+
+    setCsvRawText(null);
+    setSheet(null);
+    setSelectedColumn('Domain');
+    setActivePresetId(null);
+    setDomainsText(uniqueValid.join('\n'));
+    if (uniqueValid.length === 1) {
+      setInspectedHost(uniqueValid[0]);
+      setInspectedRecordType('ALL');
+    }
+
+    const parsed = parseDomainListText(uniqueValid.join('\n'), 'shared-url');
+    void executeScanForSheet(parsed, true, parsedDeep);
+  }, [executeScanForSheet]);
 
   const handleStopScan = useCallback(() => {
     if (abortRef.current) {
@@ -644,6 +855,21 @@ export default function App() {
         forceRefresh: true,
         sourceName: activeSheet.sourceName || 'retry-batch',
         customNotice: `Retrying ${uniqueFailed.length} failed host${uniqueFailed.length === 1 ? '' : 's'} via hedged DoH...`,
+      });
+    },
+    [activeSheet.sourceName, runLiveHosts]
+  );
+
+  const handleProbeSubdomains = useCallback(
+    (host: string) => {
+      const clean = normalizeDomain(host);
+      if (!clean) return;
+      void runLiveHosts([clean], {
+        mergeWithExisting: true,
+        forceRefresh: true,
+        deepOverride: true,
+        sourceName: activeSheet.sourceName || 'subdomain-probe',
+        customNotice: `Probing help., status., docs., and careers. CNAMEs for ${clean}...`,
       });
     },
     [activeSheet.sourceName, runLiveHosts]
@@ -687,6 +913,132 @@ export default function App() {
     },
     [executeScanForSheet, navigate, route.path]
   );
+
+  const handleLaunchXRayBatch = useCallback(
+    (domains: string[]) => {
+      const cleanHosts = Array.from(
+        new Set(domains.map(normalizeDomain).filter((h) => h && isValidDomain(h)))
+      ).slice(0, FREE_BATCH_LIMIT);
+      if (cleanHosts.length === 0) {
+        navigate('/');
+        return;
+      }
+      setCsvRawText(null);
+      setSheet(null);
+      setSelectedColumn('Domain');
+      setActivePresetId(null);
+      setDomainsText(cleanHosts.join('\n'));
+      setInspectedHost(null);
+      navigate('/');
+      const parsed = parseDomainListText(cleanHosts.join('\n'), 'xray-batch');
+      void executeScanForSheet(parsed, true);
+    },
+    [executeScanForSheet, navigate]
+  );
+
+  const handleCopyShareUrl = useCallback(async () => {
+    const hosts = (
+      activeSheet.uniqueHosts.length > 0 ? activeSheet.uniqueHosts : Object.keys(results)
+    ).slice(0, FREE_BATCH_LIMIT);
+    const url = new URL('/', window.location.origin);
+    if (hosts.length > 0) {
+      url.searchParams.set('scan', hosts.join(','));
+    }
+    if (deepSubdomains) {
+      url.searchParams.set('deep', '1');
+    }
+    if (activePlaybook && !activePlaybook.isCustom && activePlaybook.id !== BUILTIN_ICP_PLAYBOOKS[0].id) {
+      url.searchParams.set('playbook', activePlaybook.id);
+    }
+    const shareString = url.toString();
+    if (route.path === '/' || route.path === '/csv-tech-stack-checker/') {
+      window.history.replaceState({}, '', `${route.path}${url.search}${route.hash}`);
+    }
+    const ok = await copyTextSafe(shareString);
+    if (ok) {
+      setShareUrlCopied(true);
+      setNotice(`Shareable scan URL copied (${hosts.length} host${hosts.length === 1 ? '' : 's'}).`);
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+      shareTimerRef.current = window.setTimeout(() => setShareUrlCopied(false), 2000);
+    }
+  }, [activePlaybook, activeSheet.uniqueHosts, deepSubdomains, results, route.hash, route.path]);
+
+  // Persistent Watchlist Handlers
+  const handleToggleWatchHost = useCallback(
+    (host: string) => {
+      const clean = normalizeDomain(host);
+      if (!clean) return;
+      const next = isHostWatched(clean)
+        ? removeFromWatchlist(clean)
+        : addToWatchlist(clean, results[clean]);
+      setWatchlistState(next);
+    },
+    [results]
+  );
+
+  const handleRemoveWatchedHost = useCallback((host: string) => {
+    const clean = normalizeDomain(host);
+    if (!clean) return;
+    setWatchlistState(removeFromWatchlist(clean));
+  }, []);
+
+  const handleAcknowledgeDrift = useCallback((eventId?: string) => {
+    const next = eventId ? acknowledgeDriftEvent(eventId) : acknowledgeAllDriftEvents();
+    setWatchlistState(next);
+  }, []);
+
+  const handleResweepWatchlist = useCallback(
+    (hosts: string[]) => {
+      const unique = Array.from(new Set(hosts.map(normalizeDomain).filter(Boolean))).slice(
+        0,
+        FREE_BATCH_LIMIT
+      );
+      if (unique.length === 0) return;
+      void runLiveHosts(unique, {
+        mergeWithExisting: true,
+        forceRefresh: true,
+        sourceName: 'watchlist-sweep',
+        customNotice: `Re-sweeping ${unique.length} watched host${unique.length === 1 ? '' : 's'} with 2-check anti-flake reconciliation...`,
+      });
+    },
+    [runLiveHosts]
+  );
+
+  // CommandPalette AI Bridge Quick Actions (dynamic import keeps index.js lean)
+  const handleCopyClayJson = useCallback(async () => {
+    const { buildBatchClayJson } = await import('./engine/aiBridge');
+    const json = buildBatchClayJson(activeSheet, results, activePlaybook);
+    const ok = await copyTextSafe(json);
+    if (ok) {
+      setNotice('Copied Clay-ready JSON payload to clipboard.');
+    }
+  }, [activePlaybook, activeSheet, results]);
+
+  const handleCopyLlmPrompt = useCallback(async () => {
+    const target =
+      (inspectedHost ? results[inspectedHost] : undefined) ?? scanResultsList[0] ?? null;
+    if (!target) return;
+    const { buildZeroHallucinationPrompt } = await import('./engine/aiBridge');
+    const built = buildZeroHallucinationPrompt(target, {
+      persona: 'revops',
+      channel: 'cold-email',
+      playbook: activePlaybook,
+    });
+    const ok = await copyTextSafe(built.promptText);
+    if (ok) {
+      setNotice(`Copied zero-hallucination LLM prompt for ${target.normalizedHost} (${built.factCount} DNS facts).`);
+    }
+  }, [activePlaybook, inspectedHost, results, scanResultsList]);
+
+  const handleSelectPlaybookById = useCallback((playbookId: string | null) => {
+    if (!playbookId) {
+      setActivePlaybook(null);
+      return;
+    }
+    setActivePlaybook(getPlaybookById(playbookId));
+  }, []);
 
   const handleDomainsTextChange = useCallback(
     (value: string) => {
@@ -962,7 +1314,7 @@ export default function App() {
     [navigate, route.path]
   );
 
-  // Global keyboard shortcuts: ⌘K / Ctrl+K, 1–4 workbench modes, T theme, E export CSV, Esc
+  // Global keyboard shortcuts: ⌘K / Ctrl+K, 1–5 workbench modes (incl. Watchlist), T theme, E export CSV, Esc
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
       const key = event.key.toLowerCase();
@@ -1014,6 +1366,8 @@ export default function App() {
           setViewMode('compare');
         } else if (event.key === '4') {
           setViewMode('diff');
+        } else if (event.key === '5') {
+          setViewMode('watchlist');
         }
       }
     };
@@ -1031,6 +1385,16 @@ export default function App() {
   ]);
 
   const hasResults = scanResultsList.length > 0;
+  const compareFocusTab =
+    route.path === '/builtwith-alternative/'
+      ? 'builtwith'
+      : route.path === '/wappalyzer-alternative/'
+        ? 'wappalyzer'
+        : route.path === '/vs-runsonwhat/'
+          ? 'runsonwhat'
+          : route.path === '/compare/'
+            ? 'overview'
+            : null;
 
   return (
     <div className="bts-shell">
@@ -1081,6 +1445,12 @@ export default function App() {
                 showHeroCopy={true}
                 hasResults={hasResults}
                 onReset={handleReset}
+                deepSubdomains={deepSubdomains}
+                onToggleDeepSubdomains={toggleDeepSubdomains}
+                onCopyShareUrl={handleCopyShareUrl}
+                shareUrlCopied={shareUrlCopied}
+                results={results}
+                inspectedHost={inspectedHost}
               />
 
               <SignalTopologyCanvas
@@ -1097,6 +1467,10 @@ export default function App() {
                 onCompareHosts={handleCompareHosts}
                 onLiveRescan={handleLiveRescan}
                 onOpenCommandPalette={() => setCommandOpen(true)}
+                lensMode={lensMode}
+                onLensModeChange={setLensMode}
+                activePlaybook={activePlaybook}
+                icpMatchedVendorIds={icpMatchedVendorIds}
               >
                 <PacketWaterfall
                   traces={traces}
@@ -1140,10 +1514,21 @@ export default function App() {
                 activeCategory={activeCategory}
                 onCategoryChange={setActiveCategory}
                 theme={theme}
+                activePlaybook={activePlaybook}
+                onActivePlaybookChange={setActivePlaybook}
+                watchlistState={watchlistState}
+                onToggleWatchHost={handleToggleWatchHost}
+                onRemoveWatchedHost={handleRemoveWatchedHost}
+                onResweepWatchlist={handleResweepWatchlist}
+                onAcknowledgeDrift={handleAcknowledgeDrift}
+                onProbeSubdomains={handleProbeSubdomains}
+                onCopyShareUrl={handleCopyShareUrl}
+                shareUrlCopied={shareUrlCopied}
+                deepSubdomains={deepSubdomains}
               />
             </section>
 
-            {/* Act III — 68+2 Specimen Directory Atlas (#signals) */}
+            {/* Act III — 134+2 Specimen Directory Atlas (#signals) */}
             <Suspense
               fallback={
                 <section id="signals" className="atlas-root" aria-busy="true">
@@ -1207,6 +1592,29 @@ export default function App() {
               progress={progress}
               error={error}
               notice={notice}
+              deepSubdomains={deepSubdomains}
+              onToggleDeepSubdomains={toggleDeepSubdomains}
+              onCopyShareUrl={handleCopyShareUrl}
+              shareUrlCopied={shareUrlCopied}
+              activePlaybook={activePlaybook}
+              onActivePlaybookChange={setActivePlaybook}
+              watchlistState={watchlistState}
+              onToggleWatchHost={handleToggleWatchHost}
+              onRemoveWatchedHost={handleRemoveWatchedHost}
+              onResweepWatchlist={handleResweepWatchlist}
+              onAcknowledgeDrift={handleAcknowledgeDrift}
+              onProbeSubdomains={handleProbeSubdomains}
+            />
+          </Suspense>
+        )}
+
+        {compareFocusTab && (
+          <Suspense fallback={<RouteFallback />}>
+            <CompareArenaPage
+              focusTab={compareFocusTab}
+              onNavigate={navigate}
+              onProbeDomain={handleQuickProbe}
+              onLaunchXRayBatch={handleLaunchXRayBatch}
             />
           </Suspense>
         )}
@@ -1289,6 +1697,16 @@ export default function App() {
             theme={theme}
             audioEnabled={audioEnabled}
             activeViewMode={viewMode}
+            activeHost={inspectedHost}
+            activePlaybook={activePlaybook}
+            activePlaybookId={activePlaybook?.id ?? null}
+            onSelectPlaybook={handleSelectPlaybookById}
+            deepSubdomains={deepSubdomains}
+            onToggleDeepSubdomains={toggleDeepSubdomains}
+            onCopyShareUrl={handleCopyShareUrl}
+            onCopyClayJson={handleCopyClayJson}
+            onCopyLlmPrompt={handleCopyLlmPrompt}
+            watchlistCount={watchlistState.entries.length}
             onProbeDomain={handleQuickProbe}
             onSelectAccount={(host) => handleInspectHost(host, 'ALL', true)}
             onSelectVendor={handleSelectVendorFromPalette}
@@ -1318,6 +1736,7 @@ export default function App() {
             comparison={briefModal.comparison}
             initialMode={briefModal.initialMode}
             initialTheme={theme}
+            playbook={activePlaybook}
             onClose={() =>
               setBriefModal({ open: false, target: null, comparison: null, initialMode: 'account' })
             }

@@ -6,6 +6,7 @@ import {
   type ActiveSnapshotDiffState,
 } from '../components/IntelligenceWorkbench';
 import { getDetectedVendors } from '../engine/domainSignals';
+import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import type {
   BatchProgress,
   BatchRow,
@@ -13,12 +14,14 @@ import type {
   DnsRecordType,
   DomainScanResult,
   GroupedSignal,
+  IcpPlaybook,
   ParsedSheet,
   PresetBatch,
   SavedSnapshot,
   StackComparison,
   ThemeMode,
   ViewMode,
+  WatchlistState,
 } from '../engine/types';
 
 export interface CsvStudioPageProps {
@@ -66,6 +69,18 @@ export interface CsvStudioPageProps {
   progress: BatchProgress | null;
   error: string | null;
   notice: string | null;
+  deepSubdomains?: boolean;
+  onToggleDeepSubdomains?: () => void;
+  onCopyShareUrl?: () => void;
+  shareUrlCopied?: boolean;
+  activePlaybook?: IcpPlaybook | null;
+  onActivePlaybookChange?: (playbook: IcpPlaybook | null) => void;
+  watchlistState?: WatchlistState;
+  onToggleWatchHost?: (host: string) => void;
+  onRemoveWatchedHost?: (host: string) => void;
+  onResweepWatchlist?: (hosts: string[]) => void;
+  onAcknowledgeDrift?: (eventId?: string) => void;
+  onProbeSubdomains?: (host: string) => void;
 }
 
 interface DynamicPreviewRow {
@@ -183,6 +198,18 @@ export function CsvStudioPage({
   progress,
   error,
   notice,
+  deepSubdomains,
+  onToggleDeepSubdomains,
+  onCopyShareUrl,
+  shareUrlCopied,
+  activePlaybook,
+  onActivePlaybookChange,
+  watchlistState,
+  onToggleWatchHost,
+  onRemoveWatchedHost,
+  onResweepWatchlist,
+  onAcknowledgeDrift,
+  onProbeSubdomains,
 }: CsvStudioPageProps) {
   const hasCustomCsvLoaded = Boolean(
     sheet && !sheet.error && sheet.headers.length > 1 && sheet.rows.length > 0
@@ -265,8 +292,9 @@ export function CsvStudioPage({
         <div>
           <h1 className="bts-page-title">CSV Tech Stack Studio</h1>
           <p className="bts-page-lead">
-            Preserve every Account ID, custom column, and duplicate row locally while resolving
-            unique hosts once via browser DoH.
+            Preserve every Account ID, custom column, and duplicate row locally while resolving all{' '}
+            <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks once per unique
+            host via browser DoH.
           </p>
         </div>
 
@@ -319,6 +347,12 @@ export function CsvStudioPage({
             hideSampleDownload={true}
             hasResults={hasResults}
             onReset={onReset}
+            deepSubdomains={deepSubdomains}
+            onToggleDeepSubdomains={onToggleDeepSubdomains}
+            onCopyShareUrl={onCopyShareUrl}
+            shareUrlCopied={shareUrlCopied}
+            results={results}
+            inspectedHost={inspectedHost}
           />
         </div>
 
@@ -516,6 +550,17 @@ export function CsvStudioPage({
           activeCategory={activeCategory}
           onCategoryChange={onCategoryChange}
           theme={theme}
+          activePlaybook={activePlaybook}
+          onActivePlaybookChange={onActivePlaybookChange}
+          watchlistState={watchlistState}
+          onToggleWatchHost={onToggleWatchHost}
+          onRemoveWatchedHost={onRemoveWatchedHost}
+          onResweepWatchlist={onResweepWatchlist}
+          onAcknowledgeDrift={onAcknowledgeDrift}
+          onProbeSubdomains={onProbeSubdomains}
+          onCopyShareUrl={onCopyShareUrl}
+          shareUrlCopied={shareUrlCopied}
+          deepSubdomains={deepSubdomains}
         />
       </section>
     </div>

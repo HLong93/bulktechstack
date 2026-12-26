@@ -7,10 +7,12 @@ import type {
   RawSignal,
 } from './types';
 import {
+  extractCaaIssuers,
   extractDmarcPolicy,
   groupAndRankSignals,
   identifySignalsInRecord,
 } from './domainSignals';
+import { auditSpfFromTxtRecords } from './spfAudit';
 
 export const VERIFIED_SNAPSHOT_CAPTURED_ISO = '2026-12-26T11:53:00.000Z';
 export const VERIFIED_SNAPSHOT_CAPTURED_UTC = 'Dec 26, 2026 UTC';
@@ -30,10 +32,12 @@ interface RawCapturedHost {
   txtMs: number;
   nsMs: number;
   dmarcMs: number;
+  caaMs: number;
   mx: readonly string[];
   txt: readonly string[];
   ns: readonly string[];
   dmarc: readonly string[];
+  caa: readonly string[];
 }
 
 /**
@@ -48,6 +52,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     txtMs: 184,
     nsMs: 162,
     dmarcMs: 141,
+    caaMs: 129,
     mx: [
       '10 aspmx.l.google.com.',
       '20 alt1.aspmx.l.google.com.',
@@ -83,6 +88,12 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     dmarc: [
       'v=DMARC1; p=reject; pct=100; fo=1; rua=mailto:dmarc-reports@stripe.com; ruf=mailto:dmarc-forensics@stripe.com;',
     ],
+    caa: [
+      '0 issue "amazon.com"',
+      '0 issue "digicert.com"',
+      '0 issue "visa.com"',
+      '0 iodef "mailto:caa-violations@stripe.com"',
+    ],
   },
   {
     host: 'linear.app',
@@ -91,6 +102,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     txtMs: 138,
     nsMs: 118,
     dmarcMs: 126,
+    caaMs: 115,
     mx: [
       '1 aspmx.l.google.com.',
       '5 alt1.aspmx.l.google.com.',
@@ -117,6 +129,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     dmarc: [
       'v=DMARC1; p=reject; rua=mailto:re+1790296a475d@inbound.dmarcdigests.com; aspf=r; pct=100',
     ],
+    caa: [],
   },
   {
     host: 'figma.com',
@@ -125,6 +138,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     txtMs: 162,
     nsMs: 158,
     dmarcMs: 132,
+    caaMs: 121,
     mx: [
       '1 aspmx.l.google.com.',
       '5 alt1.aspmx.l.google.com.',
@@ -167,6 +181,12 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
       'ns-1657.awsdns-15.co.uk.',
     ],
     dmarc: ['v=DMARC1; p=quarantine;'],
+    caa: [
+      '0 iodef "mailto:security@figma.com"',
+      '0 issue "letsencrypt.org"',
+      '0 issue "amazonaws.com"',
+      '0 issue "pki.goog; cansignhttpexchanges=yes"',
+    ],
   },
   {
     host: 'vercel.com',
@@ -175,6 +195,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     txtMs: 146,
     nsMs: 129,
     dmarcMs: 142,
+    caaMs: 118,
     mx: [
       '1 aspmx.l.google.com.',
       '5 alt1.aspmx.l.google.com.',
@@ -201,6 +222,12 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     dmarc: [
       'v=DMARC1; p=quarantine; rua=mailto:df9481016e14030@rep.dmarcanalyzer.com; ruf=mailto:df9481016e14030@for.dmarcanalyzer.com; pct=100; fo=1;',
     ],
+    caa: [
+      '0 issue "letsencrypt.org"',
+      '0 issue "pki.goog"',
+      '0 issue "sectigo.com"',
+      '0 issue "globalsign.com"',
+    ],
   },
   {
     host: 'hubspot.com',
@@ -209,6 +236,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     txtMs: 142,
     nsMs: 109,
     dmarcMs: 136,
+    caaMs: 112,
     mx: ['1 smtp.google.com.'],
     txt: [
       'cursor-domain-verification-rwk4xw=OZwu8mpJLbNba7XK1N5NgByXg',
@@ -235,6 +263,7 @@ const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
     dmarc: [
       'v=DMARC1;p=reject;pct=100;rua=mailto:bdlk5ayo@ag.dmarcian.com;ruf=mailto:bdlk5ayo@fr.dmarcian.com',
     ],
+    caa: [],
   },
 ];
 
@@ -271,6 +300,15 @@ function hydrateCapturedHost(item: RawCapturedHost, batchOffsetMs: number): Doma
     }
   }
 
+  const caaMatches: string[] = [];
+  for (const data of item.caa) {
+    const hits = identifySignalsInRecord(item.host, 'CAA', data);
+    for (const hit of hits) {
+      if (!hit.isOwnBrand && !caaMatches.includes(hit.name)) caaMatches.push(hit.name);
+      rawSignals.push(hit);
+    }
+  }
+
   const dmarcMatches: string[] = [];
   const parsedDmarc = extractDmarcPolicy([...item.dmarc]);
   if (parsedDmarc.policy && parsedDmarc.rawExcerpt) {
@@ -289,6 +327,8 @@ function hydrateCapturedHost(item: RawCapturedHost, batchOffsetMs: number): Doma
   }
 
   const groupedSignals = groupAndRankSignals(rawSignals);
+  const caaIssuers = extractCaaIssuers(item.caa);
+  const spfAudit = auditSpfFromTxtRecords(item.txt, item.host, dmarcPolicy);
 
   const traces: DohPacketTrace[] = [
     {
@@ -368,6 +408,25 @@ function hydrateCapturedHost(item: RawCapturedHost, batchOffsetMs: number): Doma
       matchedVendorNames: nsMatches,
     },
     {
+      id: `${item.host}:CAA`,
+      host: item.host,
+      source: 'CAA',
+      qname: item.host,
+      qtype: 'CAA',
+      status: 'ok',
+      startedAtMs: batchOffsetMs + 26,
+      endedAtMs: batchOffsetMs + 26 + item.caaMs,
+      durationMs: item.caaMs,
+      resolver: 'dns.google',
+      hedged: false,
+      winner: 'primary',
+      httpStatus: 200,
+      dnsStatus: 0,
+      answerCount: item.caa.length,
+      minTtlSec: 300,
+      matchedVendorNames: caaMatches,
+    },
+    {
       id: `${item.host}:CNAME`,
       host: item.host,
       source: 'CNAME',
@@ -399,6 +458,9 @@ function hydrateCapturedHost(item: RawCapturedHost, batchOffsetMs: number): Doma
     traces,
     isSnapshot: true,
     snapshotCapturedUtc: VERIFIED_SNAPSHOT_CAPTURED_UTC,
+    subProbed: false,
+    caaIssuers,
+    spfAudit,
   };
 }
 

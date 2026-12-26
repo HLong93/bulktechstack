@@ -1,6 +1,17 @@
-import type { BatchRow, DomainScanResult, ParsedSheet } from './types';
-import { getDetectedVendors, isValidDomain, normalizeDomain } from './domainSignals';
+import type { BatchRow, DomainScanResult, IcpPlaybook, ParsedSheet } from './types';
+import {
+  getDetectedVendors,
+  getVendorExtensionStats,
+  isValidDomain,
+  normalizeDomain,
+} from './domainSignals';
 import { formatHumanUtcDateTime } from './outreachTemplates';
+import { auditSpfRecord } from './spfAudit';
+import {
+  BUILTIN_ICP_PLAYBOOKS,
+  evaluateAccountIcp,
+  formatUsdFloorRange,
+} from './icpPlaybooks';
 
 export const MAX_CSV_FILE_BYTES = 10 * 1024 * 1024; // 10 MB
 
@@ -432,9 +443,14 @@ function escapeCsvCell(value: string): string {
 export function buildExportCsv(
   sheet: ParsedSheet,
   results: Map<string, DomainScanResult>,
-  options: { includeBom?: boolean; deferredLabel?: string } = {}
+  options: {
+    includeBom?: boolean;
+    deferredLabel?: string;
+    playbook?: IcpPlaybook | null;
+  } = {}
 ): string {
   const extraHeaders = sheet.headers.filter((h) => h !== sheet.domainColumn);
+  const activePlaybook = options.playbook ?? null;
   const headers = [
     'Row',
     'Domain',
@@ -446,6 +462,12 @@ export function buildExportCsv(
     'Resolver',
     'DMARC Policy',
     'SPF Present',
+    'SPF Lookups',
+    'SPF Status',
+    'CAA Issuers',
+    'Extension Blind-Spot %',
+    'Est. SaaS Floor (USD)',
+    ...(activePlaybook ? ['ICP Fit Score', 'ICP Priority Tier', 'ICP Matched Hooks'] : []),
     'Detected Vendors',
     'AI Signals',
     'CRM & GTM Signals',
@@ -462,6 +484,12 @@ export function buildExportCsv(
   for (const row of sheet.rows) {
     const res = row.host ? results.get(row.host) : undefined;
     const vendorSignals = res ? getDetectedVendors(res) : [];
+    const extStats = res ? getVendorExtensionStats(res) : null;
+    const spfAudit = res ? auditSpfRecord(res) : null;
+    const assessment = res
+      ? evaluateAccountIcp(res, activePlaybook ?? BUILTIN_ICP_PLAYBOOKS[0])
+      : null;
+
     const byCat = (cat: string) =>
       vendorSignals
         .filter((s) => s.category === cat)
@@ -484,6 +512,18 @@ export function buildExportCsv(
       res?.resolverUsed ?? '',
       res?.dmarcPolicy ?? '',
       res ? (res.hasSpf ? 'Yes' : 'No') : '',
+      spfAudit ? `${spfAudit.lookupCount}/10` : '',
+      spfAudit ? spfAudit.status : '',
+      res?.caaIssuers && res.caaIssuers.length > 0 ? res.caaIssuers.join('; ') : '',
+      extStats ? `${extStats.blindSpotPct}%` : '',
+      assessment ? formatUsdFloorRange(assessment.estAnnualFootprintUsd) : '',
+      ...(activePlaybook
+        ? [
+            assessment ? String(assessment.fitScore) : '',
+            assessment ? assessment.priorityTier : '',
+            assessment ? assessment.matchedHooks.map((h) => h.label).join('; ') : '',
+          ]
+        : []),
       vendorSignals.map((s) => s.name).join('; '),
       byCat('ai'),
       byCat('crm'),
@@ -499,6 +539,18 @@ export function buildExportCsv(
 
   const body = lines.join('\r\n');
   return options.includeBom === false ? body : `\uFEFF${body}`;
+}
+
+/** Clay-friendly normalized CSV export with ICP scoring and blind-spot columns enabled. */
+export function buildClayExportCsv(
+  sheet: ParsedSheet,
+  results: Map<string, DomainScanResult>,
+  playbook?: IcpPlaybook | null
+): string {
+  return buildExportCsv(sheet, results, {
+    includeBom: true,
+    playbook: playbook ?? BUILTIN_ICP_PLAYBOOKS[0],
+  });
 }
 
 export function triggerCsvDownload(csvContent: string, filename = 'bulktechstack-export.csv'): void {

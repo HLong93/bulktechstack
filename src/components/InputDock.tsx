@@ -1,20 +1,23 @@
-import { useMemo, useRef, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
+  Check,
   Columns3,
   Download,
   FileSpreadsheet,
   Info,
+  Link2,
   RotateCcw,
   Search,
   Square,
   Upload,
   X,
 } from 'lucide-react';
-import type { BatchProgress, ParsedSheet, PresetBatch } from '../engine/types';
-import { PRESET_BATCHES } from '../engine/presets';
+import type { BatchProgress, DomainScanResult, ParsedSheet, PresetBatch } from '../engine/types';
+import { PRESET_BATCHES, XRAY_QUICK_DOMAINS } from '../engine/presets';
 import { isValidDomain, normalizeDomain } from '../engine/domainSignals';
 import { parseDomainListText, sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
+import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
 export interface InputDockProps {
@@ -33,6 +36,22 @@ export interface InputDockProps {
   onProbeDomain?: (domain: string) => void;
   onOpenCommandPalette?: () => void;
   onDownloadSampleCsv?: () => void;
+  /** Opt-in deep subdomain CNAME probes (help., status., docs., careers.). */
+  deepSubdomains?: boolean;
+  /** Alias for deepSubdomains. */
+  deepSubdomainScan?: boolean;
+  /** Toggle callback for deep subdomain probes. */
+  onToggleDeepSubdomains?: () => void;
+  /** Controlled boolean setter alias for deep subdomain probes. */
+  onToggleDeepSubdomainScan?: (enabled: boolean) => void;
+  /** Copies a shareable `?scan=...&deep=1` URL for the active domain list. */
+  onCopyShareUrl?: () => void;
+  /** Optional external copied state for the Share Scan URL button. */
+  shareUrlCopied?: boolean;
+  /** Optional latest scan results map for X-Ray state awareness. */
+  results?: Record<string, DomainScanResult>;
+  /** Optional currently inspected host to highlight active X-Ray quick-try pill. */
+  inspectedHost?: string | null;
   activePresetId?: PresetBatch['id'] | null;
   busy: boolean;
   progress: BatchProgress | null;
@@ -70,6 +89,13 @@ export function InputDock({
   onProbeDomain,
   onOpenCommandPalette,
   onDownloadSampleCsv,
+  deepSubdomains,
+  deepSubdomainScan,
+  onToggleDeepSubdomains,
+  onToggleDeepSubdomainScan,
+  onCopyShareUrl,
+  shareUrlCopied,
+  inspectedHost = null,
   activePresetId = null,
   busy,
   progress,
@@ -84,7 +110,39 @@ export function InputDock({
   const [dragOver, setDragOver] = useState(false);
   const [probeInput, setProbeInput] = useState('');
   const [probeError, setProbeError] = useState<string | null>(null);
+  const [internalDeep, setInternalDeep] = useState(false);
+  const [localShareCopied, setLocalShareCopied] = useState(false);
   const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const shareTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (shareTimerRef.current !== null) {
+        window.clearTimeout(shareTimerRef.current);
+      }
+    };
+  }, []);
+
+  const isDeepEnabled =
+    deepSubdomains !== undefined
+      ? deepSubdomains
+      : deepSubdomainScan !== undefined
+        ? deepSubdomainScan
+        : internalDeep;
+
+  const isShareCopied = shareUrlCopied !== undefined ? shareUrlCopied : localShareCopied;
+
+  const handleDeepToggle = () => {
+    const next = !isDeepEnabled;
+    if (deepSubdomains === undefined && deepSubdomainScan === undefined) {
+      setInternalDeep(next);
+    }
+    if (onToggleDeepSubdomains) {
+      onToggleDeepSubdomains();
+    } else if (onToggleDeepSubdomainScan) {
+      onToggleDeepSubdomainScan(next);
+    }
+  };
 
   const hasValidCsvSheet = Boolean(
     sheet &&
@@ -98,6 +156,7 @@ export function InputDock({
   const liveStats = useMemo(() => {
     if (hasValidCsvSheet && sheet) {
       return {
+        uniqueHosts: sheet.uniqueHosts,
         uniqueCount: sheet.uniqueHosts.length,
         totalRows: sheet.totalRows,
         duplicateRows: sheet.duplicateRows,
@@ -105,16 +164,23 @@ export function InputDock({
       };
     }
     if (!domainsText.trim()) {
-      return { uniqueCount: 0, totalRows: 0, duplicateRows: 0, invalidRows: 0 };
+      return { uniqueHosts: [] as string[], uniqueCount: 0, totalRows: 0, duplicateRows: 0, invalidRows: 0 };
     }
     const parsed = parseDomainListText(domainsText);
     return {
+      uniqueHosts: parsed.uniqueHosts,
       uniqueCount: parsed.uniqueHosts.length,
       totalRows: parsed.totalRows,
       duplicateRows: parsed.duplicateRows,
       invalidRows: parsed.invalidRows,
     };
   }, [hasValidCsvSheet, sheet, domainsText]);
+
+  const activeXrayDomain = useMemo(() => {
+    if (inspectedHost) return inspectedHost.toLowerCase();
+    if (liveStats.uniqueCount === 1) return liveStats.uniqueHosts[0]?.toLowerCase() ?? null;
+    return null;
+  }, [inspectedHost, liveStats.uniqueCount, liveStats.uniqueHosts]);
 
   const activeColumn =
     (selectedColumn && sheet?.headers.includes(selectedColumn)
@@ -162,20 +228,54 @@ export function InputDock({
     }
   };
 
+  const triggerQuickProbe = (domain: string) => {
+    setProbeError(null);
+    setProbeInput('');
+    const probeHandler = onProbeDomain ?? onQuickProbe;
+    if (probeHandler) {
+      probeHandler(domain);
+    } else {
+      onDomainsTextChange(domain);
+      onRunScan();
+    }
+  };
+
   const handleQuickProbeSubmit = () => {
     const normalized = normalizeDomain(probeInput);
     if (!normalized || !isValidDomain(normalized)) {
       setProbeError('Enter a valid domain such as stripe.com or datadoghq.com.');
       return;
     }
-    setProbeError(null);
-    setProbeInput('');
-    const probeHandler = onProbeDomain ?? onQuickProbe;
-    if (probeHandler) {
-      probeHandler(normalized);
-    } else {
-      onDomainsTextChange(normalized);
-      onRunScan();
+    triggerQuickProbe(normalized);
+  };
+
+  const handleCopyShare = async () => {
+    if (onCopyShareUrl) {
+      onCopyShareUrl();
+      if (shareUrlCopied === undefined) {
+        setLocalShareCopied(true);
+        if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+        shareTimerRef.current = window.setTimeout(() => setLocalShareCopied(false), 2200);
+      }
+      return;
+    }
+    const hosts = liveStats.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
+    if (hosts.length === 0 || typeof window === 'undefined') return;
+    const url = new URL(`${window.location.origin}/`);
+    url.searchParams.set('scan', hosts.join(','));
+    if (isDeepEnabled) url.searchParams.set('deep', '1');
+    try {
+      window.history.replaceState({}, '', `${url.pathname}${url.search}`);
+    } catch {
+      // ignore history update errors in sandboxed iframes
+    }
+    try {
+      await navigator.clipboard.writeText(url.toString());
+      setLocalShareCopied(true);
+      if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
+      shareTimerRef.current = window.setTimeout(() => setLocalShareCopied(false), 2200);
+    } catch {
+      // ignore clipboard errors if blocked
     }
   };
 
@@ -261,6 +361,31 @@ export function InputDock({
             {probeError}
           </div>
         )}
+
+        {/* Instant X-Ray Quick-Try Strip */}
+        <div className="obs-xray-bar" aria-label="Instant X-Ray single-domain quick probes">
+          <div className="obs-xray-head">
+            <span>INSTANT X-RAY</span>
+            <span className="bts-subtle">1-click live DoH</span>
+          </div>
+          <div className="obs-xray-pills" role="group" aria-label="Quick-try enterprise domains">
+            {XRAY_QUICK_DOMAINS.map((domain) => {
+              const isActive = activeXrayDomain === domain;
+              return (
+                <button
+                  key={domain}
+                  type="button"
+                  className={`obs-xray-pill${isActive ? ' is-active' : ''}`}
+                  aria-pressed={isActive}
+                  disabled={busy}
+                  onClick={() => triggerQuickProbe(domain)}
+                >
+                  {domain}
+                </button>
+              );
+            })}
+          </div>
+        </div>
       </div>
 
       {/* Field Label + Live Counter */}
@@ -366,7 +491,7 @@ export function InputDock({
         <textarea
           id="bts-domains-textarea"
           className={`bts-textarea ${csvMode ? 'csv-textarea' : 'obs-domain-textarea'}`}
-          rows={csvMode ? 4 : 5}
+          rows={csvMode ? 4 : 3}
           spellCheck={false}
           autoComplete="off"
           value={domainsText}
@@ -420,6 +545,31 @@ export function InputDock({
           );
         })}
       </div>
+
+      {/* Opt-In Deep Subdomain Probe Toggle */}
+      <label
+        className={`obs-xray-deep-toggle${isDeepEnabled ? ' is-active' : ''}`}
+        title="Adds CNAME checks on help., status., docs., and careers."
+        style={{ alignItems: 'center' }}
+      >
+        <span
+          className="bts-truncate"
+          style={{ minWidth: 0, display: 'inline-flex', alignItems: 'baseline', gap: '5px' }}
+        >
+          <span style={{ fontWeight: 500 }}>Deep subdomain probes</span>
+          <span className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
+            · +4 DoH/host
+          </span>
+        </span>
+        <input
+          type="checkbox"
+          checked={isDeepEnabled}
+          onChange={handleDeepToggle}
+          disabled={busy}
+          style={{ margin: 0 }}
+          aria-label="Enable deep subdomain CNAME probes for help, status, docs, and careers"
+        />
+      </label>
 
       {/* Invalid-file / validation alert — ALWAYS keeps primary CTA enabled */}
       {error && (
@@ -494,6 +644,26 @@ export function InputDock({
             flexWrap: 'wrap',
           }}
         >
+          <button
+            type="button"
+            className={`bts-btn bts-btn-ghost bts-btn-sm${isShareCopied ? ' is-copied' : ''}`}
+            onClick={() => void handleCopyShare()}
+            disabled={liveStats.uniqueCount === 0}
+            title="Copy shareable URL preserving active domains and deep subdomain setting"
+          >
+            {isShareCopied ? (
+              <>
+                <Check size={13} aria-hidden="true" />
+                <span>Scan URL copied</span>
+              </>
+            ) : (
+              <>
+                <Link2 size={13} aria-hidden="true" />
+                <span>Share scan URL</span>
+              </>
+            )}
+          </button>
+
           {hasResults && onReset && (
             <button
               type="button"
@@ -538,10 +708,10 @@ export function InputDock({
     >
       {!csvMode && showHeroCopy && (
         <div className="obs-rail-head">
-          <h1 className="obs-headline">Public DNS is an enterprise ledger.</h1>
+          <h1 className="obs-headline">Catch the stack browser extensions miss.</h1>
           <p className="obs-subhead">
-            Query live MX, TXT, CNAME, NS, and DMARC straight from your browser to fingerprint 68
-            B2B vendors with zero server storage.
+            Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser.
+            Fingerprint {TOTAL_VENDOR_COUNT} B2B vendors with zero server storage.
           </p>
         </div>
       )}

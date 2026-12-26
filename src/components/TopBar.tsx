@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Moon, Play, Search, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import type { ThemeMode } from '../engine/types';
+import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
 export interface TopBarProps {
   /** Current normalized SPA pathname (e.g. '/', '/csv-tech-stack-checker/', '/pricing/', '/about/'). */
@@ -38,9 +39,35 @@ const NAV_ITEMS: readonly NavItem[] = [
   {
     label: 'CSV Studio',
     href: '/csv-tech-stack-checker/',
-    matchPaths: ['/csv-tech-stack-checker', '/csv-tech-stack-checker/'],
+    matchPaths: ['/csv-tech-stack-checker', '/csv-tech-stack-checker/', '/csv-studio', '/csv-studio/'],
   },
-  { label: '68 Signals', href: '/#signals', matchPaths: ['/#signals', '/vendors', '/vendors/'] },
+  {
+    label: `${TOTAL_VENDOR_COUNT} Signals`,
+    href: '/#signals',
+    matchPaths: ['/#signals', '#signals', '/vendors', '/vendors/'],
+  },
+  {
+    label: 'Compare',
+    href: '/compare/',
+    matchPaths: [
+      '/compare',
+      '/compare/',
+      '/alternatives',
+      '/alternatives/',
+      '/builtwith-alternative',
+      '/builtwith-alternative/',
+      '/vs-builtwith',
+      '/vs-builtwith/',
+      '/wappalyzer-alternative',
+      '/wappalyzer-alternative/',
+      '/vs-wappalyzer',
+      '/vs-wappalyzer/',
+      '/vs-runsonwhat',
+      '/vs-runsonwhat/',
+      '/runsonwhat-alternative',
+      '/runsonwhat-alternative/',
+    ],
+  },
   { label: 'Pricing', href: '/pricing/', matchPaths: ['/pricing', '/pricing/'] },
   {
     label: 'Methodology',
@@ -151,7 +178,8 @@ export function TopBar({
   resolverStatus,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const isCompactHeader = useCompactViewport(860);
+  const isCompactHeader = useCompactViewport(1080);
+  const isTightNav = useCompactViewport(960);
   const isMobileViewport = useCompactViewport(768);
 
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -234,7 +262,11 @@ export function TopBar({
 
   const isItemActive = (item: NavItem) => {
     if (item.href === '/#signals') {
-      return currentPath === '/#signals' || normalizedCurrent === '/vendors';
+      return (
+        currentPath === '/#signals' ||
+        currentPath === '#signals' ||
+        normalizedCurrent === '/vendors'
+      );
     }
     return item.matchPaths.some((p) => normalizePath(p) === normalizedCurrent);
   };
@@ -272,6 +304,10 @@ export function TopBar({
                   href={item.href}
                   className={`bts-nav-link${active ? ' is-active' : ''}`}
                   aria-current={active ? 'page' : undefined}
+                  style={{
+                    whiteSpace: 'nowrap',
+                    paddingInline: isTightNav ? '8px' : undefined,
+                  }}
                   onClick={(e) => handleLinkClick(e, item.href)}
                 >
                   <span>{item.label}</span>
@@ -295,7 +331,7 @@ export function TopBar({
               >
                 <Search size={isMobileViewport ? 15 : 13} aria-hidden="true" />
                 {!isCompactHeader && <span>Jump</span>}
-                {!isMobileViewport && <kbd className="bts-kbd">⌘K</kbd>}
+                {!isTightNav && <kbd className="bts-kbd">⌘K</kbd>}
               </button>
             )}
 

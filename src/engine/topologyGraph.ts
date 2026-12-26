@@ -7,7 +7,7 @@ import type {
   TopologyNode,
 } from './types';
 import { getDetectedVendors } from './domainSignals';
-import { CATEGORY_META, CATEGORY_ORDER } from './vendorCatalog';
+import { CATEGORY_META, CATEGORY_ORDER, getVendorSpec } from './vendorCatalog';
 import { computeMaturityScorecard } from './maturityScoring';
 
 const ORBIT_RING_RADII: Record<Category, number> = {
@@ -35,7 +35,7 @@ export interface BuildTopologyOptions {
 }
 
 /**
- * Builds a deterministic bipartite account ↔ vendor graph model from real
+ * Builds a deterministic bipartite account-to-vendor graph model from real
  * DomainScanResult entries. Excludes SPF/DMARC policies and own-brand tokens.
  * Preserves positions from `previousModel` when supplied for smooth live streaming.
  */
@@ -243,6 +243,7 @@ export function buildTopologyGraph(
       const x = prev ? prev.x : defaultX;
       const y = prev ? prev.y : defaultY;
 
+      const spec = getVendorSpec(item.name);
       vendorNodes.push({
         id: item.id,
         kind: 'vendor',
@@ -250,6 +251,7 @@ export function buildTopologyGraph(
         category: cat,
         overlapCount: item.overlapCount,
         isSelfVerification: item.isSelfVerification,
+        extensionVisible: spec?.extensionVisible ?? false,
         x,
         y,
         prevX: prev ? prev.prevX : x,

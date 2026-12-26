@@ -13,18 +13,18 @@ const FOOTER_COLUMNS: ReadonlyArray<{
     heading: 'Observatory',
     links: [
       { label: 'Live Scanner', path: '/' },
+      { label: 'CSV Studio', path: '/csv-tech-stack-checker/' },
       { label: `${TOTAL_VENDOR_COUNT} Vendor Signals`, path: '/#signals' },
-      { label: 'Account Briefs', path: '/' },
-      { label: 'Carbon & Drafting UI', path: '/' },
+      { label: 'Pricing & Plans', path: '/pricing/' },
     ],
   },
   {
-    heading: 'Workflows',
+    heading: 'Compare',
     links: [
-      { label: 'CSV Studio', path: '/csv-tech-stack-checker/' },
-      { label: 'Duplicate Deduplication', path: '/csv-tech-stack-checker/' },
-      { label: 'Sample CRM Export', path: '/csv-tech-stack-checker/' },
-      { label: 'Pricing & Plans', path: '/pricing/' },
+      { label: 'Compare Overview', path: '/compare/' },
+      { label: 'BuiltWith Alternative', path: '/builtwith-alternative/' },
+      { label: 'Wappalyzer Alternative', path: '/wappalyzer-alternative/' },
+      { label: 'vs RunsOnWhat', path: '/vs-runsonwhat/' },
     ],
   },
   {
@@ -161,7 +161,7 @@ export function Footer({ onNavigate }: FooterProps) {
           <p style={{ margin: 0 }}>Independent of named vendors · Updated Dec 2026</p>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '16px' }}>
             <span className="bts-mono" style={{ fontSize: '0.75rem' }}>
-              MX / CNAME / TXT / NS / _dmarc
+              MX / CNAME / TXT / NS / CAA / _dmarc / SUB
             </span>
             <a href="/contact/" onClick={(e) => handleLink(e, '/contact/')}>
               hello@bulktechstack.com

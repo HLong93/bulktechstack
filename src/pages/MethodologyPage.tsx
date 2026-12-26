@@ -2,6 +2,7 @@ import React, { useRef, useState } from 'react';
 import { Database, Shield } from 'lucide-react';
 import {
   EMAIL_AUTH_POLICIES,
+  TOTAL_CHECK_COUNT,
   TOTAL_VENDOR_COUNT,
   VENDOR_COUNTS_BY_CATEGORY,
 } from '../engine/vendorCatalog';
@@ -28,17 +29,17 @@ const PROTOCOL_STAGES: readonly ProtocolStage[] = [
       'Every manual line or CSV cell is stripped of schemes, paths, ports, and leading www labels before any network call executes. Invalid syntax is flagged locally without hitting resolvers, and duplicate accounts collapse to a single DoH lookup while preserving every original row and Account ID.',
     wireLabel: 'Input normalization & dedupe map',
     wireExample:
-      'Row A21: https://www.stripe.com/pricing?ref=crm  =>  stripe.com (lookup #1)\nRow D48: stripe.com                              =>  reuses lookup #1 (0 extra DoH)',
+      'Row A21: https://www.stripe.com/pricing?ref=crm  |  stripe.com (lookup #1)\nRow D48: stripe.com                              |  reuses lookup #1 (0 extra DoH)',
   },
   {
     id: 'doh',
     label: 'Parallel DoH',
-    contractTitle: 'Bounded concurrency with priority record scheduling',
+    contractTitle: 'Bounded concurrency with CAA PKI and opt-in Subdomain CNAME probes',
     contractBody:
-      'The browser queries TXT, MX, _dmarc TXT, and NS directly from public RFC 8484 endpoints under a strict global cap of 8 in-flight HTTP requests and 50 ms wave staggering to eliminate TLS thundering herds. Per RFC 1034, apex CNAME queries are skipped on standard 2-label zones and run only on subdomains.',
-    wireLabel: 'Direct browser DoH request',
+      'The browser queries TXT, MX, _dmarc TXT, NS, and RFC 8659 CAA (type 257) directly from public RFC 8484 endpoints under a strict cap of 8 in-flight HTTP requests with 50 ms wave staggering. Opt-in Deep Subdomain Probes add CNAME lookups on help., status., docs., and careers. with strict NXDOMAIN isolation so missing subdomains or CAA records never downgrade an apex host.',
+    wireLabel: 'Direct browser DoH + CAA + opt-in SUB requests',
     wireExample:
-      'GET https://dns.google/resolve?name=stripe.com&type=TXT\nAccept: application/dns-json\ncredentials: omit · referrerPolicy: no-referrer · redirect: error',
+      'GET https://dns.google/resolve?name=stripe.com&type=CAA   (type 257 PKI authority)\nGET https://dns.google/resolve?name=status.stripe.com&type=CNAME  (opt-in SUB)\nAccept: application/dns-json · credentials: omit · referrerPolicy: no-referrer',
   },
   {
     id: 'failover',
@@ -52,23 +53,23 @@ const PROTOCOL_STAGES: readonly ProtocolStage[] = [
   },
   {
     id: 'match',
-    label: 'Match & Score',
-    contractTitle: '68 vendor rules, own-brand guard, and maturity proof scoring',
+    label: 'Match & Audit',
+    contractTitle: `${TOTAL_VENDOR_COUNT} MIT-clean vendor rules, RFC 7208 SPF audit, and CAA parsing`,
     contractBody:
-      'Split TXT character-strings are concatenated and tested against word-bounded vendor aliases and explicit verification prefixes. Own-brand verification tokens (such as stripe-verification on stripe.com) are separated from third-party buyer signals, and every maturity score links back to exact wire records.',
-    wireLabel: 'Signature match & confidence grade',
+      `Split TXT character-strings are concatenated and tested against ${TOTAL_VENDOR_COUNT} MIT-clean vendor signatures (${TOTAL_CHECK_COUNT} total checks with SPF & DMARC) with strict regex patterns and own-brand exclusion. The RFC 7208 section 4.6.4 SPF auditor counts direct DNS-querying mechanisms (include, a, mx, ptr, exists, redirect) while excluding ip4/ip6/all/exp, flagging > 10 lookup overflow, duplicate v=spf1, and open +all exposure.`,
+    wireLabel: 'Signature match, CAA issuer & RFC 7208 SPF audit',
     wireExample:
-      'TXT  "anthropic-domain-verification-zk7x9c=QfN52E..."\n  => Vendor: Anthropic · Category: AI & LLMs · Confidence: HIGH\n_dm  "v=DMARC1; p=reject; pct=100;"\n  => Policy: DMARC p=reject · Email Auth Grade: A+',
+      'TXT  "anthropic-domain-verification-zk7x9c=QfN52E..."  |  Anthropic (AI, HIGH)\nCAA  0 issue "digicert.com"                            |  DigiCert PKI\nSPF  8/10 direct lookups (include:6, mx:1, a:1)        |  Warning (RFC 7208)',
   },
   {
     id: 'rank',
-    label: 'Rank & Export',
-    contractTitle: 'Deduplicated vendor ledger and lossless CRM rejoin',
+    label: 'Watch & Export',
+    contractTitle: '2-consecutive-valid-absence anti-flake Watchlist and lossless CRM rejoin',
     contractBody:
-      'Multiple raw hits for one vendor collapse into a single grouped signal carrying its highest confidence and strongest wire excerpt, ordered AI, CRM, Security, Cloud, Workspace. Export outputs UTF-8 BOM-safe CSV rejoined 1:1 to every original input row or high-DPI Technical Plate PNG briefs.',
-    wireLabel: 'Ranking tiers & BOM-safe export contract',
+      'Multiple hits for one vendor collapse into one grouped signal carrying its highest confidence and strongest wire excerpt, scored against ICP Playbooks and Extension Blind-Spot %. The local Watchlist enforces a 2-consecutive-valid-absence anti-flake rule: resolver timeouts never increment absence counts, and a vendor moves from Pending Absence 1/2 to Confirmed Removed only after two independent valid misses.',
+    wireLabel: 'Anti-flake state machine & BOM-safe export contract',
     wireExample:
-      'Tier 0: Active third-party vendors (AI / CRM / Sec / Cloud / Work)\nTier 1: Domain ownership self-verification tokens\nTier 2: Email authentication policies (DMARC / SPF)\nExport: \\uFEFFRow,Account ID,...,Detected Vendors,DMARC,Checked (UTC)',
+      'Watchlist: active | valid miss #1: Pending Absence 1/2 | valid miss #2: Confirmed Removed\nTimeout / failedSource: ignored (0 false churn alerts)\nExport: UTF-8 BOM CSV rejoin · Clay JSON · Zero-Hallucination LLM prompt · Plate PNG',
   },
 ];
 
@@ -127,7 +128,7 @@ const BLIND_SPOTS: ReadonlyArray<{ title: string; detail: string }> = [
   {
     title: 'Isolated product subdomains',
     detail:
-      'BulkTechStack inspects apex records plus _dmarc.<domain>. Tools hosted solely on app., docs., or status. subdomains with no apex verification will not appear.',
+      'Default scans inspect apex records plus _dmarc and CAA. Enabling opt-in Deep Subdomain Probes adds help., status., docs., and careers. CNAMEs, while custom product hosts outside those prefixes require probing that subdomain directly.',
   },
   {
     title: 'Behind-login internal tools',
@@ -240,9 +241,9 @@ export function MethodologyPage({ onNavigate }: MethodologyPageProps) {
               <div className="meth-spec-row">
                 <dt className="bts-muted">Record types queried</dt>
                 <dd style={{ margin: 0 }}>
-                  <strong className="bts-mono">5</strong>{' '}
+                  <strong className="bts-mono">6 + 4 SUB</strong>{' '}
                   <span className="bts-subtle bts-mono" style={{ fontSize: '0.72rem' }}>
-                    TXT MX _dmarc NS CNAME
+                    TXT MX _dmarc NS CAA CNAME + opt-in SUB
                   </span>
                 </dd>
               </div>

@@ -1,24 +1,41 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Braces,
   Check,
   Copy,
   Download,
   GitCompareArrows,
+  MessageSquareCode,
   Monitor,
   Moon,
   Smartphone,
   Sun,
   X,
 } from 'lucide-react';
-import type { BriefFormat, DomainScanResult, StackComparison, ThemeMode } from '../engine/types';
+import type {
+  BriefFormat,
+  DomainScanResult,
+  IcpPlaybook,
+  StackComparison,
+  ThemeMode,
+} from '../engine/types';
 import {
   canvasToBlob,
   copyBriefCanvasToClipboard,
   renderAccountBriefCanvasAsync,
   renderComparisonBriefCanvasAsync,
 } from '../engine/briefRenderer';
-import { getDetectedVendors, getOwnBrandSignals } from '../engine/domainSignals';
+import {
+  getDetectedVendors,
+  getOwnBrandSignals,
+  getVendorExtensionStats,
+} from '../engine/domainSignals';
 import { formatHumanUtcDate } from '../engine/outreachTemplates';
+import {
+  buildClayJsonPayload,
+  buildClayWebhookPayload,
+  buildZeroHallucinationPrompt,
+} from '../engine/aiBridge';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
 export interface BriefExportModalProps {
@@ -30,6 +47,10 @@ export interface BriefExportModalProps {
   results?: DomainScanResult[];
   /** Optional A vs B StackComparison enabling the 16:9 Compare Plate mode. */
   comparison?: StackComparison | null;
+  /** Optional active ICP Playbook rendered onto v3 plates and grounded into AI Bridge exports. */
+  playbook?: IcpPlaybook | null;
+  /** Alias for playbook. */
+  activePlaybook?: IcpPlaybook | null;
   /** Initial plate mode ('account' | 'compare'). Defaults to 'account'. */
   initialMode?: 'account' | 'compare';
   /** Starting aspect ratio ('16:9' QBR Slide or '9:16' Share Card). Defaults to '16:9'. */
@@ -48,6 +69,8 @@ export function BriefExportModal({
   result,
   results,
   comparison = null,
+  playbook = null,
+  activePlaybook = null,
   initialMode = 'account',
   initialFormat = '16:9',
   initialTheme = 'obsidian',
@@ -62,8 +85,12 @@ export function BriefExportModal({
   const [previewUrl, setPreviewUrl] = useState<string>('');
   const [rendering, setRendering] = useState(false);
   const [copyState, setCopyState] = useState<'idle' | 'copying' | 'copied' | 'unavailable'>('idle');
+  const [promptCopied, setPromptCopied] = useState(false);
+  const [clayCopied, setClayCopied] = useState(false);
   const [downloading, setDownloading] = useState(false);
   const [downloaded, setDownloaded] = useState(false);
+
+  const effectivePlaybook = playbook ?? activePlaybook ?? null;
 
   const modalRef = useRef<HTMLDivElement | null>(null);
   const closeBtnRef = useRef<HTMLButtonElement | null>(null);
@@ -117,6 +144,8 @@ export function BriefExportModal({
         : availableAccounts[0]?.normalizedHost || availableAccounts[0]?.host || ''
     );
     setCopyState('idle');
+    setPromptCopied(false);
+    setClayCopied(false);
     setDownloaded(false);
   }, [open, result, comparison, initialMode, initialFormat, initialTheme, availableAccounts]);
 
@@ -150,7 +179,12 @@ export function BriefExportModal({
       try {
         const canvas = isCompareMode && comparison
           ? await renderComparisonBriefCanvasAsync(comparison, plateTheme)
-          : await renderAccountBriefCanvasAsync(activeResult!, format, plateTheme);
+          : await renderAccountBriefCanvasAsync(
+              activeResult!,
+              format,
+              plateTheme,
+              effectivePlaybook
+            );
 
         if (cancelled) return;
         canvasRef.current = canvas;
@@ -173,7 +207,7 @@ export function BriefExportModal({
       cancelled = true;
       if (objectUrl) URL.revokeObjectURL(objectUrl);
     };
-  }, [open, isCompareMode, comparison, activeResult, format, plateTheme]);
+  }, [open, isCompareMode, comparison, activeResult, format, plateTheme, effectivePlaybook]);
 
   const closeAndRestore = useCallback(() => {
     onClose();
@@ -242,6 +276,7 @@ export function BriefExportModal({
     ? getDetectedVendors(activeResult).filter((v) => !v.isSelfVerification).length
     : 0;
   const ownBrandCount = activeResult ? getOwnBrandSignals(activeResult).length : 0;
+  const extStats = activeResult ? getVendorExtensionStats(activeResult) : null;
   const dimensionsLabel =
     isCompareMode || format === '16:9'
       ? '1200 × 675 px · 16:9 QBR Plate'
@@ -255,11 +290,58 @@ export function BriefExportModal({
       return c;
     }
     if (activeResult) {
-      const c = await renderAccountBriefCanvasAsync(activeResult, format, plateTheme);
+      const c = await renderAccountBriefCanvasAsync(
+        activeResult,
+        format,
+        plateTheme,
+        effectivePlaybook
+      );
       canvasRef.current = c;
       return c;
     }
     return null;
+  };
+
+  const handleCopyClaudePrompt = async () => {
+    const target = activeResult ?? comparison?.resultA ?? null;
+    if (!target || typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
+    const built = buildZeroHallucinationPrompt(target, {
+      persona: 'engineering',
+      channel: 'cold-email',
+      playbook: effectivePlaybook,
+      provider: 'claude',
+    });
+    try {
+      await navigator.clipboard.writeText(built.promptText);
+      setPromptCopied(true);
+      window.setTimeout(() => setPromptCopied(false), 2200);
+    } catch {
+      // ignore clipboard write errors
+    }
+  };
+
+  const handleCopyClayJson = async () => {
+    if (typeof navigator === 'undefined' || !navigator.clipboard?.writeText) return;
+    let jsonText = '';
+    if (isCompareMode && comparison) {
+      jsonText = buildClayJsonPayload([comparison.resultA, comparison.resultB], {
+        playbook: effectivePlaybook,
+      });
+    } else if (activeResult) {
+      jsonText = JSON.stringify(
+        buildClayWebhookPayload(activeResult, { playbook: effectivePlaybook }),
+        null,
+        2
+      );
+    }
+    if (!jsonText) return;
+    try {
+      await navigator.clipboard.writeText(jsonText);
+      setClayCopied(true);
+      window.setTimeout(() => setClayCopied(false), 2200);
+    } catch {
+      // ignore clipboard write errors
+    }
   };
 
   const handleCopyPng = async () => {
@@ -348,7 +430,7 @@ export function BriefExportModal({
             <p className="bts-mono bts-muted" style={{ margin: '3px 0 0', fontSize: '0.75rem' }}>
               {isCompareMode && comparison
                 ? `${hostLabel} · ${comparison.jaccardPct}% overlap · ${checkedLabel}`
-                : `${hostLabel} · ${thirdPartyCount} third-party ${thirdPartyCount === 1 ? 'vendor' : 'vendors'}${ownBrandCount > 0 ? ` (+${ownBrandCount} own-brand)` : ''} · Verified ${checkedLabel}`}
+                : `${hostLabel} · ${thirdPartyCount} third-party ${thirdPartyCount === 1 ? 'vendor' : 'vendors'}${extStats && extStats.total > 0 ? ` · ${extStats.blindSpotPct}% DNS-only` : ''}${ownBrandCount > 0 ? ` (+${ownBrandCount} own-brand)` : ''} · Verified ${checkedLabel}`}
             </p>
           </div>
 
@@ -486,6 +568,44 @@ export function BriefExportModal({
           </span>
 
           <div style={{ display: 'inline-flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            <button
+              type="button"
+              className={`bts-btn bts-btn-ghost bts-btn-sm${promptCopied ? ' is-copied' : ''}`}
+              onClick={() => void handleCopyClaudePrompt()}
+              title="Copy zero-hallucination prompt grounded strictly in verified DNS records"
+            >
+              {promptCopied ? (
+                <>
+                  <Check size={13} aria-hidden="true" />
+                  <span>Prompt Copied</span>
+                </>
+              ) : (
+                <>
+                  <MessageSquareCode size={13} aria-hidden="true" />
+                  <span>Copy Claude Prompt</span>
+                </>
+              )}
+            </button>
+
+            <button
+              type="button"
+              className={`bts-btn bts-btn-ghost bts-btn-sm${clayCopied ? ' is-copied' : ''}`}
+              onClick={() => void handleCopyClayJson()}
+              title="Copy structured Clay enrichment JSON payload"
+            >
+              {clayCopied ? (
+                <>
+                  <Check size={13} aria-hidden="true" />
+                  <span>Clay JSON Copied</span>
+                </>
+              ) : (
+                <>
+                  <Braces size={13} aria-hidden="true" />
+                  <span>Copy Clay JSON</span>
+                </>
+              )}
+            </button>
+
             <button
               type="button"
               className={`bts-btn bts-btn-secondary${copyState === 'copied' ? ' is-copied' : ''}`}

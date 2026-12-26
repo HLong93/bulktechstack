@@ -6,10 +6,11 @@ import type {
   SharedVendorComparison,
   StackComparison,
 } from './types';
-import { getDetectedVendors } from './domainSignals';
+import { getDetectedVendors, getVendorExtensionStats } from './domainSignals';
 import { CATEGORY_META, CATEGORY_ORDER } from './vendorCatalog';
 import { computeMaturityScorecard } from './maturityScoring';
 import { formatHumanUtcDate } from './outreachTemplates';
+import { auditSpfRecord } from './spfAudit';
 
 function getComparableVendors(result: DomainScanResult): GroupedSignal[] {
   // Excludes SPF/DMARC policies, own-brand tokens, and low-intent self-verification tokens
@@ -40,21 +41,29 @@ function buildDisplacementAngles(
 ): DisplacementAngle[] {
   const angles: DisplacementAngle[] = [];
 
-  // 1. Email Auth / DMARC Gap
+  // 1. Email Auth / DMARC / SPF Gap
+  const spfA = auditSpfRecord(resultA);
+  const spfB = auditSpfRecord(resultB);
   const authDelta = maturityA.emailAuthScore - maturityB.emailAuthScore;
-  if (Math.abs(authDelta) >= 10 || resultA.dmarcPolicy !== resultB.dmarcPolicy) {
+  if (
+    Math.abs(authDelta) >= 10 ||
+    resultA.dmarcPolicy !== resultB.dmarcPolicy ||
+    spfA.status !== spfB.status
+  ) {
     const leader = authDelta >= 0 ? hostA : hostB;
     const trailer = authDelta >= 0 ? hostB : hostA;
     const leaderRes = authDelta >= 0 ? resultA : resultB;
     const trailerRes = authDelta >= 0 ? resultB : resultA;
     const leaderMat = authDelta >= 0 ? maturityA : maturityB;
     const trailerMat = authDelta >= 0 ? maturityB : maturityA;
+    const leaderSpf = authDelta >= 0 ? spfA : spfB;
+    const trailerSpf = authDelta >= 0 ? spfB : spfA;
 
     angles.push({
       kind: 'auth-gap',
       headline: `${leader} leads email auth hardening (+${Math.abs(authDelta)} pts)`,
-      evidence: `${leader}: ${leaderRes.dmarcPolicy ?? 'No DMARC'} (Grade ${leaderMat.emailAuthGrade}) vs ${trailer}: ${trailerRes.dmarcPolicy ?? 'No DMARC'} (Grade ${trailerMat.emailAuthGrade}).`,
-      angle: `Lead security outreach on ${trailer} with domain spoofing enforcement and deliverability hardening benchmarked against ${leader}.`,
+      evidence: `${leader}: ${leaderRes.dmarcPolicy ?? 'No DMARC'} (Grade ${leaderMat.emailAuthGrade}, SPF ${leaderSpf.lookupCount}/10 ${leaderSpf.status}) vs ${trailer}: ${trailerRes.dmarcPolicy ?? 'No DMARC'} (Grade ${trailerMat.emailAuthGrade}, SPF ${trailerSpf.lookupCount}/10 ${trailerSpf.status}).`,
+      angle: `Lead security outreach on ${trailer} with domain spoofing enforcement and RFC 7208 SPF hygiene benchmarked against ${leader}.`,
     });
   }
 
@@ -245,12 +254,15 @@ export function compareAccounts(
     categoryBreakdown
   );
 
+  const extA = getVendorExtensionStats(a);
+  const extB = getVendorExtensionStats(b);
   const dateLabel = formatHumanUtcDate(a.checkedUtc || b.checkedUtc);
   const markdown = [
     `# Head-to-Head DNS Stack Comparison: ${hostA} vs ${hostB}`,
     ``,
     `- **Snapshot Date:** ${dateLabel}`,
     `- **Stack Similarity (Jaccard):** ${jaccardPct}% (${shared.length} shared / ${unionCount} combined vendors)`,
+    `- **Extension Blind-Spot:** ${hostA} ${extA.blindSpotPct}% DNS-only vs ${hostB} ${extB.blindSpotPct}% DNS-only`,
     `- **Maturity Composite:** ${hostA} ${maturityA.composite}/100 vs ${hostB} ${maturityB.composite}/100`,
     `- **Email Auth Grade:** ${hostA} ${maturityA.emailAuthGrade} (${a.dmarcPolicy ?? 'None'}) vs ${hostB} ${maturityB.emailAuthGrade} (${b.dmarcPolicy ?? 'None'})`,
     ``,

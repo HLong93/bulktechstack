@@ -1,6 +1,11 @@
 import React, { useCallback, useEffect, useId, useMemo, useRef, useState } from 'react';
 import { Check, Copy, Info, Radar, Search, X } from 'lucide-react';
-import type { Category, DnsRecordType, SignalConfidence } from '../engine/types';
+import type {
+  Category,
+  DnsRecordType,
+  SignalConfidence,
+  SubdomainProbePrefix,
+} from '../engine/types';
 import {
   CATEGORY_META,
   CATEGORY_ORDER,
@@ -10,6 +15,11 @@ import {
   VENDOR_CATALOG,
   VENDOR_COUNTS_BY_CATEGORY,
 } from '../engine/vendorCatalog';
+import {
+  SPEND_ESTIMATE_DISCLOSURE,
+  formatUsdFloorRange,
+} from '../engine/icpPlaybooks';
+import { copyTextReliable } from './workbench/clipboard';
 
 export interface SpecimenAtlasProps {
   /** Triggered when clicking "Probe <sampleHost> Live" on the active Specimen Plate. */
@@ -22,6 +32,7 @@ export interface SpecimenAtlasProps {
 
 type AtlasFilter = 'all' | Category | 'auth';
 type DissectorSegmentId = 'record' | 'prefix' | 'token';
+type DissectorExampleMode = 'specimen' | 'caa' | 'sub';
 
 interface AtlasSpecimen {
   id: string;
@@ -35,6 +46,9 @@ interface AtlasSpecimen {
   buyerPersona: string;
   outreachAngle: string;
   whyHiddenFromExtensions: string;
+  extensionVisible: false | 'partial';
+  estAnnualTierUsd: readonly [number, number];
+  subdomainHints?: readonly SubdomainProbePrefix[];
   sampleHost: string;
   isSelfVerification?: boolean;
 }
@@ -93,8 +107,7 @@ const DNS_BLIND_SPOTS: ReadonlyArray<{
     id: 'no-match',
     label: 'No match',
     badgeClass: 'bts-badge bts-badge-neutral',
-    detail:
-      'A clean No signal status means the domain resolved normally in public DNS but publishes none of the 68 tracked signatures.',
+    detail: `A clean No signal status means the domain resolved normally in public DNS but publishes none of the ${TOTAL_VENDOR_COUNT} tracked signatures.`,
   },
 ];
 
@@ -106,6 +119,8 @@ const SAMPLE_HOST_BY_VENDOR: Record<string, string> = {
   Stripe: 'linear.app',
   HubSpot: 'linear.app',
   Salesforce: 'vercel.com',
+  'Adobe Marketo': 'vercel.com',
+  Qualtrics: 'stripe.com',
   Intercom: 'linear.app',
   Zendesk: 'figma.com',
   Drift: 'figma.com',
@@ -117,17 +132,23 @@ const SAMPLE_HOST_BY_VENDOR: Record<string, string> = {
   Okta: 'hubspot.com',
   '1Password': 'figma.com',
   Proofpoint: 'okta.com',
+  DigiCert: 'stripe.com',
+  "Let's Encrypt": 'linear.app',
+  Sectigo: 'hubspot.com',
   Postman: 'stripe.com',
   GitHub: 'stripe.com',
   Cloudflare: 'linear.app',
   Vercel: 'stripe.com',
   Fastly: 'stripe.com',
   'AWS Route 53': 'stripe.com',
+  'Atlassian Statuspage': 'figma.com',
+  Mintlify: 'vercel.com',
   Shopify: 'figma.com',
   Datadog: 'datadoghq.com',
   LaunchDarkly: 'figma.com',
   Twilio: 'figma.com',
   'Amazon SES': 'linear.app',
+  Greenhouse: 'stripe.com',
   Notion: 'stripe.com',
   Atlassian: 'stripe.com',
   Slack: 'linear.app',
@@ -157,41 +178,29 @@ const SAMPLE_HOST_BY_CATEGORY: Record<Category | 'auth', string> = {
   auth: 'stripe.com',
 };
 
-function fallbackCopy(text: string): boolean {
-  if (typeof document === 'undefined') return false;
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.top = '-9999px';
-  textarea.style.left = '-9999px';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  let ok = false;
-  try {
-    ok = document.execCommand('copy');
-  } catch {
-    ok = false;
-  }
-  document.body.removeChild(textarea);
-  return ok;
-}
+const CAA_DISSECTOR_EXAMPLE: DissectorParts = {
+  recordToken: 'CAA',
+  prefixToken: '0 issue',
+  maskedToken: '"digicert.com"',
+  recordExplanation:
+    'RFC 8659 Certificate Authority Authorization (DNS type 257) queried live via DoH at the domain apex. Exposes enterprise PKI governance invisible to browser extensions.',
+  prefixExplanation:
+    'Flags byte (0) and property tag (issue or issuewild) instructing public Certificate Authorities which issuers are authorized to mint TLS certificates for this zone.',
+  tokenExplanation:
+    'Authorized PKI issuer domain (for example digicert.com, letsencrypt.org, sectigo.com, or pki.goog). Used to map enterprise certificate programs and PKI renewal complexity.',
+};
 
-async function copyTextReliable(text: string): Promise<boolean> {
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === 'function'
-  ) {
-    return navigator.clipboard
-      .writeText(text)
-      .then(() => true)
-      .catch(() => fallbackCopy(text));
-  }
-  return fallbackCopy(text);
-}
+const SUB_CNAME_DISSECTOR_EXAMPLE: DissectorParts = {
+  recordToken: 'SUB CNAME',
+  prefixToken: 'help.acme.com',
+  maskedToken: 'acme.zendesk.com',
+  recordExplanation:
+    'Opt-in Deep Subdomain CNAME probe across help., status., docs., and careers. inside the bounded 8-slot DoH pool. NXDOMAIN answers are isolated and never poison apex status.',
+  prefixExplanation:
+    'Functional subdomain label published by GTM, support, engineering, or recruiting teams (help., status., docs., or careers.) to host branded portals.',
+  tokenExplanation:
+    'Authoritative CNAME target resolving directly to the underlying SaaS platform (such as Zendesk, Atlassian Statuspage, Mintlify, or Greenhouse) without scraping HTML.',
+};
 
 function shortRecordTag(recordType: DnsRecordType): string {
   if (recordType === '_dmarc TXT') return '_dm';
@@ -214,6 +223,32 @@ function dissectSpecimenSignature(specimen: AtlasSpecimen): DissectorParts {
   const primaryRecord = specimen.recordTypes[0] ?? 'TXT';
   const raw = specimen.signatureExample.trim();
 
+  if (primaryRecord === 'CAA') {
+    const caaMatch = /^(\d+\s+(?:issue|issuewild|iodef))\s+(.+)$/i.exec(raw);
+    return {
+      recordToken: 'CAA',
+      prefixToken: caaMatch ? caaMatch[1] : '0 issue',
+      maskedToken: caaMatch ? caaMatch[2] : raw,
+      recordExplanation: CAA_DISSECTOR_EXAMPLE.recordExplanation,
+      prefixExplanation: CAA_DISSECTOR_EXAMPLE.prefixExplanation,
+      tokenExplanation: `Authorized CA target mapped to ${specimen.name} (${specimen.aliases}). Confirms enterprise PKI certificate governance directly from apex DNS.`,
+    };
+  }
+
+  if (primaryRecord === 'SUB' || specimen.recordTypes.includes('SUB')) {
+    const hint = specimen.subdomainHints?.[0] ?? 'help';
+    if (primaryRecord === 'SUB') {
+      return {
+        recordToken: 'SUB CNAME',
+        prefixToken: `${hint}.example.com`,
+        maskedToken: raw,
+        recordExplanation: SUB_CNAME_DISSECTOR_EXAMPLE.recordExplanation,
+        prefixExplanation: `Opt-in subdomain prefix (${hint}.) probed via DoH CNAME to surface branded ${specimen.name} portals.`,
+        tokenExplanation: `CNAME target matching ${specimen.name} aliases (${specimen.aliases}), captured verbatim without loading remote webpages.`,
+      };
+    }
+  }
+
   let prefixToken = raw;
   let maskedToken = 'verified-zone-value';
 
@@ -221,8 +256,7 @@ function dissectSpecimenSignature(specimen: AtlasSpecimen): DissectorParts {
     const idx = raw.indexOf('=');
     prefixToken = raw.slice(0, idx + 1);
     const tail = raw.slice(idx + 1).trim();
-    maskedToken =
-      tail && tail !== '...' ? tail : '9x4k••••••••2m8p';
+    maskedToken = tail && tail !== '...' ? tail : '9x4k••••••••2m8p';
   } else if (raw.includes(':')) {
     const idx = raw.indexOf(':');
     prefixToken = raw.slice(0, idx + 1);
@@ -248,14 +282,14 @@ function dissectSpecimenSignature(specimen: AtlasSpecimen): DissectorParts {
         : `Deterministic vendor ownership namespace matched against ${specimen.name} aliases (${specimen.aliases}). Published by IT admins when enabling SSO, domain claims, or enterprise billing.`,
     tokenExplanation:
       specimen.kind === 'policy'
-        ? `Directive parameters parsed for exact policy strictness (such as p=reject, p=quarantine, rua=, or -all / ~all) and combined into the deterministic Email Auth grade.`
+        ? `Directive parameters parsed for exact policy strictness (such as p=reject, p=quarantine, rua=, or -all / ~all) and combined into the deterministic Email Auth grade and RFC 7208 lookup audit.`
         : `Challenge payload or routed infrastructure target confirming corporate zone authority. BulkTechStack preserves the trimmed wire excerpt verbatim for CRM audit trails.`,
   };
 }
 
 const ALL_SPECIMENS: readonly AtlasSpecimen[] = [
   ...VENDOR_CATALOG.map((spec) => ({
-    id: `vendor:${spec.name.toLowerCase()}`,
+    id: `vendor:${spec.id}`,
     name: spec.name,
     kind: 'vendor' as const,
     category: spec.category,
@@ -266,6 +300,9 @@ const ALL_SPECIMENS: readonly AtlasSpecimen[] = [
     buyerPersona: spec.buyerPersona,
     outreachAngle: spec.outreachAngle,
     whyHiddenFromExtensions: spec.whyHiddenFromExtensions,
+    extensionVisible: spec.extensionVisible,
+    estAnnualTierUsd: spec.estAnnualTierUsd,
+    subdomainHints: spec.subdomainHints,
     sampleHost:
       SAMPLE_HOST_BY_VENDOR[spec.name] ?? SAMPLE_HOST_BY_CATEGORY[spec.category],
     isSelfVerification: spec.isSelfVerification,
@@ -275,14 +312,21 @@ const ALL_SPECIMENS: readonly AtlasSpecimen[] = [
     name: pol.name,
     kind: 'policy' as const,
     category: 'auth' as const,
-    aliases: pol.id === 'SPF' ? 'v=spf1|include:|redirect=' : 'v=DMARC1|p=reject|p=quarantine|p=none',
+    aliases:
+      pol.id === 'SPF'
+        ? 'v=spf1|include:|redirect='
+        : 'v=DMARC1|p=reject|p=quarantine|p=none',
     recordTypes: pol.recordTypes,
     signatureExample: pol.signatureExample,
-    confidenceTypical: (pol.id === 'DMARC' ? 'high' : 'medium') as SignalConfidence,
+    confidenceTypical: (pol.id === 'DMARC'
+      ? 'high'
+      : 'medium') as SignalConfidence,
     buyerPersona: pol.buyerPersona,
     outreachAngle: pol.outreachAngle,
     whyHiddenFromExtensions:
       'Apex email authentication policies (SPF TXT and _dmarc TXT) live solely in authoritative DNS records and never render inside website HTML or browser extensions.',
+    extensionVisible: false as const,
+    estAnnualTierUsd: [0, 0] as readonly [number, number],
     sampleHost: SAMPLE_HOST_BY_VENDOR[pol.id] ?? 'stripe.com',
   })),
 ];
@@ -302,8 +346,13 @@ export function SpecimenAtlas({
   const [searchQuery, setSearchQuery] = useState('');
   const [categoryFilter, setCategoryFilter] = useState<AtlasFilter>('all');
   const [selectedId, setSelectedId] = useState<string>(ALL_SPECIMENS[0].id);
-  const [activeSegment, setActiveSegment] = useState<DissectorSegmentId>('prefix');
-  const [activeBlindSpotId, setActiveBlindSpotId] = useState<string | null>(null);
+  const [activeSegment, setActiveSegment] =
+    useState<DissectorSegmentId>('prefix');
+  const [dissectorMode, setDissectorMode] =
+    useState<DissectorExampleMode>('specimen');
+  const [activeBlindSpotId, setActiveBlindSpotId] = useState<string | null>(
+    null
+  );
   const [copiedSig, setCopiedSig] = useState(false);
 
   const dissectorTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
@@ -315,6 +364,7 @@ export function SpecimenAtlas({
     const hit = ALL_SPECIMENS.find((item) => item.name.toLowerCase() === target);
     if (hit) {
       setSelectedId(hit.id);
+      setDissectorMode('specimen');
       setCategoryFilter('all');
       setSearchQuery('');
     }
@@ -381,14 +431,16 @@ export function SpecimenAtlas({
     return filteredSpecimens[0] ?? ALL_SPECIMENS[0];
   }, [filteredSpecimens, selectedId]);
 
-  const dissector = useMemo(
-    () => dissectSpecimenSignature(activeSpecimen),
-    [activeSpecimen]
-  );
+  const dissector = useMemo(() => {
+    if (dissectorMode === 'caa') return CAA_DISSECTOR_EXAMPLE;
+    if (dissectorMode === 'sub') return SUB_CNAME_DISSECTOR_EXAMPLE;
+    return dissectSpecimenSignature(activeSpecimen);
+  }, [activeSpecimen, dissectorMode]);
 
   const handleSelectItem = useCallback(
     (item: AtlasSpecimen) => {
       setSelectedId(item.id);
+      setDissectorMode('specimen');
       onSelectVendor?.(item.name);
     },
     [onSelectVendor]
@@ -434,6 +486,14 @@ export function SpecimenAtlas({
         ? dissector.prefixExplanation
         : dissector.tokenExplanation;
 
+  const searchPlaceholder = `Search ${TOTAL_VENDOR_COUNT} vendors or aliases`;
+  const estListTierLabel =
+    activeSpecimen.kind === 'policy'
+      ? 'DNS Policy'
+      : activeSpecimen.estAnnualTierUsd[1] > 0
+        ? formatUsdFloorRange(activeSpecimen.estAnnualTierUsd)
+        : 'Free / Utility';
+
   return (
     <section
       id="signals"
@@ -444,10 +504,12 @@ export function SpecimenAtlas({
       <div className="atlas-bar">
         <div style={{ display: 'flex', flexDirection: 'column', gap: '4px' }}>
           <h2 id={`${atlasId}-title`} className="atlas-title">
-            {TOTAL_VENDOR_COUNT} B2B vendor fingerprints and {EMAIL_AUTH_POLICIES.length} email auth policies
+            {TOTAL_VENDOR_COUNT} B2B vendor fingerprints and{' '}
+            {EMAIL_AUTH_POLICIES.length} email auth policies
           </h2>
           <div className="bts-mono bts-subtle" style={{ fontSize: '0.75rem' }}>
-            {TOTAL_CHECK_COUNT} deterministic public DNS checks · Showing {filteredSpecimens.length} of {TOTAL_CHECK_COUNT}
+            {TOTAL_CHECK_COUNT} deterministic public DNS checks · Showing{' '}
+            {filteredSpecimens.length} of {TOTAL_CHECK_COUNT}
           </div>
         </div>
 
@@ -462,8 +524,8 @@ export function SpecimenAtlas({
                 className="bts-input has-icon has-clear"
                 value={searchQuery}
                 onChange={(e) => setSearchQuery(e.target.value)}
-                placeholder="Search 68 vendors or aliases"
-                aria-label="Search 68 vendors or aliases"
+                placeholder={searchPlaceholder}
+                aria-label={searchPlaceholder}
               />
               {searchQuery && (
                 <button
@@ -503,7 +565,11 @@ export function SpecimenAtlas({
                   aria-pressed={active}
                   onClick={() => setCategoryFilter(active ? 'all' : cat)}
                 >
-                  <span className="bts-cat-dot" data-cat={cat} aria-hidden="true" />
+                  <span
+                    className="bts-cat-dot"
+                    data-cat={cat}
+                    aria-hidden="true"
+                  />
                   {CATEGORY_META[cat].shortLabel}
                   <span className="bts-mono bts-subtle">
                     {VENDOR_COUNTS_BY_CATEGORY[cat]}
@@ -573,10 +639,7 @@ export function SpecimenAtlas({
                         aria-hidden="true"
                       />
                     ) : (
-                      <span
-                        className="bts-status-dot"
-                        aria-hidden="true"
-                      />
+                      <span className="bts-status-dot" aria-hidden="true" />
                     )}
                     <span>{group.label.toUpperCase()}</span>
                   </span>
@@ -684,6 +747,41 @@ export function SpecimenAtlas({
               )}
             </div>
             <h3>{activeSpecimen.name}</h3>
+
+            {/* v3 Visibility & Est. List Tier Badges */}
+            <div
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '6px',
+                paddingTop: '2px',
+              }}
+            >
+              {activeSpecimen.extensionVisible === false ? (
+                <span className="wb-blindspot-chip">
+                  DNS-Only · Hidden from extensions
+                </span>
+              ) : (
+                <span className="bts-badge bts-badge-neutral">
+                  Partial DOM/Script
+                </span>
+              )}
+              <span
+                className="wb-spend-chip"
+                title={SPEND_ESTIMATE_DISCLOSURE}
+              >
+                Est. list tier: {estListTierLabel}
+              </span>
+              {activeSpecimen.subdomainHints &&
+                activeSpecimen.subdomainHints.length > 0 && (
+                  <span className="bts-badge bts-badge-neutral bts-mono">
+                    {activeSpecimen.subdomainHints
+                      .map((p) => `${p}.`)
+                      .join(' / ')}
+                  </span>
+                )}
+            </div>
           </div>
 
           {/* Wire Signature Pattern */}
@@ -720,19 +818,57 @@ export function SpecimenAtlas({
                 )}
               </button>
             </div>
-            <code className="wb-wire-code">{activeSpecimen.signatureExample}</code>
+            <code className="wb-wire-code">
+              {activeSpecimen.signatureExample}
+            </code>
             <div className="bts-mono bts-subtle" style={{ fontSize: '0.7rem' }}>
               Match tokens: {activeSpecimen.aliases}
             </div>
           </div>
 
-          {/* Integrated Interactive Packet Anatomy Dissector */}
+          {/* Integrated Interactive Packet Anatomy Dissector (including CAA & Subdomain CNAME) */}
           <div className="atlas-dissector">
             <div
-              className="bts-mono bts-muted"
-              style={{ fontSize: '0.69rem', letterSpacing: '0.04em' }}
+              style={{
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: '6px',
+              }}
             >
-              PACKET ANATOMY DISSECTOR
+              <span
+                className="bts-mono bts-muted"
+                style={{ fontSize: '0.69rem', letterSpacing: '0.04em' }}
+              >
+                PACKET ANATOMY DISSECTOR
+              </span>
+              <div style={{ display: 'inline-flex', flexWrap: 'wrap', gap: '4px' }}>
+                <button
+                  type="button"
+                  className={`bts-chip${dissectorMode === 'specimen' ? ' is-active' : ''}`}
+                  aria-pressed={dissectorMode === 'specimen'}
+                  onClick={() => setDissectorMode('specimen')}
+                >
+                  Specimen
+                </button>
+                <button
+                  type="button"
+                  className={`bts-chip${dissectorMode === 'caa' ? ' is-active' : ''}`}
+                  aria-pressed={dissectorMode === 'caa'}
+                  onClick={() => setDissectorMode('caa')}
+                >
+                  CAA Example
+                </button>
+                <button
+                  type="button"
+                  className={`bts-chip${dissectorMode === 'sub' ? ' is-active' : ''}`}
+                  aria-pressed={dissectorMode === 'sub'}
+                  onClick={() => setDissectorMode('sub')}
+                >
+                  Subdomain CNAME
+                </button>
+              </div>
             </div>
 
             <div className="atlas-dissector-wire">
@@ -966,3 +1102,5 @@ export function SpecimenAtlas({
     </section>
   );
 }
+
+export default SpecimenAtlas;

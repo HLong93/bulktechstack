@@ -378,8 +378,9 @@ export function SupportPage({ onNavigate, initialTopic }: SupportPageProps) {
                 </h3>
                 <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--bts-ink-secondary)' }}>
                   Include the domain name, record type (<span className="bts-mono">TXT</span>,{' '}
-                  <span className="bts-mono">MX</span>, <span className="bts-mono">NS</span>, or{' '}
-                  <span className="bts-mono">CNAME</span>), and the resolver tag shown in the
+                  <span className="bts-mono">MX</span>, <span className="bts-mono">NS</span>,{' '}
+                  <span className="bts-mono">CAA</span>, <span className="bts-mono">CNAME</span>, or{' '}
+                  <span className="bts-mono">SUB</span>), and the resolver tag shown in the
                   forensic inspector. Every report is checked against live public DoH output.
                 </p>
                 <a href="/about/#confidence" onClick={(e) => go(e, '/about/#confidence')} style={{ fontSize: '0.8125rem', marginTop: '4px' }}>

@@ -7,15 +7,19 @@ import {
   VENDOR_CATALOG,
   VENDOR_COUNTS_BY_CATEGORY,
   classifyVendor,
+  getVendorSpec,
+  getVendorSpecById,
 } from './vendorCatalog';
 import {
   clearDohCache,
   combineAbortSignals,
+  extractCaaIssuers,
   extractDmarcPolicy,
   getDetectedVendors,
   getDohCacheSize,
   getOwnBrandSignals,
   getResolverHealthSnapshot,
+  getVendorExtensionStats,
   groupAndRankSignals,
   identifySignalsInRecord,
   inspectBatchHosts,
@@ -29,6 +33,7 @@ import {
   FILE_TOO_LARGE_ERROR,
   MAX_CSV_FILE_BYTES,
   UNSUPPORTED_FILE_ERROR,
+  buildClayExportCsv,
   buildExportCsv,
   detectDomainColumn,
   hasBinaryOrPdfSignature,
@@ -38,7 +43,7 @@ import {
   parseUploadedFile,
   sampleAccountsCsv,
 } from './csvParser';
-import { PRESET_BATCHES, getPresetById } from './presets';
+import { PRESET_BATCHES, XRAY_QUICK_DOMAINS, getPresetById } from './presets';
 import {
   formatHumanUtcDate,
   formatHumanUtcDateTime,
@@ -86,6 +91,41 @@ import {
   settleTopologyGraph,
   stepTopologyPhysics,
 } from './topologyGraph';
+import { SPF_SCOPE_NOTE, auditSpfFromTxtRecords, auditSpfRecord } from './spfAudit';
+import {
+  BUILTIN_ICP_PLAYBOOKS,
+  SPEND_ESTIMATE_DISCLOSURE,
+  buildCustomPlaybook,
+  evaluateAccountIcp,
+  evaluateBatchIcp,
+  formatUsdFloorRange,
+  getPlaybookById,
+} from './icpPlaybooks';
+import {
+  buildBatchClayJson,
+  buildClayJsonPayload,
+  buildClayWebhookPayload,
+  buildZeroHallucinationLlmPrompt,
+  buildZeroHallucinationPrompt,
+} from './aiBridge';
+import {
+  WATCHLIST_STORAGE_KEY,
+  acknowledgeAllDriftEvents,
+  acknowledgeDriftEvent,
+  addToWatchlist,
+  clearWatchlist,
+  diffWatchlistSnapshots,
+  exportWatchlistJson,
+  importWatchlistJson,
+  isHostWatched,
+  loadWatchlistState,
+  pinWatchlistHost,
+  reconcileWatchlistBatch,
+  reconcileWatchlistScan,
+  recordWatchlistSweep,
+  removeFromWatchlist,
+  unpinWatchlistHost,
+} from './watchlistStore';
 import type { DohPacketTrace, DomainScanResult, RawSignal } from './types';
 
 function makeMemoryStorage(): Storage {
@@ -118,7 +158,7 @@ function makeDohResponse(
   answers: Array<{ data: string; TTL?: number }> = [],
   status = 0
 ): Response {
-  const codeMap: Record<string, number> = { MX: 15, CNAME: 5, TXT: 16, NS: 2 };
+  const codeMap: Record<string, number> = { MX: 15, CNAME: 5, TXT: 16, NS: 2, CAA: 257 };
   const code = codeMap[qtype] ?? 16;
   return new Response(
     JSON.stringify({
@@ -144,16 +184,16 @@ afterEach(() => {
 });
 
 describe('vendorCatalog', () => {
-  it('contains exact 68 vendors partitioned 4+9+10+21+24 plus 2 auth policies (70 total)', () => {
-    expect(TOTAL_VENDOR_COUNT).toBe(68);
-    expect(VENDOR_CATALOG).toHaveLength(68);
-    expect(VENDOR_COUNTS_BY_CATEGORY.ai).toBe(4);
-    expect(VENDOR_COUNTS_BY_CATEGORY.crm).toBe(9);
-    expect(VENDOR_COUNTS_BY_CATEGORY.security).toBe(10);
-    expect(VENDOR_COUNTS_BY_CATEGORY.cloud).toBe(21);
-    expect(VENDOR_COUNTS_BY_CATEGORY.workspace).toBe(24);
+  it('contains exact 134 MIT-clean vendors partitioned 12+22+20+39+41 plus 2 auth policies (136 total)', () => {
+    expect(TOTAL_VENDOR_COUNT).toBe(134);
+    expect(VENDOR_CATALOG).toHaveLength(134);
+    expect(VENDOR_COUNTS_BY_CATEGORY.ai).toBe(12);
+    expect(VENDOR_COUNTS_BY_CATEGORY.crm).toBe(22);
+    expect(VENDOR_COUNTS_BY_CATEGORY.security).toBe(20);
+    expect(VENDOR_COUNTS_BY_CATEGORY.cloud).toBe(39);
+    expect(VENDOR_COUNTS_BY_CATEGORY.workspace).toBe(41);
     expect(EMAIL_AUTH_POLICIES.map((p) => p.id)).toEqual(['SPF', 'DMARC']);
-    expect(TOTAL_CHECK_COUNT).toBe(70);
+    expect(TOTAL_CHECK_COUNT).toBe(136);
   });
 
   it('uses exact v2 spectral category colors', () => {
@@ -164,32 +204,82 @@ describe('vendorCatalog', () => {
     expect(CATEGORY_META.workspace.colorObsidian).toBe('#A8A7A0');
   });
 
-  it('has unique vendor names and complete metadata on every entry', () => {
+  it('has unique IDs, unique names, valid regex patterns, extensionVisible, honest USD floors, and RevOps cues on all 134 entries', () => {
     const names = new Set<string>();
+    const ids = new Set<string>();
     for (const vendor of VENDOR_CATALOG) {
+      expect(ids.has(vendor.id)).toBe(false);
+      expect(/^[a-z0-9_]+$/.test(vendor.id)).toBe(true);
+      ids.add(vendor.id);
+
       expect(names.has(vendor.name)).toBe(false);
       names.add(vendor.name);
+
+      expect(getVendorSpec(vendor.name)?.id).toBe(vendor.id);
+      expect(getVendorSpecById(vendor.id)?.name).toBe(vendor.name);
+
       expect(vendor.aliases.length).toBeGreaterThan(0);
+      if (vendor.matchPattern) {
+        expect(() => new RegExp(vendor.matchPattern!, 'i')).not.toThrow();
+      }
       expect(vendor.recordTypes.length).toBeGreaterThan(0);
       expect(vendor.signatureExample.length).toBeGreaterThan(0);
       expect(vendor.buyerPersona.length).toBeGreaterThan(0);
       expect(vendor.outreachAngle.length).toBeGreaterThan(0);
       expect(vendor.whyHiddenFromExtensions.length).toBeGreaterThan(0);
+      expect(vendor.extensionVisible === false || vendor.extensionVisible === 'partial').toBe(true);
+      expect(vendor.estAnnualTierUsd).toHaveLength(2);
+      expect(vendor.estAnnualTierUsd[0]).toBeGreaterThanOrEqual(0);
+      expect(vendor.estAnnualTierUsd[1]).toBeGreaterThanOrEqual(vendor.estAnnualTierUsd[0]);
+      expect(vendor.displacementCue.length).toBeGreaterThan(10);
+      expect(vendor.coSellCue.length).toBeGreaterThan(10);
+      expect(vendor.displacementCue).not.toContain('\u2192');
+      expect(vendor.coSellCue).not.toContain('\u2192');
       expect(CATEGORY_META[vendor.category]).toBeDefined();
     }
   });
 
+  it('preserves all 68 original v2 vendor names verbatim and blocks short-word false positives', () => {
+    const v2CoreNames = [
+      'Anthropic', 'OpenAI', 'Cursor', 'Perplexity',
+      'Stripe', 'HubSpot', 'Salesforce', 'Pardot', 'Intercom', 'Zendesk', 'Drift', 'Segment', 'Mixpanel',
+      'OneTrust', 'Wiz', 'Jamf', 'HackerOne', 'Okta', 'Auth0', '1Password', 'Proofpoint', 'Mimecast', 'Duo Security',
+      'Postman', 'GitHub', 'Cloudflare', 'Vercel', 'Netlify', 'Fastly', 'AWS Route 53', 'AWS CloudFront',
+      'Shopify', 'Webflow', 'Wix', 'Squarespace', 'WordPress', 'WP Engine', 'Datadog', 'Sentry',
+      'LaunchDarkly', 'Twilio', 'Snowflake', 'Amazon SES', 'Resend',
+      'Notion', 'Miro', 'Atlassian', 'Slack', 'Figma', 'Linear', 'Zoom', 'Canva', 'Loom', 'Zapier',
+      'DocuSign', 'Google Workspace', 'Google site verification', 'Microsoft 365', 'SendGrid', 'Postmark',
+      'Mailgun', 'Mailchimp', 'Klaviyo', 'Braze', 'Brevo', 'Dropbox', 'Asana', 'Adobe',
+    ];
+    for (const name of v2CoreNames) {
+      expect(getVendorSpec(name)).toBeDefined();
+    }
+
+    // Generic prose TXT record containing short vendor words MUST NOT trigger false positives
+    const proseTxt =
+      'v=custom note about remote box dust gamma linear lever gong snyk vanta drata deel carta wiz apple meta';
+    const hits = identifySignalsInRecord('acme.io', 'TXT', proseTxt);
+    expect(hits).toHaveLength(0);
+  });
+
+  it('suppresses own-brand non-explicit DNS records across new v3 vendors too', () => {
+    expect(identifySignalsInRecord('zendesk.com', 'SUB', 'support.zendesk.com.', 'help')).toEqual([]);
+    expect(identifySignalsInRecord('greenhouse.io', 'TXT', 'v=spf1 include:mg-spf.greenhouse.io ~all').some((h) => h.name === 'Greenhouse')).toBe(false);
+    expect(identifySignalsInRecord('box.com', 'TXT', 'v=spf1 include:_spf.box.com ~all').some((h) => h.name === 'Box')).toBe(false);
+    expect(identifySignalsInRecord('digicert.com', 'CAA', '0 issue "digicert.com"')).toEqual([]);
+  });
+
   it('classifies vendors and email auth policies accurately', () => {
     expect(classifyVendor('Anthropic')).toBe('ai');
-    expect(classifyVendor('OpenAI')).toBe('ai');
+    expect(classifyVendor('Glean')).toBe('ai');
     expect(classifyVendor('HubSpot')).toBe('crm');
-    expect(classifyVendor('Stripe')).toBe('crm');
+    expect(classifyVendor('Adobe Marketo')).toBe('crm');
     expect(classifyVendor('Okta')).toBe('security');
-    expect(classifyVendor('Proofpoint')).toBe('security');
+    expect(classifyVendor('DigiCert')).toBe('security');
     expect(classifyVendor('Cloudflare')).toBe('cloud');
-    expect(classifyVendor('Snowflake')).toBe('cloud');
+    expect(classifyVendor('Databricks')).toBe('cloud');
     expect(classifyVendor('Google Workspace')).toBe('workspace');
-    expect(classifyVendor('Notion')).toBe('workspace');
+    expect(classifyVendor('Greenhouse')).toBe('workspace');
     expect(classifyVendor('SPF')).toBe('auth');
     expect(classifyVendor('DMARC')).toBe('auth');
     expect(classifyVendor('DMARC p=reject')).toBe('auth');
@@ -268,7 +358,7 @@ describe('domainSignals (Resilient Hedged Streaming DoH Engine)', () => {
     expect(ms.some((h) => h.name === 'Microsoft 365' && h.confidence === 'high')).toBe(true);
   });
 
-  it('groups deduplicated signals and ranks ai -> crm -> security -> cloud -> workspace -> self-verify -> own-brand -> auth', () => {
+  it('groups deduplicated signals and ranks ai, crm, security, cloud, workspace, self-verify, own-brand, auth', () => {
     const raw: RawSignal[] = [
       { name: 'SPF', category: 'auth', type: 'TXT', confidence: 'medium', excerpt: 'v=spf1 ...' },
       { name: 'DMARC p=reject', category: 'auth', type: '_dmarc TXT', confidence: 'high', excerpt: 'v=DMARC1; p=reject' },
@@ -1244,6 +1334,787 @@ describe('briefRenderer (Swiss Technical Intelligence Plate)', () => {
     // Full short text stays uncut with zero ellipsis
     const wrappedShort = wrapTextLines(fakeCtx, 'Short clean opener line.', 400, 3);
     expect(wrappedShort).toEqual(['Short clean opener line.']);
+
+    // Verify v3 telemetry headers are rendered on the Swiss plate
+    const drawnStrings = fillTextSpy.mock.calls.map((c) => String(c[0]));
+    expect(drawnStrings.some((s) => s.includes('EXTENSION BLIND-SPOT'))).toBe(true);
+    expect(drawnStrings.some((s) => s.includes('SPF / DMARC (RFC 7208)'))).toBe(true);
+    expect(drawnStrings.some((s) => s.includes('EST. SAAS FLOOR'))).toBe(true);
+    expect(drawnStrings.some((s) => s.includes('ICP FIT'))).toBe(true);
+
+    vi.unstubAllGlobals();
+  });
+});
+
+// ═════════════════════════════════════════════════════════════════════════════
+// BulkTechStack v3 Engine Verification Suites
+// ═════════════════════════════════════════════════════════════════════════════
+
+describe('v3 CAA PKI & Opt-In Deep Subdomain CNAME Engine', () => {
+  it('parses RFC 8659 CAA certificate authorities accurately and ignores iodef/deny tags', () => {
+    const issuers = extractCaaIssuers([
+      '0 issue "digicert.com"',
+      '0 issuewild "letsencrypt.org"',
+      '0 issue "pki.goog; cansignhttpexchanges=yes"',
+      '0 issue "amazon.com"',
+      '0 issue "sectigo.com"',
+      '0 issue ";"',
+      '0 iodef "mailto:security@acme.io"',
+    ]);
+    expect(issuers).toEqual([
+      'Amazon Trust Services',
+      'DigiCert',
+      'Google Trust Services',
+      "Let's Encrypt",
+      'Sectigo',
+    ]);
+  });
+
+  it('matches CAA vendor rules strictly on CAA records without firing non-CAA rules', () => {
+    const digicertHits = identifySignalsInRecord('acme.io', 'CAA', '0 issue "digicert.com"');
+    expect(digicertHits.map((h) => h.name)).toEqual(['DigiCert']);
+    expect(digicertHits[0].type).toBe('CAA');
+    expect(digicertHits[0].confidence).toBe('high');
+
+    const amazonCaaHits = identifySignalsInRecord('acme.io', 'CAA', '0 issue "amazon.com"');
+    expect(amazonCaaHits).toEqual([]); // Amazon SES must NOT fire on CAA!
+
+    const iodefHits = identifySignalsInRecord('acme.io', 'CAA', '0 iodef "mailto:sec@digicert.com"');
+    expect(iodefHits).toEqual([]);
+  });
+
+  it('skips subdomain probes by default (deepSubdomainScan=false) and probes help/status/docs/careers when opted in', async () => {
+    const queriedNames: string[] = [];
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const parsed = new URL(String(input));
+      const qname = parsed.searchParams.get('name') ?? '';
+      const qtype = parsed.searchParams.get('type') ?? 'TXT';
+      queriedNames.push(`${qname}:${qtype}`);
+
+      if (qname === 'help.acme.io' && qtype === 'CNAME') {
+        return makeDohResponse(qname, qtype, [{ data: 'acme.zendesk.com.' }]);
+      }
+      if (qname === 'status.acme.io' && qtype === 'CNAME') {
+        return makeDohResponse(qname, qtype, [{ data: 'abc123.stspg-customer.com.' }]);
+      }
+      if (qname === 'docs.acme.io' && qtype === 'CNAME') {
+        return makeDohResponse(qname, qtype, [{ data: 'cname.mintlify-dns.com.' }]);
+      }
+      if (qname === 'careers.acme.io' && qtype === 'CNAME') {
+        return makeDohResponse(qname, qtype, [{ data: 'jobs.ashbyhq.com.' }]);
+      }
+      if (qname === 'acme.io' && qtype === 'CAA') {
+        return makeDohResponse(qname, qtype, [
+          { data: '0 issue "digicert.com"' },
+          { data: '0 issue "pki.goog"' },
+        ]);
+      }
+      if (qname === 'acme.io' && qtype === 'TXT') {
+        return makeDohResponse(qname, qtype, [
+          { data: '"anthropic-domain-verification=abc123"' },
+          { data: '"v=spf1 include:_spf.google.com -all"' },
+        ]);
+      }
+      return makeDohResponse(qname, qtype, []);
+    });
+
+    const standard = await scanDomain('acme.io');
+    expect(standard.subProbed).toBe(false);
+    expect(queriedNames.some((q) => q.startsWith('help.'))).toBe(false);
+    expect(standard.caaIssuers).toEqual(['DigiCert', 'Google Trust Services']);
+    expect(getDetectedVendors(standard).some((v) => v.name === 'DigiCert')).toBe(true);
+
+    const deep = await scanDomain('acme.io', { deepSubdomains: true, forceRefresh: true });
+    expect(deep.subProbed).toBe(true);
+    expect(deep.subdomainProbes).toHaveLength(4);
+    const names = getDetectedVendors(deep).map((v) => v.name);
+    expect(names).toContain('Zendesk');
+    expect(names).toContain('Atlassian Statuspage');
+    expect(names).toContain('Mintlify');
+    expect(names).toContain('Ashby');
+    expect(deep.traces?.filter((t) => t.source === 'SUB')).toHaveLength(4);
+  });
+
+  it('strictly isolates SUB NXDOMAIN and SUB timeout errors from apex DomainStatus and failedSources', async () => {
+    vi.spyOn(globalThis, 'fetch').mockImplementation(async (input) => {
+      const parsed = new URL(String(input));
+      const qname = parsed.searchParams.get('name') ?? '';
+      const qtype = parsed.searchParams.get('type') ?? 'TXT';
+
+      if (qname === 'help.isolated.io' || qname === 'docs.isolated.io' || qname === 'careers.isolated.io') {
+        return makeDohResponse(qname, qtype, [], 3); // NXDOMAIN on subdomains
+      }
+      if (qname === 'status.isolated.io') {
+        return new Response('upstream error', { status: 503 }); // Error on one subdomain
+      }
+      if (qname === 'isolated.io' && qtype === 'TXT') {
+        return makeDohResponse(qname, qtype, [{ data: '"openai-domain-verification=dv-iso1"' }]);
+      }
+      return makeDohResponse(qname, qtype, []);
+    });
+
+    const res = await scanDomain('isolated.io', {
+      deepSubdomainScan: true,
+      hedgeDelayMs: 15,
+      attemptTimeoutMs: 250,
+    });
+    expect(res.status).toBe('Match');
+    expect(res.failedSources).toEqual([]);
+    expect(res.subdomainProbes?.filter((p) => p.status === 'nxdomain')).toHaveLength(3);
+    expect(res.subdomainProbes?.filter((p) => p.status === 'error')).toHaveLength(1);
+    expect(res.note).toContain('subdomain probe');
+  });
+
+  it('hydrates verifiedSnapshot with real CAA, SPF audits, 134-catalog matches, and >= 75% blind-spot on all 5 flagship hosts', () => {
+    const stripe = VERIFIED_SNAPSHOT_RESULTS['stripe.com'];
+    const figma = VERIFIED_SNAPSHOT_RESULTS['figma.com'];
+    const vercel = VERIFIED_SNAPSHOT_RESULTS['vercel.com'];
+
+    expect(stripe.caaIssuers).toContain('DigiCert');
+    expect(stripe.caaIssuers).toContain('Amazon Trust Services');
+    expect(getDetectedVendors(stripe).some((v) => v.name === 'Greenhouse')).toBe(true);
+    expect(getDetectedVendors(stripe).some((v) => v.name === 'Qualtrics')).toBe(true);
+    expect(getDetectedVendors(stripe).some((v) => v.name === 'DigiCert')).toBe(true);
+
+    expect(figma.caaIssuers).toContain("Let's Encrypt");
+    expect(figma.caaIssuers).toContain('Google Trust Services');
+    expect(getDetectedVendors(figma).some((v) => v.name === 'Greenhouse')).toBe(true);
+    expect(figma.spfAudit?.lookupCount).toBe(4); // 9 ip4s do not count!
+    expect(figma.spfAudit?.status).toBe('safe');
+
+    expect(vercel.caaIssuers).toContain('Sectigo');
+    expect(getDetectedVendors(vercel).some((v) => v.name === 'Adobe Marketo')).toBe(true);
+    expect(vercel.spfAudit?.lookupCount).toBe(8);
+    expect(vercel.spfAudit?.status).toBe('warning');
+
+    for (const host of VERIFIED_SNAPSHOT_HOSTS) {
+      const stats = getVendorExtensionStats(VERIFIED_SNAPSHOT_RESULTS[host]);
+      expect(stats.total).toBeGreaterThanOrEqual(12);
+      expect(stats.blindSpotPct).toBeGreaterThanOrEqual(75);
+    }
+    expect(XRAY_QUICK_DOMAINS).toHaveLength(5);
+  });
+});
+
+describe('v3 spfAudit (RFC 7208 §4.6.4 Lookup & Hygiene Auditor)', () => {
+  it('flags missing SPF records cleanly and reports DMARC spoofing exposure', () => {
+    const report = auditSpfFromTxtRecords(['google-site-verification=abc'], 'nospf.io', 'p=none');
+    expect(report.status).toBe('missing');
+    expect(report.spfRecordCount).toBe(0);
+    expect(report.lookupCount).toBe(0);
+    expect(report.qualifier).toBe('none');
+    expect(report.dmarcSpoofExposure).toBe(true);
+    expect(report.findings.some((f) => f.id === 'spf-missing')).toBe(true);
+    expect(report.findings.some((f) => f.id === 'dmarc-monitoring-only')).toBe(true);
+    expect(report.scopeNote).toBe(SPF_SCOPE_NOTE);
+  });
+
+  it('excludes non-counting ip4, ip6, all, and exp mechanisms while accurately counting include/a/mx/ptr/exists/redirect', () => {
+    const spf =
+      'v=spf1 ip4:198.51.100.1/24 ip6:2001:db8::/32 a mx ptr exists:%{i}.spf.acme.io include:_spf.google.com redirect=_spf.example.com exp=explain.acme.io -all';
+    const report = auditSpfFromTxtRecords([spf], 'acme.io', 'p=reject');
+
+    expect(report.lookupCount).toBe(6);
+    expect(report.countsByMechanism).toEqual({
+      include: 1,
+      a: 1,
+      mx: 1,
+      ptr: 1,
+      exists: 1,
+      redirect: 1,
+    });
+    expect(report.mechanisms.find((m) => m.mechanism === 'ip4')?.countsTowardLimit).toBe(false);
+    expect(report.mechanisms.find((m) => m.mechanism === 'ip6')?.countsTowardLimit).toBe(false);
+    expect(report.mechanisms.find((m) => m.mechanism === 'all')?.countsTowardLimit).toBe(false);
+    expect(report.mechanisms.find((m) => m.mechanism === 'include')?.vendorName).toBe('Google Workspace');
+    // ptr triggers warning even at 6 lookups
+    expect(report.status).toBe('warning');
+    expect(report.findings.some((f) => f.id === 'spf-deprecated-ptr')).toBe(true);
+    expect(report.dmarcSpoofExposure).toBe(false);
+  });
+
+  it('classifies safe (<=7), warning (8..10), and overflow (>10) lookup thresholds deterministically', () => {
+    const makeSpf = (n: number, qual = '-all') =>
+      `v=spf1 ${Array.from({ length: n }, (_, i) => `include:s${i + 1}.mail.example`).join(' ')} ${qual}`;
+
+    expect(auditSpfFromTxtRecords([makeSpf(7)], 'a.io', 'p=reject').status).toBe('safe');
+    expect(auditSpfFromTxtRecords([makeSpf(8)], 'a.io', 'p=reject').status).toBe('warning');
+    expect(auditSpfFromTxtRecords([makeSpf(9)], 'a.io', 'p=reject').status).toBe('warning');
+    expect(auditSpfFromTxtRecords([makeSpf(10)], 'a.io', 'p=reject').status).toBe('warning');
+
+    const over = auditSpfFromTxtRecords([makeSpf(11)], 'a.io', 'p=reject');
+    expect(over.status).toBe('overflow');
+    expect(over.lookupCount).toBe(11);
+    expect(over.findings.some((f) => f.id === 'spf-overflow' && f.severity === 'err')).toBe(true);
+  });
+
+  it('flags duplicate v=spf1 TXT records as RFC 7208 PermError overflow', () => {
+    const dup = auditSpfFromTxtRecords(
+      [
+        'v=spf1 include:_spf.google.com ~all',
+        'v=spf1 include:sendgrid.net -all',
+      ],
+      'dup.io',
+      'p=reject'
+    );
+    expect(dup.multipleSpfRecords).toBe(true);
+    expect(dup.spfRecordCount).toBe(2);
+    expect(dup.status).toBe('overflow');
+    expect(dup.findings.some((f) => f.id === 'spf-duplicate' && f.severity === 'err')).toBe(true);
+  });
+
+  it('flags permissive +all, neutral ?all, and missing terminal qualifier accurately', () => {
+    const plusAll = auditSpfFromTxtRecords(['v=spf1 include:_spf.google.com +all'], 'open.io', 'p=none');
+    expect(plusAll.qualifier).toBe('+all');
+    expect(plusAll.status).toBe('warning');
+    expect(plusAll.findings.some((f) => f.id === 'spf-plus-all' && f.severity === 'err')).toBe(true);
+
+    const neutralAll = auditSpfFromTxtRecords(['v=spf1 include:_spf.google.com ?all'], 'neutral.io');
+    expect(neutralAll.qualifier).toBe('?all');
+    expect(neutralAll.status).toBe('warning');
+
+    const noAll = auditSpfFromTxtRecords(['v=spf1 include:_spf.google.com'], 'noall.io');
+    expect(noAll.qualifier).toBe('none');
+    expect(noAll.status).toBe('warning');
+  });
+
+  it('reconstructs SPF audit from rawSignals when inspecting legacy v2 snapshots lacking spfAudit', () => {
+    const legacySnapshot: DomainScanResult = {
+      ...VERIFIED_SNAPSHOT_RESULTS['vercel.com'],
+      spfAudit: undefined,
+    };
+    const derived = auditSpfRecord(legacySnapshot);
+    expect(derived.lookupCount).toBe(8);
+    expect(derived.status).toBe('warning');
+  });
+});
+
+describe('v3 icpPlaybooks (Sell-Against / Sell-Alongside & Honest SaaS Floor)', () => {
+  it('defines 4 authoritative built-in playbooks with exact modes and mandatory disclosure', () => {
+    expect(BUILTIN_ICP_PLAYBOOKS).toHaveLength(4);
+    expect(getPlaybookById('ai-governance-devsecops').mode).toBe('sell-alongside');
+    expect(getPlaybookById('legacy-support-crm-ripout').mode).toBe('sell-against');
+    expect(getPlaybookById('email-security-dmarc-hardening').mode).toBe('sell-against');
+    expect(getPlaybookById('enterprise-zerotrust-expansion').mode).toBe('sell-alongside');
+    expect(SPEND_ESTIMATE_DISCLOSURE).toContain('Excludes seat counts, negotiated discounts');
+  });
+
+  it('scores Hot/Warm/Monitor tiers, blind-spot %, and auditable spendBreakdown summing strictly to estAnnualFootprintUsd', () => {
+    const aiPb = getPlaybookById('ai-governance-devsecops');
+    const stripeAi = evaluateAccountIcp(VERIFIED_SNAPSHOT_RESULTS['stripe.com'], aiPb);
+
+    expect(stripeAi.fitScore).toBeGreaterThanOrEqual(70);
+    expect(stripeAi.priorityTier).toBe('Hot');
+    expect(stripeAi.matchedHooks.some((h) => h.label === 'Anthropic')).toBe(true);
+    expect(stripeAi.extensionBlindSpotPct).toBeGreaterThanOrEqual(75);
+    expect(stripeAi.disclosure).toBe(SPEND_ESTIMATE_DISCLOSURE);
+
+    const sumMin = stripeAi.spendBreakdown.reduce((acc, item) => acc + item.minUsd, 0);
+    const sumMax = stripeAi.spendBreakdown.reduce((acc, item) => acc + item.maxUsd, 0);
+    expect(stripeAi.estAnnualFootprintUsd).toEqual([sumMin, sumMax]);
+    expect(sumMin).toBeGreaterThan(50_000);
+    expect(formatUsdFloorRange([84000, 260000])).toBe('$84k–$260k/yr');
+    expect(formatUsdFloorRange([0, 0])).toBe('—');
+  });
+
+  it('evaluates sell-against displacement cues, policy triggers, custom playbooks, and batch rollups', () => {
+    const legacyPb = getPlaybookById('legacy-support-crm-ripout');
+    const vercelLegacy = evaluateAccountIcp(VERIFIED_SNAPSHOT_RESULTS['vercel.com'], legacyPb);
+    // vercel.com has Salesforce + Adobe Marketo => strong sell-against match
+    expect(vercelLegacy.mode).toBe('sell-against');
+    expect(vercelLegacy.matchedHooks.some((h) => h.label === 'Salesforce')).toBe(true);
+    expect(vercelLegacy.matchedHooks.some((h) => h.label === 'Adobe Marketo')).toBe(true);
+    expect(vercelLegacy.fitScore).toBeGreaterThanOrEqual(70);
+
+    const emailPb = getPlaybookById('email-security-dmarc-hardening');
+    const weakHost: DomainScanResult = {
+      ...VERIFIED_SNAPSHOT_RESULTS['vercel.com'],
+      host: 'weak.example',
+      normalizedHost: 'weak.example',
+      dmarcPolicy: 'p=none',
+    };
+    const weakEval = evaluateAccountIcp(weakHost, emailPb);
+    expect(weakEval.matchedHooks.some((h) => h.kind === 'policy' && h.label.includes('DMARC p=none'))).toBe(true);
+    expect(weakEval.matchedHooks.some((h) => h.kind === 'policy' && h.label.includes('SPF'))).toBe(true);
+    expect(weakEval.matchedHooks.some((h) => h.kind === 'policy' && h.label.includes('SEG'))).toBe(true);
+
+    const custom = buildCustomPlaybook('sell-against', ['Wiz', 'Okta', 'Wiz'], {
+      name: 'Custom Sec Target',
+    });
+    expect(custom.isCustom).toBe(true);
+    expect(custom.targetVendors).toEqual(['Wiz', 'Okta']);
+    const figmaCustom = evaluateAccountIcp(VERIFIED_SNAPSHOT_RESULTS['figma.com'], custom);
+    expect(figmaCustom.matchedHooks.map((h) => h.label)).toEqual(['Wiz']);
+    expect(figmaCustom.priorityTier).toBe('Warm');
+
+    const rollup = evaluateBatchIcp(
+      [
+        ...Object.values(VERIFIED_SNAPSHOT_RESULTS),
+        { ...weakHost, status: 'Deferred' },
+      ],
+      getPlaybookById('ai-governance-devsecops')
+    );
+    expect(rollup.hotCount).toBe(5);
+    expect(rollup.avgBlindSpotPct).toBeGreaterThanOrEqual(75);
+    expect(rollup.aggregateSpendFloorUsd[0]).toBeGreaterThan(200_000);
+  });
+});
+
+describe('v3 aiBridge & Multi-Channel Outreach (Zero-Hallucination & <= 300-Char LinkedIn DM)', () => {
+  it('builds structured Clay webhook & batch JSON payloads with blindSpot, SPF, CAA, ICP, and preserved CRM columns', () => {
+    const pb = getPlaybookById('ai-governance-devsecops');
+    const single = buildClayWebhookPayload(VERIFIED_SNAPSHOT_RESULTS['stripe.com'], {
+      playbook: pb,
+      extraColumns: { 'Account ID': 'A21', ARR: '$420k' },
+    });
+
+    expect(single.schema).toBe('bulktechstack.v3.account');
+    expect(single.host).toBe('stripe.com');
+    expect(single.emailAuth.spfStatus).toBe('safe');
+    expect(single.caaIssuers).toContain('DigiCert');
+    expect(single.blindSpot.blindSpotPct).toBeGreaterThanOrEqual(75);
+    expect(single.icp?.priorityTier).toBe('Hot');
+    expect(single.estAnnualFootprintUsd.disclosure).toBe(SPEND_ESTIMATE_DISCLOSURE);
+    expect(single.crmColumns?.['Account ID']).toBe('A21');
+    // Own-brand Stripe must NOT appear in Clay third-party vendor array
+    expect(single.vendors.some((v) => v.name === 'Stripe')).toBe(false);
+
+    const sheet = parseCsvText(sampleAccountsCsv(), 'sample.csv');
+    const batchJson = buildBatchClayJson(sheet, VERIFIED_SNAPSHOT_RESULTS, pb);
+    const parsedBatch = JSON.parse(batchJson) as { schema: string; count: number; accounts: Array<{ crmColumns?: Record<string, string> }> };
+    expect(parsedBatch.schema).toBe('bulktechstack.v3.batch');
+    expect(parsedBatch.count).toBe(4); // Preserves duplicate stripe.com A21 & D48 rows!
+    expect(parsedBatch.accounts.map((a) => a.crmColumns?.['Account ID'])).toEqual(['A21', 'B09', 'C14', 'D48']);
+
+    const flexSingle = JSON.parse(buildClayJsonPayload(VERIFIED_SNAPSHOT_RESULTS['linear.app'], { playbook: pb })) as { host: string };
+    expect(flexSingle.host).toBe('linear.app');
+  });
+
+  it('builds Zero-Hallucination LLM prompts grounded strictly in verified DNS facts with safe URL deep-links', () => {
+    const pb = getPlaybookById('ai-governance-devsecops');
+    const prompt = buildZeroHallucinationPrompt(VERIFIED_SNAPSHOT_RESULTS['stripe.com'], {
+      persona: 'engineering',
+      channel: 'cold-email',
+      playbook: pb,
+      provider: 'claude',
+    });
+
+    expect(prompt.host).toBe('stripe.com');
+    expect(prompt.groundedVendors).toContain('Anthropic');
+    expect(prompt.groundedVendors).toContain('Greenhouse');
+    expect(prompt.groundedVendors).not.toContain('Stripe'); // own-brand excluded
+    expect(prompt.groundedVendors).not.toContain('CrowdStrike'); // unverified excluded
+    expect(prompt.promptText).toContain('STRICT ANTI-HALLUCINATION RULES');
+    expect(prompt.promptText).toContain('NEVER invent employee counts');
+    expect(prompt.promptText).not.toContain('CrowdStrike');
+    expect(prompt.promptText).not.toContain('\u2192');
+    expect(prompt.factCount).toBeGreaterThan(10);
+    expect(prompt.estimatedTokens).toBeGreaterThan(50);
+
+    // Ergonomic wrapper with precomputed assessment & spfAudit
+    const assessment = evaluateAccountIcp(VERIFIED_SNAPSHOT_RESULTS['linear.app'], pb);
+    const llmPrompt = buildZeroHallucinationLlmPrompt(
+      VERIFIED_SNAPSHOT_RESULTS['linear.app'],
+      assessment,
+      VERIFIED_SNAPSHOT_RESULTS['linear.app'].spfAudit,
+      { persona: 'security', channel: 'linkedin-dm' }
+    );
+    expect(llmPrompt.claudeUrl?.startsWith('https://claude.ai/new?q=')).toBe(true);
+    expect(llmPrompt.chatgptUrl?.startsWith('https://chatgpt.com/?q=')).toBe(true);
+
+    // Oversized prompt (>3,400 chars) returns null URLs cleanly so UI falls back to Copy
+    const hugeResult: DomainScanResult = {
+      ...VERIFIED_SNAPSHOT_RESULTS['figma.com'],
+      groupedSignals: [
+        ...VERIFIED_SNAPSHOT_RESULTS['figma.com'].groupedSignals,
+        ...Array.from({ length: 30 }, (_, i) => ({
+          name: `ExtraVendor${i}`,
+          category: 'cloud' as const,
+          highestConfidence: 'high' as const,
+          recordTypes: ['TXT' as const],
+          bestExcerpt: 'x'.repeat(120),
+          matchCount: 1,
+          excerpts: ['x'.repeat(120)],
+          isSelfVerification: false,
+          isPolicy: false,
+        })),
+      ],
+    };
+    const oversized = buildZeroHallucinationPrompt(hugeResult, {
+      persona: 'revops',
+      channel: 'pre-call-brief',
+    });
+    expect(oversized.promptText.length).toBeGreaterThan(3400);
+    expect(oversized.claudeUrl).toBeNull();
+    expect(oversized.chatgptUrl).toBeNull();
+  });
+
+  it('produces 3-Channel x 3-Persona outreach with LinkedIn DMs <= 300 chars and zero arrow glyphs', () => {
+    const pb = getPlaybookById('legacy-support-crm-ripout');
+    for (const host of VERIFIED_SNAPSHOT_HOSTS) {
+      const dossier = generateOutreachDossier(VERIFIED_SNAPSHOT_RESULTS[host], pb);
+      expect(dossier.markdown).not.toContain('\u2192');
+      expect(dossier.crmNote).not.toContain('\u2192');
+
+      for (const persona of ['engineering', 'revops', 'security'] as const) {
+        const v = dossier.variants[persona];
+        expect(v.emailSubject).not.toContain('\u2192');
+        expect(v.emailBody).not.toContain('\u2192');
+        expect(v.channels.coldEmail.subject).toBe(v.emailSubject);
+        expect(v.channels.coldEmail.wordCount).toBeGreaterThan(10);
+
+        expect(v.channels.linkedinDm.body.length).toBeLessThanOrEqual(300);
+        expect(v.channels.linkedinDm.charCount).toBe(v.channels.linkedinDm.body.length);
+        expect(v.channels.linkedinDm.body).not.toContain('\u2192');
+
+        expect(v.channels.preCallBrief.openingHypothesis.length).toBeGreaterThan(15);
+        expect(v.channels.preCallBrief.discoveryQuestions).toHaveLength(3);
+        expect(v.channels.preCallBrief.riskFlags.length).toBeGreaterThanOrEqual(1);
+        expect(v.channels.preCallBrief.anchorEvidence.length).toBeGreaterThanOrEqual(1);
+      }
+    }
+
+    // Security pre-call brief references real SPF warning on vercel.com
+    const vercelSec = generateOutreachDossier(VERIFIED_SNAPSHOT_RESULTS['vercel.com']).variants.security;
+    expect(vercelSec.channels.preCallBrief.riskFlags.some((f) => f.includes('8/10'))).toBe(true);
+  });
+});
+
+describe('v3 watchlistStore (Strict 2-Consecutive-Valid-Absence Anti-Flake State Machine)', () => {
+  it('seeds baseline without spurious Added events and transitions active -> Pending 1/2 -> flake recovery -> Pending 1/2 -> Confirmed Removed', () => {
+    const mockStorage = makeMemoryStorage();
+    vi.stubGlobal('window', { localStorage: mockStorage });
+    clearWatchlist();
+
+    const base = VERIFIED_SNAPSHOT_RESULTS['figma.com'];
+    const seeded = addToWatchlist('figma.com', base, 'Tier-1 strategic target');
+    expect(seeded.entries).toHaveLength(1);
+    expect(seeded.events).toHaveLength(0); // Initial baseline must NOT spam Added events!
+    expect(isHostWatched('figma.com')).toBe(true);
+    expect(mockStorage.getItem(WATCHLIST_STORAGE_KEY)).toBeTruthy();
+
+    const withoutDrift: DomainScanResult = {
+      ...base,
+      checkedUtc: '2026-12-27T08:00:00.000Z',
+      groupedSignals: base.groupedSignals.filter((s) => s.name !== 'Drift'),
+    };
+
+    // Valid Absence #1 => Pending Absence 1/2 (NOT Confirmed Removed yet!)
+    const sweep1 = reconcileWatchlistScan('figma.com', withoutDrift);
+    expect(sweep1.newEvents).toHaveLength(1);
+    expect(sweep1.newEvents[0].kind).toBe('Pending Absence 1/2');
+    expect(sweep1.newEvents[0].vendorName).toBe('Drift');
+    expect(sweep1.state.entries[0].vendors['Drift'].state).toBe('pending-absence');
+    expect(sweep1.state.entries[0].vendors['Drift'].consecutiveAbsences).toBe(1);
+
+    // Flake recovery: Drift reappears on next valid scan => resets silently to active!
+    const recovery = reconcileWatchlistScan('figma.com', {
+      ...base,
+      checkedUtc: '2026-12-27T09:00:00.000Z',
+    });
+    expect(recovery.newEvents).toHaveLength(0);
+    expect(recovery.state.entries[0].vendors['Drift'].state).toBe('active');
+    expect(recovery.state.entries[0].vendors['Drift'].consecutiveAbsences).toBe(0);
+
+    // Real churn: 2 consecutive valid absences => Pending Absence 1/2 then Confirmed Removed!
+    const miss1 = reconcileWatchlistScan('figma.com', {
+      ...withoutDrift,
+      checkedUtc: '2026-12-28T08:00:00.000Z',
+    });
+    expect(miss1.newEvents.map((e) => e.kind)).toEqual(['Pending Absence 1/2']);
+
+    const miss2 = reconcileWatchlistScan('figma.com', {
+      ...withoutDrift,
+      checkedUtc: '2026-12-29T08:00:00.000Z',
+    });
+    expect(miss2.newEvents.map((e) => e.kind)).toEqual(['Confirmed Removed']);
+    expect(miss2.state.entries[0].vendors['Drift'].state).toBe('confirmed-removed');
+    expect(miss2.state.entries[0].vendors['Drift'].consecutiveAbsences).toBe(2);
+
+    // 3rd consecutive absence MUST NOT emit duplicate Confirmed Removed event!
+    const miss3 = reconcileWatchlistScan('figma.com', {
+      ...withoutDrift,
+      checkedUtc: '2026-12-30T08:00:00.000Z',
+    });
+    expect(miss3.newEvents).toHaveLength(0);
+
+    // Re-adoption after Confirmed Removed emits Added!
+    const readopt = reconcileWatchlistScan('figma.com', {
+      ...base,
+      checkedUtc: '2026-12-31T08:00:00.000Z',
+    });
+    expect(readopt.newEvents.map((e) => e.kind)).toEqual(['Added']);
+    expect(readopt.state.entries[0].vendors['Drift'].state).toBe('active');
+
+    vi.unstubAllGlobals();
+  });
+
+  it('ignores transient timeouts/Inconclusive scans and failed backing record types without incrementing absence counters', () => {
+    const mockStorage = makeMemoryStorage();
+    vi.stubGlobal('window', { localStorage: mockStorage });
+    clearWatchlist();
+
+    const base = VERIFIED_SNAPSHOT_RESULTS['stripe.com'];
+    pinWatchlistHost('stripe.com', base);
+
+    // 1. Host-level Inconclusive timeout => 0 events, 0 absence increments
+    const timeoutRes: DomainScanResult = {
+      ...base,
+      status: 'Inconclusive',
+      groupedSignals: [],
+      failedSources: ['TXT', 'MX', 'NS'],
+      checkedUtc: '2026-12-27T08:00:00.000Z',
+    };
+    const afterTimeout = reconcileWatchlistScan('stripe.com', timeoutRes);
+    expect(afterTimeout.newEvents).toHaveLength(0);
+    expect(afterTimeout.state.entries[0].vendors['Anthropic'].consecutiveAbsences).toBe(0);
+    expect(afterTimeout.state.entries[0].vendors['Anthropic'].state).toBe('active');
+
+    // 2. Partial match where TXT failed => TXT-backed Anthropic skipped, MX-backed Google Workspace still evaluated!
+    const txtFailedPartial: DomainScanResult = {
+      ...base,
+      status: 'Partial match',
+      failedSources: ['TXT'],
+      groupedSignals: base.groupedSignals.filter((s) => !s.recordTypes.includes('TXT')),
+      checkedUtc: '2026-12-27T09:00:00.000Z',
+    };
+    const afterPartial = reconcileWatchlistScan('stripe.com', txtFailedPartial);
+    expect(afterPartial.newEvents.some((e) => e.vendorName === 'Anthropic')).toBe(false);
+    expect(afterPartial.state.entries[0].vendors['Anthropic'].consecutiveAbsences).toBe(0);
+
+    // 3. SUB-only vendor skipped when subProbed === false
+    const entryWithSub = {
+      ...loadWatchlistState().entries[0],
+      subProbed: true,
+      vendors: {
+        ...loadWatchlistState().entries[0].vendors,
+        Mintlify: {
+          name: 'Mintlify',
+          category: 'cloud' as const,
+          recordTypes: ['SUB' as const],
+          state: 'active' as const,
+          consecutiveAbsences: 0,
+          firstSeenUtc: '2026-12-26T00:00:00.000Z',
+          lastSeenUtc: '2026-12-26T00:00:00.000Z',
+          lastCheckedUtc: '2026-12-26T00:00:00.000Z',
+          bestExcerpt: 'docs.stripe.com CNAME cname.mintlify-dns.com',
+        },
+      },
+    };
+    const subDiff = diffWatchlistSnapshots(entryWithSub, { ...base, subProbed: false });
+    expect(subDiff.newEvents.some((e) => e.vendorName === 'Mintlify')).toBe(false);
+    expect(subDiff.updatedEntry.vendors['Mintlify'].consecutiveAbsences).toBe(0);
+
+    vi.unstubAllGlobals();
+  });
+
+  it('detects Auth Changed events, supports batch sweeps, acknowledgements, JSON import/export, and unpinning', () => {
+    const mockStorage = makeMemoryStorage();
+    vi.stubGlobal('window', { localStorage: mockStorage });
+    clearWatchlist();
+
+    addToWatchlist('figma.com', VERIFIED_SNAPSHOT_RESULTS['figma.com']);
+
+    // DMARC upgrades from p=quarantine to p=reject + Okta added
+    const upgraded: DomainScanResult = {
+      ...VERIFIED_SNAPSHOT_RESULTS['figma.com'],
+      checkedUtc: '2026-12-28T10:00:00.000Z',
+      dmarcPolicy: 'p=reject',
+      groupedSignals: [
+        ...VERIFIED_SNAPSHOT_RESULTS['figma.com'].groupedSignals,
+        {
+          name: 'Okta',
+          category: 'security',
+          highestConfidence: 'high',
+          recordTypes: ['TXT'],
+          bestExcerpt: 'okta-verification=new999',
+          matchCount: 1,
+          excerpts: ['okta-verification=new999'],
+          isSelfVerification: false,
+          isPolicy: false,
+        },
+      ],
+    };
+
+    const batch = recordWatchlistSweep({ 'figma.com': upgraded });
+    expect(batch.newEvents.some((e) => e.kind === 'Added' && e.vendorName === 'Okta')).toBe(true);
+    expect(batch.newEvents.some((e) => e.kind === 'Auth Changed' && e.before === 'p=quarantine' && e.after === 'p=reject')).toBe(true);
+
+    // Acknowledge single & all events
+    const firstId = batch.newEvents[0].id;
+    const afterAckOne = acknowledgeDriftEvent(firstId);
+    expect(afterAckOne.events.find((e) => e.id === firstId)?.acknowledged).toBe(true);
+    const afterAckAll = acknowledgeAllDriftEvents();
+    expect(afterAckAll.events.every((e) => e.acknowledged)).toBe(true);
+
+    // Export -> clear -> import round-trip
+    const exported = exportWatchlistJson();
+    clearWatchlist();
+    expect(loadWatchlistState().entries).toHaveLength(0);
+
+    const imported = importWatchlistJson(exported);
+    expect(imported.error).toBeNull();
+    expect(imported.imported).toBe(1);
+    expect(reconcileWatchlistBatch({}).state.entries).toHaveLength(1);
+
+    // Unpin removes host
+    const afterUnpin = unpinWatchlistHost('figma.com');
+    expect(afterUnpin.entries).toHaveLength(0);
+    expect(isHostWatched('figma.com')).toBe(false);
+    expect(removeFromWatchlist('figma.com').entries).toHaveLength(0);
+
+    vi.unstubAllGlobals();
+  });
+});
+
+describe('v3 CSV Clay Export & Topology Blind-Spot Metadata', () => {
+  it('enriches buildClayExportCsv with SPF lookups, CAA issuers, Blind-Spot %, Est. SaaS Floor, and ICP Fit columns', () => {
+    const sheet = parseCsvText(sampleAccountsCsv(), 'crm-v3.csv');
+    const map = new Map<string, DomainScanResult>(Object.entries(VERIFIED_SNAPSHOT_RESULTS));
+    const clayCsv = buildClayExportCsv(sheet, map, getPlaybookById('ai-governance-devsecops'));
+
+    expect(clayCsv.startsWith('\uFEFFRow,')).toBe(true);
+    expect(clayCsv).toContain('SPF Lookups');
+    expect(clayCsv).toContain('CAA Issuers');
+    expect(clayCsv).toContain('Extension Blind-Spot %');
+    expect(clayCsv).toContain('Est. SaaS Floor (USD)');
+    expect(clayCsv).toContain('ICP Fit Score');
+    expect(clayCsv).toContain('DigiCert');
+    expect(clayCsv).toContain('Hot');
+  });
+
+  it('attaches extensionVisible metadata onto topology vendor nodes for Blind-Spot Only canvas lens', () => {
+    const graph = buildTopologyGraph(Object.values(VERIFIED_SNAPSHOT_RESULTS));
+    const vendorNodes = graph.nodes.filter((n) => n.kind === 'vendor');
+    expect(vendorNodes.length).toBeGreaterThan(20);
+    for (const node of vendorNodes) {
+      expect(node.extensionVisible === false || node.extensionVisible === 'partial').toBe(true);
+    }
+    expect(vendorNodes.find((n) => n.label === 'Anthropic')?.extensionVisible).toBe(false);
+    expect(vendorNodes.find((n) => n.label === 'Cloudflare')?.extensionVisible).toBe('partial');
+  });
+
+  it('surfaces SPF lookup gaps and Extension Blind-Spot % in stackCompare displacement angles and markdown', () => {
+    const cmp = compareAccounts(
+      VERIFIED_SNAPSHOT_RESULTS['stripe.com'],
+      VERIFIED_SNAPSHOT_RESULTS['vercel.com']
+    );
+    expect(cmp.markdown).toContain('Extension Blind-Spot:');
+    expect(cmp.displacementAngles.some((a) => a.kind === 'auth-gap' && a.evidence.includes('SPF'))).toBe(true);
+    expect(cmp.markdown).not.toContain('\u2192');
+  });
+
+  it('recognizes v3 SEG/Edge/Dev vendors in maturityScoring and penalizes SPF PermError overflow', () => {
+    const overflowSpf =
+      'v=spf1 include:a1.ex include:a2.ex include:a3.ex include:a4.ex include:a5.ex include:a6.ex include:a7.ex include:a8.ex include:a9.ex include:a10.ex include:a11.ex -all';
+    const baseRes: DomainScanResult = {
+      host: 'sec-v3.example',
+      normalizedHost: 'sec-v3.example',
+      status: 'Match',
+      latencyMs: 38,
+      resolverUsed: 'dns.google',
+      dmarcPolicy: 'p=reject',
+      hasSpf: true,
+      groupedSignals: [
+        {
+          name: 'Barracuda Email Security',
+          category: 'security',
+          highestConfidence: 'high',
+          recordTypes: ['MX'],
+          bestExcerpt: 'd1.ess.barracudanetworks.com',
+          matchCount: 1,
+          excerpts: ['d1.ess.barracudanetworks.com'],
+          isSelfVerification: false,
+          isPolicy: false,
+        },
+        {
+          name: 'IBM NS1',
+          category: 'cloud',
+          highestConfidence: 'high',
+          recordTypes: ['NS'],
+          bestExcerpt: 'dns1.p01.nsone.net',
+          matchCount: 1,
+          excerpts: ['dns1.p01.nsone.net'],
+          isSelfVerification: false,
+          isPolicy: false,
+        },
+        {
+          name: 'DMARC p=reject',
+          category: 'auth',
+          highestConfidence: 'high',
+          recordTypes: ['_dmarc TXT'],
+          bestExcerpt: 'v=DMARC1; p=reject; pct=100; rua=mailto:d@sec-v3.example',
+          matchCount: 1,
+          excerpts: ['v=DMARC1; p=reject; pct=100; rua=mailto:d@sec-v3.example'],
+          isSelfVerification: false,
+          isPolicy: true,
+        },
+        {
+          name: 'SPF',
+          category: 'auth',
+          highestConfidence: 'medium',
+          recordTypes: ['TXT'],
+          bestExcerpt: overflowSpf,
+          matchCount: 1,
+          excerpts: [overflowSpf],
+          isSelfVerification: false,
+          isPolicy: true,
+        },
+      ],
+      rawSignals: [
+        {
+          name: 'SPF',
+          category: 'auth',
+          type: 'TXT',
+          confidence: 'medium',
+          excerpt: overflowSpf,
+        },
+      ],
+      failedSources: [],
+      checkedUtc: '2026-12-26T08:00:00.000Z',
+    };
+
+    const card = computeMaturityScorecard(baseRes);
+    // Barracuda SEG (+10) & IBM NS1 edge (+15) recognized; SPF overflow deducts 5 pts from 100 -> 95
+    expect(card.emailAuthScore).toBe(95);
+    expect(card.proofItems.some((p) => p.id === 'auth-seg' && p.matched)).toBe(true);
+    expect(card.proofItems.some((p) => p.id === 'sec-edge-dns' && p.matched)).toBe(true);
+    expect(card.proofItems.some((p) => p.id === 'auth-spf' && p.label.includes('PermError'))).toBe(true);
+  });
+
+  it('renders custom playbook ICP Fit & Blind-Spot % cleanly on 16:9 and 9:16 brief plates across Carbon and Drafting themes', () => {
+    const fillTextSpy = vi.fn();
+    const fakeCtx = {
+      shadowBlur: 0,
+      shadowColor: '',
+      fillStyle: '',
+      strokeStyle: '',
+      lineWidth: 1,
+      font: '',
+      textAlign: 'left',
+      fillRect: vi.fn(),
+      strokeRect: vi.fn(),
+      beginPath: vi.fn(),
+      moveTo: vi.fn(),
+      lineTo: vi.fn(),
+      stroke: vi.fn(),
+      fill: vi.fn(),
+      fillText: fillTextSpy,
+      measureText: (txt: string) => ({ width: txt.length * 7 }),
+      createRadialGradient: vi.fn(),
+    };
+    vi.stubGlobal('document', {
+      createElement: () => ({ width: 0, height: 0, getContext: () => fakeCtx }),
+    });
+
+    const pb = getPlaybookById('legacy-support-crm-ripout');
+    renderAccountBriefCanvas(VERIFIED_SNAPSHOT_RESULTS['vercel.com'], '16:9', 'obsidian', pb);
+    renderAccountBriefCanvas(VERIFIED_SNAPSHOT_RESULTS['vercel.com'], '9:16', 'daylight', pb);
+
+    const texts = fillTextSpy.mock.calls.map((c) => String(c[0]));
+    expect(texts.some((t) => t.includes('SPF 8/10 WARNING'))).toBe(true);
+    expect(texts.some((t) => t.includes('Legacy CRM/Support'))).toBe(true);
+    expect(texts.every((t) => !t.includes('\u2192'))).toBe(true);
 
     vi.unstubAllGlobals();
   });

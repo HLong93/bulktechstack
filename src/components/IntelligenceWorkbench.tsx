@@ -1,4 +1,6 @@
 import React, {
+  lazy,
+  Suspense,
   useCallback,
   useEffect,
   useId,
@@ -8,55 +10,65 @@ import React, {
 } from 'react';
 import {
   AlertTriangle,
-  ArrowLeftRight,
+  ArrowUpDown,
   Check,
   ChevronDown,
-  ChevronLeft,
-  ChevronRight,
   Clock,
-  Copy,
+  Code2,
   Download,
   GitCompareArrows,
   Grid3x3,
   History,
   ImageDown,
   LayoutList,
+  Link2,
   Pin,
   RefreshCw,
   Save,
   Search,
   Split,
+  Star,
   Trash2,
   X,
 } from 'lucide-react';
 import type {
+  AccountIcpAssessment,
   BatchRow,
   Category,
   DnsRecordType,
   DomainScanResult,
-  DomainStatus,
-  GroupedSignal,
+  IcpPlaybook,
   ParsedSheet,
+  PlaybookMode,
   SavedSnapshot,
   SnapshotDiff,
   StackComparison,
   ThemeMode,
   ViewMode,
+  WatchlistState,
 } from '../engine/types';
 import {
   CATEGORY_META,
   CATEGORY_ORDER,
-  TOTAL_VENDOR_COUNT,
+  VENDOR_CATALOG,
 } from '../engine/vendorCatalog';
-import { getDetectedVendors, getOwnBrandSignals } from '../engine/domainSignals';
+import {
+  getDetectedVendors,
+  getOwnBrandSignals,
+  getVendorExtensionStats,
+} from '../engine/domainSignals';
 import {
   computeBatchMaturityRollup,
   computeMaturityScorecard,
 } from '../engine/maturityScoring';
 import {
-  compareAccounts,
-  pickDefaultComparePair,
-} from '../engine/stackCompare';
+  BUILTIN_ICP_PLAYBOOKS,
+  SPEND_ESTIMATE_DISCLOSURE,
+  buildCustomPlaybook,
+  evaluateAccountIcp,
+  evaluateBatchIcp,
+  formatUsdFloorRange,
+} from '../engine/icpPlaybooks';
 import {
   clearAllSnapshots,
   deleteSavedSnapshot,
@@ -66,12 +78,45 @@ import {
   togglePinSnapshot,
 } from '../engine/snapshotStore';
 import {
-  formatHumanUtcDate,
-  formatHumanUtcDateTime,
-} from '../engine/outreachTemplates';
+  acknowledgeAllDriftEvents,
+  acknowledgeDriftEvent,
+  addToWatchlist,
+  loadWatchlistState,
+  removeFromWatchlist,
+} from '../engine/watchlistStore';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
-import { GlassSelect } from './GlassSelect';
-import { ForensicInspectorRail } from './ForensicInspectorRail';
+import { GlassSelect, type GlassSelectOption } from './GlassSelect';
+import {
+  copyTextReliable,
+  dmarcPillClass,
+  formatUtcDateTime,
+  resolveRowStatus,
+  spfBadgeClass,
+  spfStatusLabel,
+  statusBadgeInfo,
+} from './workbench/clipboard';
+
+const ForensicInspectorRail = lazy(() =>
+  import('./ForensicInspectorRail').then((m) => ({
+    default: m.ForensicInspectorRail,
+  }))
+);
+const MatrixView = lazy(() =>
+  import('./workbench/MatrixView').then((m) => ({ default: m.MatrixView }))
+);
+const CompareView = lazy(() =>
+  import('./workbench/CompareView').then((m) => ({ default: m.CompareView }))
+);
+const RejoinDiffView = lazy(() =>
+  import('./workbench/RejoinDiffView').then((m) => ({
+    default: m.RejoinDiffView,
+  }))
+);
+const WatchlistView = lazy(() =>
+  import('./workbench/WatchlistView').then((m) => ({
+    default: m.WatchlistView,
+  }))
+);
 
 export interface ActiveSnapshotDiffState {
   baselineLabel: string;
@@ -129,6 +174,25 @@ export interface IntelligenceWorkbenchProps {
   activeCategory?: Category | 'all';
   onCategoryChange?: (category: Category | 'all') => void;
   theme?: ThemeMode;
+  /** v3 Controlled or uncontrolled ICP Playbook state. */
+  activePlaybook?: IcpPlaybook | null;
+  onActivePlaybookChange?: (playbook: IcpPlaybook | null) => void;
+  /** v3 Controlled or uncontrolled Watchlist state & callbacks. */
+  watchlistState?: WatchlistState;
+  onToggleWatchHost?: (host: string) => void;
+  onRemoveWatchedHost?: (host: string) => void;
+  onResweepWatchlist?: (hosts: string[]) => void;
+  /** Alias for onResweepWatchlist aligned with blueprint Section 5.2. */
+  onRescanWatchlist?: (hosts: string[]) => void;
+  onAcknowledgeDrift?: (eventId?: string) => void;
+  /** v3 Trigger opt-in subdomain CNAME probes (help/status/docs/careers) on one host. */
+  onProbeSubdomains?: (host: string) => void;
+  /** v3 Share scan URL handler. */
+  onCopyShareUrl?: () => void;
+  shareUrlCopied?: boolean;
+  deepSubdomainScan?: boolean;
+  /** Alias for deepSubdomainScan. */
+  deepSubdomains?: boolean;
 }
 
 type CategoryFilter = 'all' | Category;
@@ -142,45 +206,8 @@ const VIEW_TABS: ReadonlyArray<{
   { id: 'heatmap', label: 'Matrix', keyHint: '2' },
   { id: 'compare', label: 'Compare', keyHint: '3' },
   { id: 'diff', label: 'Rejoin', keyHint: '4' },
+  { id: 'watchlist', label: 'Watchlist', keyHint: '5' },
 ];
-
-const DEFAULT_MATRIX_PAGE_SIZE = 10;
-
-function fallbackCopy(text: string): boolean {
-  if (typeof document === 'undefined') return false;
-  const textarea = document.createElement('textarea');
-  textarea.value = text;
-  textarea.setAttribute('readonly', '');
-  textarea.style.position = 'fixed';
-  textarea.style.top = '-9999px';
-  textarea.style.left = '-9999px';
-  textarea.style.opacity = '0';
-  document.body.appendChild(textarea);
-  textarea.focus();
-  textarea.select();
-  let ok = false;
-  try {
-    ok = document.execCommand('copy');
-  } catch {
-    ok = false;
-  }
-  document.body.removeChild(textarea);
-  return ok;
-}
-
-async function copyTextReliable(text: string): Promise<boolean> {
-  if (
-    typeof navigator !== 'undefined' &&
-    navigator.clipboard &&
-    typeof navigator.clipboard.writeText === 'function'
-  ) {
-    return navigator.clipboard
-      .writeText(text)
-      .then(() => true)
-      .catch(() => fallbackCopy(text));
-  }
-  return fallbackCopy(text);
-}
 
 function computeMedian(values: number[]): number | null {
   if (values.length === 0) return null;
@@ -190,91 +217,18 @@ function computeMedian(values: number[]): number | null {
   return Math.round((sorted[mid - 1] + sorted[mid]) / 2);
 }
 
-function signedDelta(n: number): string {
-  if (n > 0) return `+${n}`;
-  if (n < 0) return `${n}`;
-  return '0';
+function fitBadgeClass(tier: AccountIcpAssessment['priorityTier']): string {
+  if (tier === 'Hot') return 'wb-fit-badge is-hot';
+  if (tier === 'Warm') return 'wb-fit-badge is-warm';
+  return 'wb-fit-badge is-monitor';
 }
 
-function dmarcPillClass(policy: DomainScanResult['dmarcPolicy']): string {
-  if (policy === 'p=reject') return 'wb-auth-pill is-reject';
-  if (policy === 'p=quarantine') return 'wb-auth-pill is-quarantine';
-  return 'wb-auth-pill is-none';
-}
-
-function resolveRowStatus(
-  row: BatchRow,
-  res: DomainScanResult | undefined,
-  deferredSet: Set<string>,
-  isScanning: boolean,
-  hasAnyResults: boolean
-): DomainStatus | 'Resolving' {
-  if (row.isInvalid) return 'Invalid';
-  if (deferredSet.has(row.host) || res?.status === 'Deferred') return 'Deferred';
-  if (res) return res.status;
-  if (isScanning) return 'Resolving';
-  return hasAnyResults ? 'Deferred' : 'No signal';
-}
-
-function statusBadgeInfo(
-  status: DomainStatus | 'Resolving',
-  failedCount: number
-): { label: string; className: string } {
-  switch (status) {
-    case 'Match':
-      return { label: 'Match', className: 'bts-badge bts-badge-ok' };
-    case 'Partial match':
-      return {
-        label:
-          failedCount > 0
-            ? `Partial match (${failedCount} failed)`
-            : 'Partial match',
-        className: 'bts-badge bts-badge-warn',
-      };
-    case 'No signal':
-      return { label: 'No signal', className: 'bts-badge bts-badge-neutral' };
-    case 'Inconclusive':
-      return {
-        label: 'Inconclusive (Timeout)',
-        className: 'bts-badge bts-badge-err',
-      };
-    case 'Domain not found':
-      return {
-        label: 'Domain not found',
-        className: 'bts-badge bts-badge-neutral',
-      };
-    case 'Deferred':
-      return {
-        label: 'Deferred (10-host slice)',
-        className: 'bts-badge bts-badge-warn',
-      };
-    case 'Invalid':
-      return { label: 'Invalid', className: 'bts-badge bts-badge-err' };
-    case 'Resolving':
-      return { label: 'Resolving...', className: 'bts-badge bts-badge-signal' };
-  }
-}
-
-interface MatrixHoverInfo {
-  host: string;
-  vendor: string;
-  category: Category;
-  status: DomainStatus;
-  signal?: GroupedSignal;
-}
-
-interface RejoinBridgeGeometry {
-  width: number;
-  height: number;
-  links: Array<{
-    key: string;
-    host: string;
-    isDup: boolean;
-    isErr: boolean;
-    inY: number;
-    outY: number;
-    primaryY: number;
-  }>;
+function PaneLoadingFallback() {
+  return (
+    <div style={{ padding: '24px' }} aria-busy="true">
+      <div className="bts-skeleton" style={{ height: '180px', width: '100%' }} />
+    </div>
+  );
 }
 
 export function IntelligenceWorkbench({
@@ -305,11 +259,25 @@ export function IntelligenceWorkbench({
   onClearSnapshotDiff,
   activeCategory,
   onCategoryChange,
+  activePlaybook,
+  onActivePlaybookChange,
+  watchlistState,
+  onToggleWatchHost,
+  onRemoveWatchedHost,
+  onResweepWatchlist,
+  onRescanWatchlist,
+  onAcknowledgeDrift,
+  onProbeSubdomains,
+  onCopyShareUrl,
+  shareUrlCopied = false,
+  deepSubdomainScan = false,
+  deepSubdomains,
 }: IntelligenceWorkbenchProps) {
   const wbId = useId();
   const isSnapshotMode = Boolean(isSnapshot ?? isSample);
+  const isDeepSubdomains = Boolean(deepSubdomains ?? deepSubdomainScan);
 
-  // Controlled / uncontrolled states
+  // Controlled / uncontrolled view mode
   const [internalView, setInternalView] = useState<ViewMode>('table');
   const currentView = viewMode ?? internalView;
   const setView = useCallback(
@@ -320,6 +288,7 @@ export function IntelligenceWorkbench({
     [onViewModeChange]
   );
 
+  // Controlled / uncontrolled category filter
   const [internalCat, setInternalCat] = useState<CategoryFilter>('all');
   const currentCat: CategoryFilter = activeCategory ?? internalCat;
   const setCat = useCallback(
@@ -330,9 +299,10 @@ export function IntelligenceWorkbench({
     [onCategoryChange]
   );
 
-  const [internalInspectedHost, setInternalInspectedHost] = useState<string | null>(
-    null
-  );
+  // Controlled / uncontrolled Forensic Inspector
+  const [internalInspectedHost, setInternalInspectedHost] = useState<
+    string | null
+  >(null);
   const [internalRecordType, setInternalRecordType] = useState<
     DnsRecordType | 'ALL'
   >('ALL');
@@ -355,14 +325,109 @@ export function IntelligenceWorkbench({
     [isInspectorControlled, onInspectHost]
   );
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [matrixPage, setMatrixPage] = useState(0);
-  const [matrixPageSize, setMatrixPageSize] = useState(DEFAULT_MATRIX_PAGE_SIZE);
-  const [matrixHover, setMatrixHover] = useState<MatrixHoverInfo | null>(null);
-  const [activeDiffHost, setActiveDiffHost] = useState<string | null>(null);
-  const matrixPaneRef = useRef<HTMLDivElement | null>(null);
+  // Controlled / uncontrolled ICP Playbook state
+  const [internalPlaybook, setInternalPlaybook] = useState<IcpPlaybook>(
+    BUILTIN_ICP_PLAYBOOKS[0]
+  );
+  const [customEditorOpen, setCustomEditorOpen] = useState(false);
+  const [customVendors, setCustomVendors] = useState<string[]>([
+    'Anthropic',
+    'OpenAI',
+    'Okta',
+  ]);
+  const [customWeakDmarc, setCustomWeakDmarc] = useState(false);
+  const [customSpfWarn, setCustomSpfWarn] = useState(false);
+  const [rankByFit, setRankByFit] = useState(true);
 
-  // History snapshots popover
+  const effectivePlaybook: IcpPlaybook =
+    activePlaybook !== undefined && activePlaybook !== null
+      ? activePlaybook
+      : internalPlaybook;
+
+  const setPlaybook = useCallback(
+    (next: IcpPlaybook) => {
+      setInternalPlaybook(next);
+      onActivePlaybookChange?.(next);
+    },
+    [onActivePlaybookChange]
+  );
+
+  // Controlled / uncontrolled Watchlist state
+  const [localWatchlist, setLocalWatchlist] = useState<WatchlistState>(() =>
+    loadWatchlistState()
+  );
+  const effectiveWatchlist = watchlistState ?? localWatchlist;
+
+  const watchedHostSet = useMemo(
+    () => new Set(effectiveWatchlist.entries.map((e) => e.host)),
+    [effectiveWatchlist.entries]
+  );
+
+  const unreadDriftCount = useMemo(
+    () => effectiveWatchlist.events.filter((e) => !e.acknowledged).length,
+    [effectiveWatchlist.events]
+  );
+
+  const handleToggleWatch = useCallback(
+    (host: string) => {
+      if (!host) return;
+      if (onToggleWatchHost) {
+        onToggleWatchHost(host);
+        return;
+      }
+      if (watchedHostSet.has(host)) {
+        setLocalWatchlist(removeFromWatchlist(host));
+      } else {
+        setLocalWatchlist(addToWatchlist(host, results[host]));
+      }
+    },
+    [onToggleWatchHost, watchedHostSet, results]
+  );
+
+  const handleRemoveWatch = useCallback(
+    (host: string) => {
+      if (onRemoveWatchedHost) {
+        onRemoveWatchedHost(host);
+      } else if (onToggleWatchHost) {
+        onToggleWatchHost(host);
+      } else {
+        setLocalWatchlist(removeFromWatchlist(host));
+      }
+    },
+    [onRemoveWatchedHost, onToggleWatchHost]
+  );
+
+  const handlePinMultiple = useCallback(
+    (hosts: string[]) => {
+      for (const h of hosts) {
+        if (!watchedHostSet.has(h)) {
+          if (onToggleWatchHost) {
+            onToggleWatchHost(h);
+          } else {
+            setLocalWatchlist(addToWatchlist(h, results[h]));
+          }
+        }
+      }
+    },
+    [watchedHostSet, onToggleWatchHost, results]
+  );
+
+  const handleAckDrift = useCallback(
+    (eventId?: string) => {
+      if (onAcknowledgeDrift) {
+        onAcknowledgeDrift(eventId);
+        return;
+      }
+      setLocalWatchlist(
+        eventId ? acknowledgeDriftEvent(eventId) : acknowledgeAllDriftEvents()
+      );
+    },
+    [onAcknowledgeDrift]
+  );
+
+  const resweepHandler = onResweepWatchlist ?? onRescanWatchlist ?? onRetryFailed;
+
+  const [searchQuery, setSearchQuery] = useState('');
   const [historyOpen, setHistoryOpen] = useState(false);
   const [localSnapshots, setLocalSnapshots] = useState<SavedSnapshot[]>(() =>
     listSavedSnapshots()
@@ -370,28 +435,15 @@ export function IntelligenceWorkbench({
   const [localSnapshotDiff, setLocalSnapshotDiff] =
     useState<ActiveSnapshotDiffState | null>(null);
   const [copiedKey, setCopiedKey] = useState<string | null>(null);
+  const [internalComparePair, setInternalComparePair] = useState<
+    [string, string] | null
+  >(null);
 
   const historyWrapRef = useRef<HTMLDivElement | null>(null);
   const historyTriggerRef = useRef<HTMLButtonElement | null>(null);
   const modeTabRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const ledgerHostRefs = useRef<Array<HTMLButtonElement | null>>([]);
   const copyTimerRef = useRef<number | null>(null);
-
-  // Rejoin dynamic measurement refs
-  const rejoinGridRef = useRef<HTMLDivElement | null>(null);
-  const rejoinBridgeRef = useRef<HTMLDivElement | null>(null);
-  const rejoinInRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const rejoinOutRefs = useRef<Array<HTMLButtonElement | null>>([]);
-  const [bridgeGeom, setBridgeGeom] = useState<RejoinBridgeGeometry>({
-    width: 104,
-    height: 0,
-    links: [],
-  });
-
-  // Internal compare pair fallback
-  const [internalComparePair, setInternalComparePair] = useState<
-    [string, string] | null
-  >(null);
 
   const effectiveSnapshots = snapshots ?? localSnapshots;
   const effectiveSnapshotDiff = activeSnapshotDiff ?? localSnapshotDiff;
@@ -481,7 +533,7 @@ export function IntelligenceWorkbench({
     return list;
   }, [sheet.uniqueHosts, deferredSet, results]);
 
-  // Precompute maturity scorecards for all scanned hosts
+  // Precompute maturity scorecards, ICP assessments, and extension blind-spot stats
   const scorecardsByHost = useMemo(() => {
     const map = new Map<string, ReturnType<typeof computeMaturityScorecard>>();
     for (const res of scannedResults) {
@@ -490,12 +542,33 @@ export function IntelligenceWorkbench({
     return map;
   }, [scannedResults]);
 
+  const icpByHost = useMemo(() => {
+    const map = new Map<string, AccountIcpAssessment>();
+    for (const res of scannedResults) {
+      map.set(
+        res.normalizedHost || res.host,
+        evaluateAccountIcp(res, effectivePlaybook)
+      );
+    }
+    return map;
+  }, [scannedResults, effectivePlaybook]);
+
+  const extStatsByHost = useMemo(() => {
+    const map = new Map<string, ReturnType<typeof getVendorExtensionStats>>();
+    for (const res of scannedResults) {
+      map.set(res.normalizedHost || res.host, getVendorExtensionStats(res));
+    }
+    return map;
+  }, [scannedResults]);
+
+  const batchIcpRollup = useMemo(
+    () => evaluateBatchIcp(scannedResults, effectivePlaybook),
+    [scannedResults, effectivePlaybook]
+  );
+
   // Snapshot host diff lookup map
   const hostDiffByHost = useMemo(() => {
-    const map = new Map<
-      string,
-      SnapshotDiff['hostDiffs'][number]
-    >();
+    const map = new Map<string, SnapshotDiff['hostDiffs'][number]>();
     if (!effectiveSnapshotDiff) return map;
     for (const item of effectiveSnapshotDiff.diff.hostDiffs) {
       map.set(item.host, item);
@@ -607,12 +680,12 @@ export function IntelligenceWorkbench({
     return counts;
   }, [scannedResults]);
 
-  // Filtered rows with REAL per-row category filtering (0-match rows hidden when category active)
+  // Filtered rows with REAL per-row category filtering + live ICP Fit re-ranking
   const filteredRows = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();
     const hasAnyResults = Object.keys(results).length > 0;
 
-    return rows.filter((row) => {
+    const matching = rows.filter((row) => {
       const res = row.host ? results[row.host] : undefined;
       const vendors = res ? getDetectedVendors(res) : [];
       const rowStatus = resolveRowStatus(
@@ -640,7 +713,29 @@ export function IntelligenceWorkbench({
       }
       return false;
     });
-  }, [rows, results, deferredSet, isScanning, currentCat, searchQuery]);
+
+    if (!rankByFit) return matching;
+
+    return [...matching].sort((a, b) => {
+      const aInvalid = a.isInvalid || deferredSet.has(a.host);
+      const bInvalid = b.isInvalid || deferredSet.has(b.host);
+      if (aInvalid !== bInvalid) return aInvalid ? 1 : -1;
+
+      const scoreA = a.host ? (icpByHost.get(a.host)?.fitScore ?? -1) : -1;
+      const scoreB = b.host ? (icpByHost.get(b.host)?.fitScore ?? -1) : -1;
+      if (scoreB !== scoreA) return scoreB - scoreA;
+      return a.rowNumber - b.rowNumber;
+    });
+  }, [
+    rows,
+    results,
+    deferredSet,
+    isScanning,
+    currentCat,
+    searchQuery,
+    rankByFit,
+    icpByHost,
+  ]);
 
   // Ledger keyboard J/K navigation (strictly ignores inputs/modals)
   useEffect(() => {
@@ -657,7 +752,12 @@ export function IntelligenceWorkbench({
       ) {
         return;
       }
-      if (event.key !== 'j' && event.key !== 'J' && event.key !== 'k' && event.key !== 'K') {
+      if (
+        event.key !== 'j' &&
+        event.key !== 'J' &&
+        event.key !== 'k' &&
+        event.key !== 'K'
+      ) {
         return;
       }
       const buttons = ledgerHostRefs.current.filter(
@@ -667,117 +767,115 @@ export function IntelligenceWorkbench({
 
       event.preventDefault();
       const activeIdx = buttons.findIndex((el) => el === document.activeElement);
-      let nextIdx: number;
-      if (event.key === 'j' || event.key === 'J') {
-        nextIdx = activeIdx < 0 ? 0 : Math.min(buttons.length - 1, activeIdx + 1);
-      } else {
-        nextIdx = activeIdx < 0 ? buttons.length - 1 : Math.max(0, activeIdx - 1);
-      }
+      const nextIdx =
+        event.key === 'j' || event.key === 'J'
+          ? activeIdx < 0
+            ? 0
+            : Math.min(buttons.length - 1, activeIdx + 1)
+          : activeIdx < 0
+            ? buttons.length - 1
+            : Math.max(0, activeIdx - 1);
       buttons[nextIdx]?.focus();
     };
     window.addEventListener('keydown', onKeyDown);
     return () => window.removeEventListener('keydown', onKeyDown);
   }, [currentView, filteredRows.length]);
 
-  // Matrix vendor columns & host rows
-  const matrixData = useMemo(() => {
-    const uniqueVisibleHosts: string[] = [];
-    const seen = new Set<string>();
-    for (const row of filteredRows) {
-      if (!row.host || row.isInvalid || deferredSet.has(row.host) || seen.has(row.host)) {
-        continue;
-      }
-      if (results[row.host]) {
-        seen.add(row.host);
-        uniqueVisibleHosts.push(row.host);
-      }
-    }
+  // Custom Vendor Stack GlassSelect options (all 134 vendors)
+  const customVendorSelectOptions = useMemo<GlassSelectOption[]>(() => {
+    const selectedSet = new Set(customVendors);
+    return VENDOR_CATALOG.map((spec) => ({
+      value: spec.name,
+      label: spec.name,
+      meta: `${CATEGORY_META[spec.category].shortLabel} · ${spec.recordTypes[0]}`,
+      disabled: selectedSet.has(spec.name),
+    }));
+  }, [customVendors]);
 
-    const vendorCounts = new Map<string, { name: string; category: Category; count: number }>();
-    for (const host of uniqueVisibleHosts) {
-      const res = results[host];
-      if (!res) continue;
-      for (const sig of getDetectedVendors(res)) {
-        if (sig.category === 'auth') continue;
-        if (currentCat !== 'all' && sig.category !== currentCat) continue;
-        const prev = vendorCounts.get(sig.name);
-        if (prev) {
-          prev.count += 1;
-        } else {
-          vendorCounts.set(sig.name, {
-            name: sig.name,
-            category: sig.category,
-            count: 1,
-          });
-        }
-      }
-    }
-
-    const vendors = Array.from(vendorCounts.values()).sort((a, b) => {
-      if (b.count !== a.count) return b.count - a.count;
-      const rankDiff = CATEGORY_META[a.category].rank - CATEGORY_META[b.category].rank;
-      return rankDiff !== 0 ? rankDiff : a.name.localeCompare(b.name);
-    });
-
-    return { hosts: uniqueVisibleHosts, vendors };
-  }, [filteredRows, deferredSet, results, currentCat]);
-
-  // Dynamically measure available Matrix container width so every page fits edge-to-edge with 0 column clipping
-  useEffect(() => {
-    if (currentView !== 'heatmap') return;
-    const el = matrixPaneRef.current;
-    if (!el) return;
-
-    const computePageSize = (width: number) => {
-      if (width <= 0) return;
-      const next = Math.max(4, Math.min(10, Math.floor((width - 210) / 118)));
-      setMatrixPageSize((prev) => (prev === next ? prev : next));
-    };
-
-    computePageSize(el.getBoundingClientRect().width);
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver((entries) => {
-        const entry = entries[0];
-        if (entry) {
-          computePageSize(entry.contentRect.width);
-        }
-      });
-      observer.observe(el);
-    }
-    const onResize = () => computePageSize(el.getBoundingClientRect().width);
-    window.addEventListener('resize', onResize);
-
-    return () => {
-      observer?.disconnect();
-      window.removeEventListener('resize', onResize);
-    };
-  }, [currentView, currentInspectedHost]);
-
-  const matrixTotalPages = Math.max(
-    1,
-    Math.ceil(matrixData.vendors.length / matrixPageSize)
-  );
-  const clampedMatrixPage = Math.min(matrixPage, matrixTotalPages - 1);
-  const matrixStartIdx = clampedMatrixPage * matrixPageSize;
-  const matrixEndIdx = Math.min(
-    matrixData.vendors.length,
-    matrixStartIdx + matrixPageSize
-  );
-  const visibleMatrixVendors = useMemo(
-    () => matrixData.vendors.slice(matrixStartIdx, matrixEndIdx),
-    [matrixData.vendors, matrixStartIdx, matrixEndIdx]
+  const applyCustomPlaybook = useCallback(
+    (
+      mode: PlaybookMode,
+      vendors: string[],
+      weakDmarc: boolean,
+      spfWarn: boolean
+    ) => {
+      setPlaybook(
+        buildCustomPlaybook(mode, vendors, {
+          weakOrMissingDmarc: weakDmarc,
+          spfWarningOrOverflow: spfWarn,
+        })
+      );
+    },
+    [setPlaybook]
   );
 
-  useEffect(() => {
-    setMatrixPage(0);
-  }, [currentCat, searchQuery]);
+  const handlePlaybookModeSwitch = useCallback(
+    (nextMode: PlaybookMode) => {
+      if (customEditorOpen || effectivePlaybook.isCustom) {
+        applyCustomPlaybook(
+          nextMode,
+          customVendors,
+          customWeakDmarc,
+          customSpfWarn
+        );
+      } else {
+        setPlaybook({ ...effectivePlaybook, mode: nextMode });
+      }
+    },
+    [
+      customEditorOpen,
+      effectivePlaybook,
+      applyCustomPlaybook,
+      customVendors,
+      customWeakDmarc,
+      customSpfWarn,
+      setPlaybook,
+    ]
+  );
 
-  useEffect(() => {
-    setMatrixPage((prev) => Math.min(prev, matrixTotalPages - 1));
-  }, [matrixTotalPages]);
+  const handleAddCustomVendor = useCallback(
+    (vendorName: string) => {
+      if (!vendorName || customVendors.includes(vendorName)) return;
+      if (customVendors.length >= 12) return;
+      const next = [...customVendors, vendorName];
+      setCustomVendors(next);
+      applyCustomPlaybook(
+        effectivePlaybook.mode,
+        next,
+        customWeakDmarc,
+        customSpfWarn
+      );
+    },
+    [
+      customVendors,
+      applyCustomPlaybook,
+      effectivePlaybook.mode,
+      customWeakDmarc,
+      customSpfWarn,
+    ]
+  );
 
-  // Compare A vs B setup
+  const handleRemoveCustomVendor = useCallback(
+    (vendorName: string) => {
+      const next = customVendors.filter((v) => v !== vendorName);
+      setCustomVendors(next);
+      applyCustomPlaybook(
+        effectivePlaybook.mode,
+        next,
+        customWeakDmarc,
+        customSpfWarn
+      );
+    },
+    [
+      customVendors,
+      applyCustomPlaybook,
+      effectivePlaybook.mode,
+      customWeakDmarc,
+      customSpfWarn,
+    ]
+  );
+
+  // Compare candidates
   const compareCandidates = useMemo(
     () =>
       scannedResults.filter(
@@ -786,28 +884,6 @@ export function IntelligenceWorkbench({
     [scannedResults]
   );
 
-  const defaultPair = useMemo(() => {
-    const picked = pickDefaultComparePair(compareCandidates);
-    if (!picked) return null;
-    return [
-      picked[0].normalizedHost || picked[0].host,
-      picked[1].normalizedHost || picked[1].host,
-    ] as [string, string];
-  }, [compareCandidates]);
-
-  const resolvedComparePair = useMemo<[string, string] | null>(() => {
-    const requested = comparePair ?? internalComparePair;
-    if (
-      requested &&
-      results[requested[0]] &&
-      results[requested[1]] &&
-      requested[0] !== requested[1]
-    ) {
-      return requested;
-    }
-    return defaultPair;
-  }, [comparePair, internalComparePair, results, defaultPair]);
-
   const setCompareHosts = useCallback(
     (next: [string, string]) => {
       setInternalComparePair(next);
@@ -815,92 +891,6 @@ export function IntelligenceWorkbench({
     },
     [onComparePairChange]
   );
-
-  const comparison = useMemo<StackComparison | null>(() => {
-    if (!resolvedComparePair) return null;
-    const resA = results[resolvedComparePair[0]];
-    const resB = results[resolvedComparePair[1]];
-    if (!resA || !resB) return null;
-    return compareAccounts(resA, resB);
-  }, [resolvedComparePair, results]);
-
-  const compareSelectOptions = useMemo(
-    () =>
-      compareCandidates.map((res) => {
-        const h = res.normalizedHost || res.host;
-        const vendors = getDetectedVendors(res);
-        return {
-          value: h,
-          label: h,
-          meta: `${vendors.length} vendors · ${res.dmarcPolicy ?? 'No DMARC'}`,
-        };
-      }),
-    [compareCandidates]
-  );
-
-  // Rejoin dynamic ResizeObserver measurement (ZERO hardcoded 76px drift!)
-  useEffect(() => {
-    if (currentView !== 'diff') return;
-    const gridEl = rejoinGridRef.current;
-    const bridgeEl = rejoinBridgeRef.current;
-    if (!gridEl || !bridgeEl) return;
-
-    const measure = () => {
-      const bridgeRect = bridgeEl.getBoundingClientRect();
-      if (bridgeRect.width <= 0 || bridgeRect.height <= 0) return;
-
-      const primaryYByHost = new Map<string, number>();
-      const measuredLinks: RejoinBridgeGeometry['links'] = [];
-
-      filteredRows.forEach((row, idx) => {
-        const inEl = rejoinInRefs.current[idx];
-        const outEl = rejoinOutRefs.current[idx];
-        if (!inEl || !outEl) return;
-        const inRect = inEl.getBoundingClientRect();
-        const outRect = outEl.getBoundingClientRect();
-        const inY = inRect.top + inRect.height / 2 - bridgeRect.top;
-        const outY = outRect.top + outRect.height / 2 - bridgeRect.top;
-        if (row.host && !row.isInvalid && !primaryYByHost.has(row.host)) {
-          primaryYByHost.set(row.host, inY);
-        }
-        const res = row.host ? results[row.host] : undefined;
-        const isErr = row.isInvalid || res?.status === 'Inconclusive';
-        measuredLinks.push({
-          key: `link-${row.rowNumber}-${idx}`,
-          host: row.host,
-          isDup: row.isDuplicate,
-          isErr,
-          inY,
-          outY,
-          primaryY:
-            row.host && primaryYByHost.has(row.host)
-              ? primaryYByHost.get(row.host)!
-              : inY,
-        });
-      });
-
-      setBridgeGeom({
-        width: Math.max(60, Math.round(bridgeRect.width)),
-        height: Math.max(120, Math.round(bridgeRect.height)),
-        links: measuredLinks,
-      });
-    };
-
-    measure();
-    const rafId = window.requestAnimationFrame(measure);
-    let observer: ResizeObserver | null = null;
-    if (typeof ResizeObserver !== 'undefined') {
-      observer = new ResizeObserver(() => measure());
-      observer.observe(gridEl);
-    }
-    window.addEventListener('resize', measure);
-
-    return () => {
-      window.cancelAnimationFrame(rafId);
-      observer?.disconnect();
-      window.removeEventListener('resize', measure);
-    };
-  }, [currentView, filteredRows, results, currentInspectedHost]);
 
   const handleModeTabKeyDown = (
     event: React.KeyboardEvent<HTMLButtonElement>,
@@ -936,7 +926,13 @@ export function IntelligenceWorkbench({
         setView('compare');
       }
     },
-    [currentInspectedHost, results, compareCandidates, setCompareHosts, setView]
+    [
+      currentInspectedHost,
+      results,
+      compareCandidates,
+      setCompareHosts,
+      setView,
+    ]
   );
 
   const handleHostClick = useCallback(
@@ -973,11 +969,47 @@ export function IntelligenceWorkbench({
     triggerCsvDownload(csvText, `${baseName || 'bulktechstack'}-enriched.csv`);
   }, [onExportCsv, filteredRows, sheet, results]);
 
-  const handleOpenPlate = useCallback(() => {
-    if (currentView === 'compare' && comparison) {
-      onOpenBrief(comparison.resultA, comparison);
+  const handleCopyBatchClayJson = useCallback(async () => {
+    const { buildBatchClayJson } = await import('../engine/aiBridge');
+    const filteredSheet: ParsedSheet = {
+      ...sheet,
+      rows: filteredRows,
+      totalRows: filteredRows.length,
+    };
+    const jsonText = buildBatchClayJson(filteredSheet, results, effectivePlaybook);
+    await triggerCopy('batch-clay-json', jsonText);
+  }, [sheet, filteredRows, results, effectivePlaybook, triggerCopy]);
+
+  const handleShareScanUrl = useCallback(async () => {
+    if (onCopyShareUrl) {
+      onCopyShareUrl();
+      setCopiedKey('share-url');
+      if (copyTimerRef.current !== null) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => {
+        setCopiedKey((curr) => (curr === 'share-url' ? null : curr));
+      }, 1800);
       return;
     }
+    if (typeof window === 'undefined') return;
+    const hosts = sheet.uniqueHosts.slice(0, 10);
+    const url = new URL(`${window.location.origin}/`);
+    if (hosts.length > 0) url.searchParams.set('scan', hosts.join(','));
+    if (isDeepSubdomains) url.searchParams.set('deep', '1');
+    if (!effectivePlaybook.isCustom) {
+      url.searchParams.set('playbook', effectivePlaybook.id);
+    }
+    await triggerCopy('share-url', url.toString());
+  }, [
+    onCopyShareUrl,
+    sheet.uniqueHosts,
+    isDeepSubdomains,
+    effectivePlaybook,
+    triggerCopy,
+  ]);
+
+  const handleOpenPlate = useCallback(() => {
     const inspectedRes = currentInspectedHost
       ? results[currentInspectedHost]
       : undefined;
@@ -986,7 +1018,7 @@ export function IntelligenceWorkbench({
       scannedResults.find((r) => r.status === 'Match') ??
       scannedResults[0];
     onOpenBrief(primaryRes);
-  }, [currentView, comparison, currentInspectedHost, results, scannedResults, onOpenBrief]);
+  }, [currentInspectedHost, results, scannedResults, onOpenBrief]);
 
   const handleSaveCurrentSnapshot = useCallback(() => {
     if (scannedResults.length === 0) return;
@@ -1020,10 +1052,14 @@ export function IntelligenceWorkbench({
     onClearSnapshotDiff?.();
   }, [onClearSnapshotDiff]);
 
-  const inspectedResult =
-    currentInspectedHost && results[currentInspectedHost]
-      ? results[currentInspectedHost]
-      : null;
+  const inspectedResult = useMemo(() => {
+    if (!currentInspectedHost) return null;
+    if (results[currentInspectedHost]) return results[currentInspectedHost];
+    const watchedEntry = effectiveWatchlist.entries.find(
+      (e) => e.host === currentInspectedHost
+    );
+    return watchedEntry?.latestResult ?? null;
+  }, [currentInspectedHost, results, effectiveWatchlist.entries]);
 
   const inspectedRowExtras = useMemo(() => {
     if (!currentInspectedHost) return undefined;
@@ -1031,7 +1067,6 @@ export function IntelligenceWorkbench({
     return match?.extraColumns;
   }, [rows, currentInspectedHost]);
 
-  // First 2 non-domain extra CSV headers for compact Ledger/Rejoin display
   const extraCsvHeaders = useMemo(
     () => sheet.headers.filter((h) => h !== sheet.domainColumn).slice(0, 2),
     [sheet.headers, sheet.domainColumn]
@@ -1040,6 +1075,7 @@ export function IntelligenceWorkbench({
   const hasAnyResults = Object.keys(results).length > 0;
   const dmarcDenominator = Math.max(1, kpis.resolvedCount || kpis.scannedCount);
   const dmarcRatio = kpis.dmarcEnforcedCount / dmarcDenominator;
+  const isShareCopied = shareUrlCopied || copiedKey === 'share-url';
 
   return (
     <section
@@ -1048,7 +1084,11 @@ export function IntelligenceWorkbench({
       aria-label="RevOps DNS Intelligence Workbench"
     >
       {/* Stratum 1: 6 Hairline KPI Strip */}
-      <div className="wb-kpi-strip" role="region" aria-label="Batch telemetry metrics">
+      <div
+        className="wb-kpi-strip"
+        role="region"
+        aria-label="Batch telemetry metrics"
+      >
         <div className="wb-kpi-cell">
           <span className="wb-kpi-label">Accounts Matched</span>
           <span className="wb-kpi-value">
@@ -1065,14 +1105,27 @@ export function IntelligenceWorkbench({
           </small>
         </div>
 
+        {/* KPI #2 Upgraded to Extension Blind-Spot */}
         <div className="wb-kpi-cell">
-          <span className="wb-kpi-label">Unique Vendors</span>
-          <span className="wb-kpi-value">
-            {kpis.uniqueVendorCount} / {TOTAL_VENDOR_COUNT}
+          <span className="wb-kpi-label">Extension Blind-Spot</span>
+          <span
+            className="wb-kpi-value"
+            style={{ color: 'var(--bts-signal-bright)' }}
+          >
+            {batchIcpRollup.avgBlindSpotPct}%
           </span>
+          <div className="wb-kpi-bar" aria-hidden="true">
+            <div
+              className="wb-kpi-bar-fill"
+              style={
+                {
+                  '--fill': batchIcpRollup.avgBlindSpotPct / 100,
+                } as React.CSSProperties
+              }
+            />
+          </div>
           <small>
-            {kpis.totalDetections} hits
-            {kpis.ownBrandCount > 0 ? ` · ${kpis.ownBrandCount} own-brand excl.` : ' · 3rd-party'}
+            {batchIcpRollup.totalBlindSpotSignals} DNS-only signals caught
           </small>
         </div>
 
@@ -1095,7 +1148,8 @@ export function IntelligenceWorkbench({
         <div className="wb-kpi-cell">
           <span className="wb-kpi-label">DMARC Enforced</span>
           <span className="wb-kpi-value">
-            {kpis.dmarcEnforcedCount} / {kpis.resolvedCount || kpis.scannedCount}
+            {kpis.dmarcEnforcedCount} /{' '}
+            {kpis.resolvedCount || kpis.scannedCount}
           </span>
           <div className="wb-kpi-bar" aria-hidden="true">
             <div
@@ -1143,7 +1197,214 @@ export function IntelligenceWorkbench({
         </div>
       </div>
 
-      {/* Stratum 2: Search, Spectral Category Filters, 4-Mode Switcher, History & Exports */}
+      {/* Stratum 1b: Sell-Against / Sell-Alongside ICP Playbook Command Strip */}
+      <div
+        className="wb-playbook-bar"
+        role="region"
+        aria-label="ICP Playbook scoring and motion controls"
+      >
+        <div className="wb-playbook-mode">
+          <div
+            className="bts-segmented"
+            role="group"
+            aria-label="Playbook sales motion"
+          >
+            <button
+              type="button"
+              className={`bts-segmented-btn${effectivePlaybook.mode === 'sell-against' ? ' is-active' : ''}`}
+              aria-pressed={effectivePlaybook.mode === 'sell-against'}
+              title="Score accounts running target competitor or legacy vendors for rip-and-replace outreach."
+              onClick={() => handlePlaybookModeSwitch('sell-against')}
+            >
+              Sell against
+            </button>
+            <button
+              type="button"
+              className={`bts-segmented-btn${effectivePlaybook.mode === 'sell-alongside' ? ' is-active' : ''}`}
+              aria-pressed={effectivePlaybook.mode === 'sell-alongside'}
+              title="Score accounts running complementary ecosystem tools for integration or co-sell outreach."
+              onClick={() => handlePlaybookModeSwitch('sell-alongside')}
+            >
+              Sell alongside
+            </button>
+          </div>
+        </div>
+
+        <div
+          className="wb-playbook-presets"
+          role="group"
+          aria-label="Built-in and custom ICP playbooks"
+        >
+          {BUILTIN_ICP_PLAYBOOKS.map((pb) => {
+            const active =
+              !customEditorOpen &&
+              !effectivePlaybook.isCustom &&
+              effectivePlaybook.id === pb.id;
+            return (
+              <button
+                key={pb.id}
+                type="button"
+                className={`wb-playbook-chip${active ? ' is-active' : ''}`}
+                aria-pressed={active}
+                title={pb.description}
+                onClick={() => {
+                  setCustomEditorOpen(false);
+                  setPlaybook(pb);
+                }}
+              >
+                <span>{pb.shortLabel}</span>
+              </button>
+            );
+          })}
+
+          <button
+            type="button"
+            className={`wb-playbook-chip${customEditorOpen || effectivePlaybook.isCustom ? ' is-active' : ''}`}
+            aria-expanded={customEditorOpen}
+            title="Select 1 to 12 target vendors for a custom ICP playbook"
+            onClick={() => {
+              const nextOpen = !customEditorOpen;
+              setCustomEditorOpen(nextOpen);
+              if (nextOpen) {
+                applyCustomPlaybook(
+                  effectivePlaybook.mode,
+                  customVendors,
+                  customWeakDmarc,
+                  customSpfWarn
+                );
+              }
+            }}
+          >
+            <span>
+              Custom stack
+              {effectivePlaybook.isCustom ? ` (${customVendors.length})` : ''}
+            </span>
+          </button>
+        </div>
+
+        <div className="wb-playbook-summary">
+          <span className="wb-fit-badge is-hot">
+            Hot {batchIcpRollup.hotCount}
+          </span>
+          <span className="wb-fit-badge is-warm">
+            Warm {batchIcpRollup.warmCount}
+          </span>
+          <span className="wb-fit-badge is-monitor">
+            Monitor {batchIcpRollup.monitorCount}
+          </span>
+          <span
+            className="wb-spend-chip"
+            title={SPEND_ESTIMATE_DISCLOSURE}
+          >
+            Est. SaaS Floor{' '}
+            {formatUsdFloorRange(batchIcpRollup.aggregateSpendFloorUsd)}
+          </span>
+          <button
+            type="button"
+            className={`bts-chip${rankByFit ? ' is-active' : ''}`}
+            aria-pressed={rankByFit}
+            onClick={() => setRankByFit((prev) => !prev)}
+            title="Toggle between ICP Fit score ranking and original CSV row order"
+          >
+            <ArrowUpDown size={12} aria-hidden="true" />
+            {rankByFit ? 'Ranked by Fit' : 'Row Order'}
+          </button>
+        </div>
+
+        {customEditorOpen && (
+          <div className="wb-playbook-custom">
+            <GlassSelect
+              options={customVendorSelectOptions}
+              value=""
+              placeholder="Add target vendor (up to 12)..."
+              header="134 VERIFIED DNS VENDORS"
+              ariaLabel="Add target vendor to custom ICP playbook"
+              onChange={handleAddCustomVendor}
+            />
+
+            <button
+              type="button"
+              className={`bts-chip${customWeakDmarc ? ' is-active' : ''}`}
+              aria-pressed={customWeakDmarc}
+              onClick={() => {
+                const next = !customWeakDmarc;
+                setCustomWeakDmarc(next);
+                applyCustomPlaybook(
+                  effectivePlaybook.mode,
+                  customVendors,
+                  next,
+                  customSpfWarn
+                );
+              }}
+            >
+              Weak / missing DMARC (+25)
+            </button>
+
+            <button
+              type="button"
+              className={`bts-chip${customSpfWarn ? ' is-active' : ''}`}
+              aria-pressed={customSpfWarn}
+              onClick={() => {
+                const next = !customSpfWarn;
+                setCustomSpfWarn(next);
+                applyCustomPlaybook(
+                  effectivePlaybook.mode,
+                  customVendors,
+                  customWeakDmarc,
+                  next
+                );
+              }}
+            >
+              SPF warn / overflow (+15)
+            </button>
+
+            {customVendors.map((name) => (
+              <span key={name} className="bts-badge bts-badge-signal">
+                {name}
+                <button
+                  type="button"
+                  style={{
+                    border: 0,
+                    background: 'transparent',
+                    padding: 0,
+                    display: 'inline-flex',
+                    color: 'inherit',
+                  }}
+                  aria-label={`Remove ${name} from custom stack`}
+                  onClick={() => handleRemoveCustomVendor(name)}
+                >
+                  <X size={11} aria-hidden="true" />
+                </button>
+              </span>
+            ))}
+
+            {customVendors.length > 0 && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-ghost bts-btn-sm"
+                onClick={() => {
+                  setCustomVendors([]);
+                  applyCustomPlaybook(
+                    effectivePlaybook.mode,
+                    [],
+                    customWeakDmarc,
+                    customSpfWarn
+                  );
+                }}
+              >
+                Clear stack
+              </button>
+            )}
+          </div>
+        )}
+
+        <p className="wb-playbook-disclosure">
+          <strong>{effectivePlaybook.name}</strong> ({effectivePlaybook.mode === 'sell-against' ? 'Sell against' : 'Sell alongside'}):{' '}
+          {effectivePlaybook.description} {SPEND_ESTIMATE_DISCLOSURE}
+        </p>
+      </div>
+
+      {/* Stratum 2: Search, Spectral Category Filters, 5-Mode Switcher, History & Exports */}
       <div className="wb-controls">
         <div className="wb-controls-left">
           <div className="wb-search-wrap">
@@ -1197,7 +1458,11 @@ export function IntelligenceWorkbench({
                   aria-pressed={active}
                   onClick={() => setCat(active ? 'all' : cat)}
                 >
-                  <span className="bts-cat-dot" data-cat={cat} aria-hidden="true" />
+                  <span
+                    className="bts-cat-dot"
+                    data-cat={cat}
+                    aria-hidden="true"
+                  />
                   {CATEGORY_META[cat].shortLabel}
                   <span className="bts-mono bts-subtle">
                     {categoryHostCounts[cat]}
@@ -1209,7 +1474,7 @@ export function IntelligenceWorkbench({
         </div>
 
         <div className="wb-controls-right">
-          {/* 4-Mode Arrow-Key Switcher */}
+          {/* 5-Mode Arrow-Key Switcher (Ledger | Matrix | Compare | Rejoin | Watchlist) */}
           <div
             className="bts-segmented"
             role="tablist"
@@ -1233,13 +1498,38 @@ export function IntelligenceWorkbench({
                   onClick={() => setView(tab.id)}
                   onKeyDown={(e) => handleModeTabKeyDown(e, idx)}
                 >
-                  {tab.id === 'table' && <LayoutList size={13} aria-hidden="true" />}
-                  {tab.id === 'heatmap' && <Grid3x3 size={13} aria-hidden="true" />}
+                  {tab.id === 'table' && (
+                    <LayoutList size={13} aria-hidden="true" />
+                  )}
+                  {tab.id === 'heatmap' && (
+                    <Grid3x3 size={13} aria-hidden="true" />
+                  )}
                   {tab.id === 'compare' && (
                     <GitCompareArrows size={13} aria-hidden="true" />
                   )}
                   {tab.id === 'diff' && <Split size={13} aria-hidden="true" />}
+                  {tab.id === 'watchlist' && (
+                    <Star
+                      size={13}
+                      fill={
+                        effectiveWatchlist.entries.length > 0
+                          ? 'currentColor'
+                          : 'none'
+                      }
+                      aria-hidden="true"
+                    />
+                  )}
                   <span>{tab.label}</span>
+                  {tab.id === 'watchlist' &&
+                    effectiveWatchlist.entries.length > 0 && (
+                      <span
+                        className="bts-mono bts-subtle"
+                        style={{ fontSize: '0.69rem' }}
+                      >
+                        {effectiveWatchlist.entries.length}
+                        {unreadDriftCount > 0 ? '!' : ''}
+                      </span>
+                    )}
                 </button>
               );
             })}
@@ -1256,7 +1546,13 @@ export function IntelligenceWorkbench({
               aria-expanded={historyOpen}
               onClick={() => setHistoryOpen((prev) => !prev)}
             >
-              <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+              <span
+                style={{
+                  display: 'inline-flex',
+                  alignItems: 'center',
+                  gap: '6px',
+                }}
+              >
                 <History size={13} aria-hidden="true" />
                 <span>History</span>
                 <span className="bts-mono bts-subtle">
@@ -1273,7 +1569,10 @@ export function IntelligenceWorkbench({
             {historyOpen && (
               <div
                 className="bts-popover-menu is-right"
-                style={{ minWidth: '310px', maxWidth: 'min(360px, calc(100vw - 24px))' }}
+                style={{
+                  minWidth: '310px',
+                  maxWidth: 'min(360px, calc(100vw - 24px))',
+                }}
                 role="dialog"
                 aria-label="Browser-local scan snapshots"
               >
@@ -1318,11 +1617,15 @@ export function IntelligenceWorkbench({
                 {effectiveSnapshots.length === 0 ? (
                   <div
                     className="bts-muted"
-                    style={{ padding: '12px 9px', fontSize: '0.78rem', lineHeight: 1.45 }}
+                    style={{
+                      padding: '12px 9px',
+                      fontSize: '0.78rem',
+                      lineHeight: 1.45,
+                    }}
                   >
                     No saved snapshots in this browser yet. Completed live scans
-                    auto-save locally, or click Save to store this batch as a diff
-                    baseline.
+                    auto-save locally, or click Save to store this batch as a
+                    diff baseline.
                   </div>
                 ) : (
                   <div
@@ -1371,13 +1674,19 @@ export function IntelligenceWorkbench({
                               style={{ fontSize: '0.69rem', marginTop: '2px' }}
                             >
                               {snap.savedDateLabel ||
-                                formatHumanUtcDateTime(snap.savedUtc)}{' '}
+                                formatUtcDateTime(snap.savedUtc)}{' '}
                               · {snap.summary.accountCount} hosts ·{' '}
                               {snap.summary.uniqueVendorCount} vendors
                             </div>
                           </div>
                           {!snapshots && (
-                            <div style={{ display: 'inline-flex', gap: '2px', flexShrink: 0 }}>
+                            <div
+                              style={{
+                                display: 'inline-flex',
+                                gap: '2px',
+                                flexShrink: 0,
+                              }}
+                            >
                               <button
                                 type="button"
                                 className="bts-btn bts-btn-ghost bts-btn-icon bts-btn-sm"
@@ -1405,7 +1714,9 @@ export function IntelligenceWorkbench({
                                 className="bts-btn bts-btn-ghost bts-btn-icon bts-btn-sm"
                                 aria-label={`Delete snapshot ${snap.label}`}
                                 onClick={() =>
-                                  setLocalSnapshots(deleteSavedSnapshot(snap.id))
+                                  setLocalSnapshots(
+                                    deleteSavedSnapshot(snap.id)
+                                  )
                                 }
                               >
                                 <Trash2 size={12} aria-hidden="true" />
@@ -1468,6 +1779,44 @@ export function IntelligenceWorkbench({
 
           <button
             type="button"
+            className={`bts-btn bts-btn-secondary bts-btn-sm${isShareCopied ? ' is-copied' : ''}`}
+            disabled={sheet.uniqueHosts.length === 0}
+            onClick={() => void handleShareScanUrl()}
+          >
+            {isShareCopied ? (
+              <>
+                <Check size={13} aria-hidden="true" />
+                Scan URL Copied
+              </>
+            ) : (
+              <>
+                <Link2 size={13} aria-hidden="true" />
+                Share Scan URL
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
+            className={`bts-btn bts-btn-secondary bts-btn-sm${copiedKey === 'batch-clay-json' ? ' is-copied' : ''}`}
+            disabled={scannedResults.length === 0}
+            onClick={() => void handleCopyBatchClayJson()}
+          >
+            {copiedKey === 'batch-clay-json' ? (
+              <>
+                <Check size={13} aria-hidden="true" />
+                Copied
+              </>
+            ) : (
+              <>
+                <Code2 size={13} aria-hidden="true" />
+                Copy Clay JSON
+              </>
+            )}
+          </button>
+
+          <button
+            type="button"
             className="bts-btn bts-btn-secondary bts-btn-sm"
             disabled={scannedResults.length === 0}
             onClick={handleOpenPlate}
@@ -1499,7 +1848,11 @@ export function IntelligenceWorkbench({
               minWidth: 0,
             }}
           >
-            <AlertTriangle size={15} style={{ flexShrink: 0 }} aria-hidden="true" />
+            <AlertTriangle
+              size={15}
+              style={{ flexShrink: 0 }}
+              aria-hidden="true"
+            />
             <span>
               {kpis.inconclusiveCount > 0
                 ? `${kpis.inconclusiveCount} ${kpis.inconclusiveCount === 1 ? 'host' : 'hosts'} timed out across both DoH resolvers`
@@ -1572,7 +1925,10 @@ export function IntelligenceWorkbench({
           >
             <span className="bts-mono" style={{ fontSize: '0.72rem' }}>
               DRIFT VS "{effectiveSnapshotDiff.baselineLabel}" (
-              {formatHumanUtcDateTime(effectiveSnapshotDiff.baselineUtc)})
+              {effectiveSnapshotDiff.baselineUtc.includes('T')
+                ? formatUtcDateTime(effectiveSnapshotDiff.baselineUtc)
+                : effectiveSnapshotDiff.baselineUtc}
+              )
             </span>
             <span className="wb-diff-badge is-added">
               +{effectiveSnapshotDiff.diff.summary.totalAdded} Added
@@ -1582,7 +1938,8 @@ export function IntelligenceWorkbench({
             </span>
             {effectiveSnapshotDiff.diff.summary.totalDmarcChanges > 0 && (
               <span className="wb-diff-badge is-changed">
-                {effectiveSnapshotDiff.diff.summary.totalDmarcChanges} DMARC shifts
+                {effectiveSnapshotDiff.diff.summary.totalDmarcChanges} DMARC
+                shifts
               </span>
             )}
             <span className="bts-subtle" style={{ fontSize: '0.78rem' }}>
@@ -1607,7 +1964,7 @@ export function IntelligenceWorkbench({
         aria-labelledby={`${wbId}-mode-${currentView}`}
         className={`wb-body${inspectedResult ? ' has-inspector' : ''}`}
       >
-        <div className="wb-main-pane" ref={matrixPaneRef}>
+        <div className="wb-main-pane">
           {/* ── MODE 1: LEDGER ──────────────────────────────────────────── */}
           {currentView === 'table' && (
             <>
@@ -1650,15 +2007,15 @@ export function IntelligenceWorkbench({
                 </div>
               ) : (
                 <>
-                  {/* Desktop Ledger Table */}
+                  {/* Desktop Ledger Table (5 cols when docked, 6 when full — Inspect 100% unclipped) */}
                   <div className="wb-table-wrap">
                     <table className="wb-table">
                       <thead>
                         <tr>
                           <th>ACCOUNT / HOST</th>
                           <th>DETECTED STACK</th>
-                          <th>MATURITY (AI / AUTH / SEC)</th>
-                          <th>AUTH & STATUS</th>
+                          <th>ICP FIT & FLOOR</th>
+                          <th>MATURITY & AUTH</th>
                           <th className="wb-col-doh">DOH</th>
                           <th style={{ textAlign: 'right' }}>INSPECT</th>
                         </tr>
@@ -1682,7 +2039,9 @@ export function IntelligenceWorkbench({
                           const matchingVendors =
                             currentCat === 'all'
                               ? allVendors
-                              : allVendors.filter((v) => v.category === currentCat);
+                              : allVendors.filter(
+                                  (v) => v.category === currentCat
+                                );
                           const otherCount =
                             currentCat === 'all'
                               ? Math.max(0, allVendors.length - maxStackPills)
@@ -1696,105 +2055,169 @@ export function IntelligenceWorkbench({
                           );
                           const extraInCat =
                             currentCat !== 'all'
-                              ? Math.max(0, matchingVendors.length - maxStackPills)
+                              ? Math.max(
+                                  0,
+                                  matchingVendors.length - maxStackPills
+                                )
                               : 0;
 
                           const scorecard = row.host
                             ? scorecardsByHost.get(row.host)
                             : undefined;
+                          const icp = row.host
+                            ? icpByHost.get(row.host)
+                            : undefined;
+                          const extStats = row.host
+                            ? extStatsByHost.get(row.host)
+                            : undefined;
                           const hostDiff = row.host
                             ? hostDiffByHost.get(row.host)
                             : undefined;
                           const isSelected =
-                            Boolean(row.host) && currentInspectedHost === row.host;
-                          const canInspect = Boolean(res && row.host && !row.isInvalid);
+                            Boolean(row.host) &&
+                            currentInspectedHost === row.host;
+                          const canInspect = Boolean(
+                            res && row.host && !row.isInvalid
+                          );
+                          const isWatched = Boolean(
+                            row.host && watchedHostSet.has(row.host)
+                          );
 
                           return (
                             <tr
                               key={`row-${row.rowNumber}-${row.rawDomain}`}
                               className={`wb-row${isSelected ? ' is-selected' : ''}`}
                             >
-                              {/* Host & Row Meta */}
-                              <td style={{ minWidth: inspectedResult ? '132px' : '185px' }}>
+                              {/* Host, Watchlist Star & Row Meta */}
+                              <td
+                                style={{
+                                  minWidth: inspectedResult ? '146px' : '195px',
+                                }}
+                              >
                                 <div
                                   style={{
                                     display: 'flex',
-                                    flexDirection: 'column',
-                                    gap: '3px',
+                                    alignItems: 'flex-start',
+                                    gap: '7px',
                                   }}
                                 >
+                                  {row.host && !row.isInvalid && (
+                                    <button
+                                      type="button"
+                                      className={`wb-watch-star${isWatched ? ' is-watched' : ''}`}
+                                      aria-pressed={isWatched}
+                                      aria-label={
+                                        isWatched
+                                          ? `Unpin ${row.host} from Watchlist`
+                                          : `Pin ${row.host} to Watchlist`
+                                      }
+                                      title={
+                                        isWatched
+                                          ? 'Pinned to Watchlist'
+                                          : 'Pin to Watchlist'
+                                      }
+                                      onClick={() =>
+                                        handleToggleWatch(row.host)
+                                      }
+                                    >
+                                      <Star
+                                        size={12}
+                                        fill={
+                                          isWatched ? 'currentColor' : 'none'
+                                        }
+                                        aria-hidden="true"
+                                      />
+                                    </button>
+                                  )}
+
                                   <div
                                     style={{
                                       display: 'flex',
-                                      alignItems: 'center',
-                                      gap: '6px',
-                                      flexWrap: 'wrap',
+                                      flexDirection: 'column',
+                                      gap: '3px',
+                                      minWidth: 0,
                                     }}
                                   >
-                                    {canInspect ? (
-                                      <button
-                                        ref={(el) => {
-                                          ledgerHostRefs.current[idx] = el;
-                                        }}
-                                        type="button"
-                                        className="wb-host-btn"
-                                        onClick={(e) => handleHostClick(e, row.host)}
-                                        title="Click to inspect; Shift+Click to Compare A vs B"
-                                      >
-                                        <span>{row.host}</span>
-                                      </button>
-                                    ) : (
-                                      <span
-                                        className="bts-mono"
-                                        style={{
-                                          fontWeight: 600,
-                                          color: 'var(--bts-ink-primary)',
-                                        }}
-                                      >
-                                        {row.host || row.rawDomain}
-                                      </span>
-                                    )}
-                                    {row.isDuplicate && (
-                                      <span className="bts-badge bts-badge-warn">
-                                        Dup
-                                      </span>
-                                    )}
-                                    {hostDiff?.hasChanges && (
-                                      <>
-                                        {hostDiff.addedVendors.length > 0 && (
-                                          <span className="wb-diff-badge is-added">
-                                            +{hostDiff.addedVendors.length}
-                                          </span>
-                                        )}
-                                        {hostDiff.removedVendors.length > 0 && (
-                                          <span className="wb-diff-badge is-removed">
-                                            -{hostDiff.removedVendors.length}
-                                          </span>
-                                        )}
-                                        {hostDiff.dmarcChanged && (
-                                          <span className="wb-diff-badge is-changed">
-                                            DMARC
-                                          </span>
-                                        )}
-                                      </>
-                                    )}
-                                  </div>
-                                  <div
-                                    className="bts-mono bts-subtle"
-                                    style={{ fontSize: '0.69rem' }}
-                                  >
-                                    Row #{row.rowNumber}
-                                    {extraCsvHeaders.map((h) =>
-                                      row.extraColumns[h]
-                                        ? ` · ${row.extraColumns[h]}`
-                                        : ''
-                                    )}
+                                    <div
+                                      style={{
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        gap: '6px',
+                                        flexWrap: 'wrap',
+                                      }}
+                                    >
+                                      {canInspect ? (
+                                        <button
+                                          ref={(el) => {
+                                            ledgerHostRefs.current[idx] = el;
+                                          }}
+                                          type="button"
+                                          className="wb-host-btn"
+                                          onClick={(e) =>
+                                            handleHostClick(e, row.host)
+                                          }
+                                          title="Click to inspect; Shift+Click to Compare A vs B"
+                                        >
+                                          <span>{row.host}</span>
+                                        </button>
+                                      ) : (
+                                        <span
+                                          className="bts-mono"
+                                          style={{
+                                            fontWeight: 600,
+                                            color: 'var(--bts-ink-primary)',
+                                          }}
+                                        >
+                                          {row.host || row.rawDomain}
+                                        </span>
+                                      )}
+                                      {row.isDuplicate && (
+                                        <span className="bts-badge bts-badge-warn">
+                                          Dup
+                                        </span>
+                                      )}
+                                      {hostDiff?.hasChanges && (
+                                        <>
+                                          {hostDiff.addedVendors.length > 0 && (
+                                            <span className="wb-diff-badge is-added">
+                                              +{hostDiff.addedVendors.length}
+                                            </span>
+                                          )}
+                                          {hostDiff.removedVendors.length >
+                                            0 && (
+                                            <span className="wb-diff-badge is-removed">
+                                              -{hostDiff.removedVendors.length}
+                                            </span>
+                                          )}
+                                          {hostDiff.dmarcChanged && (
+                                            <span className="wb-diff-badge is-changed">
+                                              DMARC
+                                            </span>
+                                          )}
+                                        </>
+                                      )}
+                                    </div>
+                                    <div
+                                      className="bts-mono bts-subtle"
+                                      style={{ fontSize: '0.69rem' }}
+                                    >
+                                      Row #{row.rowNumber}
+                                      {extraCsvHeaders.map((h) =>
+                                        row.extraColumns[h]
+                                          ? ` · ${row.extraColumns[h]}`
+                                          : ''
+                                      )}
+                                    </div>
                                   </div>
                                 </div>
                               </td>
 
-                              {/* Spectral Vendor Ticks */}
-                              <td style={{ minWidth: inspectedResult ? '188px' : '250px' }}>
+                              {/* Spectral Vendor Ticks (3 when docked, 5 full) + Blind-Spot Chip */}
+                              <td
+                                style={{
+                                  minWidth: inspectedResult ? '176px' : '240px',
+                                }}
+                              >
                                 {rowStatus === 'Inconclusive' ? (
                                   <span
                                     style={{
@@ -1806,11 +2229,17 @@ export function IntelligenceWorkbench({
                                     sources failed)
                                   </span>
                                 ) : rowStatus === 'Domain not found' ? (
-                                  <span className="bts-subtle" style={{ fontSize: '0.78rem' }}>
+                                  <span
+                                    className="bts-subtle"
+                                    style={{ fontSize: '0.78rem' }}
+                                  >
                                     NXDOMAIN — domain not registered
                                   </span>
                                 ) : rowStatus === 'Deferred' ? (
-                                  <span className="bts-subtle" style={{ fontSize: '0.78rem' }}>
+                                  <span
+                                    className="bts-subtle"
+                                    style={{ fontSize: '0.78rem' }}
+                                  >
                                     Queued outside active 10-host slice
                                   </span>
                                 ) : rowStatus === 'Invalid' ? (
@@ -1823,164 +2252,139 @@ export function IntelligenceWorkbench({
                                     Invalid hostname syntax preserved
                                   </span>
                                 ) : displayVendors.length === 0 ? (
-                                  <span className="bts-subtle" style={{ fontSize: '0.78rem' }}>
+                                  <span
+                                    className="bts-subtle"
+                                    style={{ fontSize: '0.78rem' }}
+                                  >
                                     {rowStatus === 'Resolving'
                                       ? 'Resolving public DoH...'
                                       : 'Verified clean — no tracked signatures'}
                                   </span>
                                 ) : (
-                                  <div className="wb-stack-list">
-                                    {displayVendors.map((sig) => (
-                                      <button
-                                        key={sig.name}
-                                        type="button"
-                                        className="wb-vendor-tick"
-                                        data-cat={
-                                          sig.category === 'auth'
-                                            ? undefined
-                                            : sig.category
-                                        }
-                                        onClick={() =>
-                                          inspectHost(
-                                            row.host,
-                                            sig.recordTypes[0] ?? 'ALL'
-                                          )
-                                        }
-                                        title={`Inspect ${sig.name} (${sig.recordTypes.join('/')}) on ${row.host}`}
-                                      >
-                                        {sig.name}
-                                      </button>
-                                    ))}
-                                    {extraInCat > 0 && (
-                                      <button
-                                        type="button"
-                                        className="bts-badge bts-badge-neutral"
-                                        onClick={() => inspectHost(row.host, 'ALL')}
-                                      >
-                                        +{extraInCat} more
-                                      </button>
-                                    )}
-                                    {otherCount > 0 && (
-                                      <button
-                                        type="button"
-                                        className="bts-badge bts-badge-neutral"
-                                        onClick={() => inspectHost(row.host, 'ALL')}
-                                      >
-                                        +{otherCount}{' '}
-                                        {currentCat === 'all' ? 'more' : 'other'}
-                                      </button>
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexDirection: 'column',
+                                      gap: '5px',
+                                    }}
+                                  >
+                                    <div className="wb-stack-list">
+                                      {displayVendors.map((sig) => (
+                                        <button
+                                          key={sig.name}
+                                          type="button"
+                                          className="wb-vendor-tick"
+                                          data-cat={
+                                            sig.category === 'auth'
+                                              ? undefined
+                                              : sig.category
+                                          }
+                                          onClick={() =>
+                                            inspectHost(
+                                              row.host,
+                                              sig.recordTypes[0] ?? 'ALL'
+                                            )
+                                          }
+                                          title={`Inspect ${sig.name} (${sig.recordTypes.join('/')}) on ${row.host}`}
+                                        >
+                                          {sig.name}
+                                        </button>
+                                      ))}
+                                      {extraInCat > 0 && (
+                                        <button
+                                          type="button"
+                                          className="bts-badge bts-badge-neutral"
+                                          onClick={() =>
+                                            inspectHost(row.host, 'ALL')
+                                          }
+                                        >
+                                          +{extraInCat} more
+                                        </button>
+                                      )}
+                                      {otherCount > 0 && (
+                                        <button
+                                          type="button"
+                                          className="bts-badge bts-badge-neutral"
+                                          onClick={() =>
+                                            inspectHost(row.host, 'ALL')
+                                          }
+                                        >
+                                          +{otherCount}{' '}
+                                          {currentCat === 'all'
+                                            ? 'more'
+                                            : 'other'}
+                                        </button>
+                                      )}
+                                    </div>
+                                    {extStats && extStats.total > 0 && (
+                                      <div>
+                                        <span className="wb-blindspot-chip">
+                                          {extStats.blindSpotCount}/
+                                          {extStats.total} DNS-only (
+                                          {extStats.blindSpotPct}%)
+                                        </span>
+                                      </div>
                                     )}
                                   </div>
                                 )}
                               </td>
 
-                              {/* Maturity Micro-Bars (AI / Auth / Sec) */}
-                              <td style={{ minWidth: inspectedResult ? '128px' : '170px' }}>
-                                {scorecard &&
+                              {/* ICP Fit Score + Badge + Transparent Est. SaaS Floor */}
+                              <td
+                                style={{
+                                  minWidth: inspectedResult ? '126px' : '156px',
+                                }}
+                              >
+                                {icp &&
                                 rowStatus !== 'Inconclusive' &&
-                                rowStatus !== 'Domain not found' ? (
+                                rowStatus !== 'Domain not found' &&
+                                rowStatus !== 'Deferred' &&
+                                rowStatus !== 'Invalid' ? (
                                   <div
                                     style={{
                                       display: 'flex',
                                       flexDirection: 'column',
-                                      gap: '4px',
+                                      alignItems: 'flex-start',
+                                      gap: '5px',
                                     }}
                                   >
-                                    <div
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        fontSize: '0.69rem',
-                                      }}
-                                    >
-                                      <span
-                                        className="bts-mono bts-subtle"
-                                        style={{ width: '28px' }}
-                                      >
-                                        AI
+                                    <div className="wb-fit-cell">
+                                      <span className="wb-fit-score">
+                                        {icp.fitScore}
                                       </span>
-                                      <div className="wb-maturity-bar">
-                                        <div
-                                          className="wb-maturity-fill"
-                                          data-cat="ai"
-                                          style={
-                                            {
-                                              '--score': scorecard.aiReadiness / 100,
-                                            } as React.CSSProperties
-                                          }
-                                        />
-                                      </div>
-                                      <span className="bts-mono">
-                                        {scorecard.aiReadiness}
+                                      <span
+                                        className={fitBadgeClass(
+                                          icp.priorityTier
+                                        )}
+                                      >
+                                        {icp.priorityTier}
                                       </span>
                                     </div>
-                                    <div
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        fontSize: '0.69rem',
-                                      }}
+                                    <button
+                                      type="button"
+                                      className="wb-spend-chip"
+                                      style={{ cursor: 'pointer' }}
+                                      title={SPEND_ESTIMATE_DISCLOSURE}
+                                      onClick={() =>
+                                        inspectHost(row.host, 'ALL')
+                                      }
                                     >
-                                      <span
-                                        className="bts-mono bts-subtle"
-                                        style={{ width: '28px' }}
-                                      >
-                                        Auth
-                                      </span>
-                                      <div className="wb-maturity-bar">
-                                        <div
-                                          className="wb-maturity-fill"
-                                          style={
-                                            {
-                                              '--score':
-                                                scorecard.emailAuthScore / 100,
-                                            } as React.CSSProperties
-                                          }
-                                        />
-                                      </div>
-                                      <span className="bts-mono">
-                                        {scorecard.emailAuthGrade}
-                                      </span>
-                                    </div>
-                                    <div
-                                      style={{
-                                        display: 'flex',
-                                        alignItems: 'center',
-                                        gap: '6px',
-                                        fontSize: '0.69rem',
-                                      }}
-                                    >
-                                      <span
-                                        className="bts-mono bts-subtle"
-                                        style={{ width: '28px' }}
-                                      >
-                                        Sec
-                                      </span>
-                                      <div className="wb-maturity-bar">
-                                        <div
-                                          className="wb-maturity-fill"
-                                          data-cat="security"
-                                          style={
-                                            {
-                                              '--score': scorecard.securityDepth / 100,
-                                            } as React.CSSProperties
-                                          }
-                                        />
-                                      </div>
-                                      <span className="bts-mono">
-                                        {scorecard.securityDepth}
-                                      </span>
-                                    </div>
+                                      {formatUsdFloorRange(
+                                        icp.estAnnualFootprintUsd
+                                      )}
+                                    </button>
                                   </div>
                                 ) : (
                                   <span className="bts-mono bts-subtle">—</span>
                                 )}
                               </td>
 
-                              {/* Auth Posture & Status */}
-                              <td style={{ minWidth: inspectedResult ? '118px' : '155px' }}>
+                              {/* Maturity Micro-Bars + Auth Posture & Status */}
+                              <td
+                                style={{
+                                  minWidth: inspectedResult ? '138px' : '178px',
+                                }}
+                              >
                                 <div
                                   style={{
                                     display: 'flex',
@@ -1989,31 +2393,153 @@ export function IntelligenceWorkbench({
                                     gap: '4px',
                                   }}
                                 >
-                                  <span className={badge.className}>{badge.label}</span>
-                                  {res &&
+                                  <div
+                                    style={{
+                                      display: 'flex',
+                                      flexWrap: 'wrap',
+                                      gap: '4px',
+                                    }}
+                                  >
+                                    <span className={badge.className}>
+                                      {badge.label}
+                                    </span>
+                                    {res &&
+                                      rowStatus !== 'Inconclusive' &&
+                                      rowStatus !== 'Domain not found' &&
+                                      rowStatus !== 'Deferred' && (
+                                        <>
+                                          <span
+                                            className={dmarcPillClass(
+                                              res.dmarcPolicy
+                                            )}
+                                          >
+                                            {res.dmarcPolicy ?? 'no DMARC'}
+                                          </span>
+                                          {res.spfAudit && (
+                                            <span
+                                              className={spfBadgeClass(
+                                                res.spfAudit.status
+                                              )}
+                                            >
+                                              SPF {res.spfAudit.lookupCount}/10
+                                            </span>
+                                          )}
+                                        </>
+                                      )}
+                                  </div>
+
+                                  {scorecard &&
                                     rowStatus !== 'Inconclusive' &&
-                                    rowStatus !== 'Domain not found' &&
-                                    rowStatus !== 'Deferred' && (
+                                    rowStatus !== 'Domain not found' && (
                                       <div
                                         style={{
                                           display: 'flex',
-                                          flexWrap: 'wrap',
-                                          gap: '4px',
+                                          flexDirection: 'column',
+                                          gap: '3px',
+                                          width: '100%',
                                         }}
                                       >
-                                        <span className={dmarcPillClass(res.dmarcPolicy)}>
-                                          {res.dmarcPolicy ?? 'no DMARC'}
-                                        </span>
-                                        {res.hasSpf && (
-                                          <span className="wb-auth-pill">SPF</span>
-                                        )}
+                                        <div
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            fontSize: '0.67rem',
+                                          }}
+                                        >
+                                          <span
+                                            className="bts-mono bts-subtle"
+                                            style={{ width: '26px' }}
+                                          >
+                                            AI
+                                          </span>
+                                          <div className="wb-maturity-bar">
+                                            <div
+                                              className="wb-maturity-fill"
+                                              data-cat="ai"
+                                              style={
+                                                {
+                                                  '--score':
+                                                    scorecard.aiReadiness / 100,
+                                                } as React.CSSProperties
+                                              }
+                                            />
+                                          </div>
+                                          <span className="bts-mono">
+                                            {scorecard.aiReadiness}
+                                          </span>
+                                        </div>
+                                        <div
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            fontSize: '0.67rem',
+                                          }}
+                                        >
+                                          <span
+                                            className="bts-mono bts-subtle"
+                                            style={{ width: '26px' }}
+                                          >
+                                            Auth
+                                          </span>
+                                          <div className="wb-maturity-bar">
+                                            <div
+                                              className="wb-maturity-fill"
+                                              style={
+                                                {
+                                                  '--score':
+                                                    scorecard.emailAuthScore /
+                                                    100,
+                                                } as React.CSSProperties
+                                              }
+                                            />
+                                          </div>
+                                          <span className="bts-mono">
+                                            {scorecard.emailAuthGrade}
+                                          </span>
+                                        </div>
+                                        <div
+                                          style={{
+                                            display: 'flex',
+                                            alignItems: 'center',
+                                            gap: '5px',
+                                            fontSize: '0.67rem',
+                                          }}
+                                        >
+                                          <span
+                                            className="bts-mono bts-subtle"
+                                            style={{ width: '26px' }}
+                                          >
+                                            Sec
+                                          </span>
+                                          <div className="wb-maturity-bar">
+                                            <div
+                                              className="wb-maturity-fill"
+                                              data-cat="security"
+                                              style={
+                                                {
+                                                  '--score':
+                                                    scorecard.securityDepth /
+                                                    100,
+                                                } as React.CSSProperties
+                                              }
+                                            />
+                                          </div>
+                                          <span className="bts-mono">
+                                            {scorecard.securityDepth}
+                                          </span>
+                                        </div>
                                       </div>
                                     )}
                                 </div>
                               </td>
 
-                              {/* DoH Timing & Resolver */}
-                              <td className="wb-col-doh" style={{ whiteSpace: 'nowrap' }}>
+                              {/* DoH Timing & Resolver (auto-hidden when Inspector Rail is open) */}
+                              <td
+                                className="wb-col-doh"
+                                style={{ whiteSpace: 'nowrap' }}
+                              >
                                 {res && rowStatus !== 'Deferred' ? (
                                   <div
                                     className="bts-mono"
@@ -2052,7 +2578,12 @@ export function IntelligenceWorkbench({
                               </td>
 
                               {/* Inspect / Retry Action */}
-                              <td style={{ textAlign: 'right', whiteSpace: 'nowrap' }}>
+                              <td
+                                style={{
+                                  textAlign: 'right',
+                                  whiteSpace: 'nowrap',
+                                }}
+                              >
                                 <div
                                   style={{
                                     display: 'inline-flex',
@@ -2069,9 +2600,14 @@ export function IntelligenceWorkbench({
                                         type="button"
                                         className="bts-btn bts-btn-danger bts-btn-sm"
                                         disabled={isScanning}
-                                        onClick={() => onRetryFailed([row.host])}
+                                        onClick={() =>
+                                          onRetryFailed([row.host])
+                                        }
                                       >
-                                        <RefreshCw size={12} aria-hidden="true" />
+                                        <RefreshCw
+                                          size={12}
+                                          aria-hidden="true"
+                                        />
                                         Retry
                                       </button>
                                     )}
@@ -2124,16 +2660,28 @@ export function IntelligenceWorkbench({
                       const otherCount =
                         currentCat === 'all'
                           ? Math.max(0, allVendors.length - 5)
-                          : Math.max(0, allVendors.length - matchingVendors.length);
+                          : Math.max(
+                              0,
+                              allVendors.length - matchingVendors.length
+                            );
                       const scorecard = row.host
                         ? scorecardsByHost.get(row.host)
+                        : undefined;
+                      const icp = row.host ? icpByHost.get(row.host) : undefined;
+                      const extStats = row.host
+                        ? extStatsByHost.get(row.host)
                         : undefined;
                       const hostDiff = row.host
                         ? hostDiffByHost.get(row.host)
                         : undefined;
                       const isSelected =
                         Boolean(row.host) && currentInspectedHost === row.host;
-                      const canInspect = Boolean(res && row.host && !row.isInvalid);
+                      const canInspect = Boolean(
+                        res && row.host && !row.isInvalid
+                      );
+                      const isWatched = Boolean(
+                        row.host && watchedHostSet.has(row.host)
+                      );
 
                       return (
                         <div
@@ -2148,32 +2696,100 @@ export function IntelligenceWorkbench({
                               gap: '8px',
                             }}
                           >
-                            <div style={{ minWidth: 0 }}>
-                              <div
-                                className="bts-mono"
-                                style={{
-                                  fontWeight: 600,
-                                  fontSize: '0.92rem',
-                                  color: 'var(--bts-ink-primary)',
-                                }}
-                              >
-                                {row.host || row.rawDomain}
-                              </div>
-                              <div
-                                className="bts-mono bts-subtle"
-                                style={{ fontSize: '0.72rem' }}
-                              >
-                                Row #{row.rowNumber}
-                                {res && rowStatus !== 'Inconclusive'
-                                  ? ` · ${res.latencyMs} ms · ${res.resolverUsed}`
-                                  : ''}
+                            <div
+                              style={{
+                                display: 'flex',
+                                alignItems: 'flex-start',
+                                gap: '8px',
+                                minWidth: 0,
+                              }}
+                            >
+                              {row.host && !row.isInvalid && (
+                                <button
+                                  type="button"
+                                  className={`wb-watch-star${isWatched ? ' is-watched' : ''}`}
+                                  aria-pressed={isWatched}
+                                  aria-label={
+                                    isWatched
+                                      ? `Unpin ${row.host} from Watchlist`
+                                      : `Pin ${row.host} to Watchlist`
+                                  }
+                                  onClick={() => handleToggleWatch(row.host)}
+                                >
+                                  <Star
+                                    size={14}
+                                    fill={isWatched ? 'currentColor' : 'none'}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                              )}
+                              <div style={{ minWidth: 0 }}>
+                                <div
+                                  className="bts-mono"
+                                  style={{
+                                    fontWeight: 600,
+                                    fontSize: '0.92rem',
+                                    color: 'var(--bts-ink-primary)',
+                                  }}
+                                >
+                                  {row.host || row.rawDomain}
+                                </div>
+                                <div
+                                  className="bts-mono bts-subtle"
+                                  style={{ fontSize: '0.72rem' }}
+                                >
+                                  Row #{row.rowNumber}
+                                  {res && rowStatus !== 'Inconclusive'
+                                    ? ` · ${res.latencyMs} ms · ${res.resolverUsed}`
+                                    : ''}
+                                </div>
                               </div>
                             </div>
-                            <span className={badge.className}>{badge.label}</span>
+                            <span className={badge.className}>
+                              {badge.label}
+                            </span>
                           </div>
 
+                          {/* ICP Fit, Floor & Blind-Spot */}
+                          {icp &&
+                            rowStatus !== 'Inconclusive' &&
+                            rowStatus !== 'Domain not found' &&
+                            rowStatus !== 'Deferred' && (
+                              <div
+                                style={{
+                                  display: 'flex',
+                                  flexWrap: 'wrap',
+                                  alignItems: 'center',
+                                  gap: '6px',
+                                }}
+                              >
+                                <span
+                                  className={fitBadgeClass(icp.priorityTier)}
+                                >
+                                  Fit {icp.fitScore} · {icp.priorityTier}
+                                </span>
+                                <span className="wb-spend-chip">
+                                  {formatUsdFloorRange(
+                                    icp.estAnnualFootprintUsd
+                                  )}
+                                </span>
+                                {extStats && extStats.total > 0 && (
+                                  <span className="wb-blindspot-chip">
+                                    {extStats.blindSpotCount}/{extStats.total}{' '}
+                                    DNS-only
+                                  </span>
+                                )}
+                              </div>
+                            )}
+
                           {hostDiff?.hasChanges && (
-                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: '5px' }}>
+                            <div
+                              style={{
+                                display: 'flex',
+                                flexWrap: 'wrap',
+                                gap: '5px',
+                              }}
+                            >
                               {hostDiff.addedVendors.length > 0 && (
                                 <span className="wb-diff-badge is-added">
                                   +{hostDiff.addedVendors.length} Added
@@ -2200,7 +2816,7 @@ export function IntelligenceWorkbench({
                                 style={{
                                   display: 'flex',
                                   flexWrap: 'wrap',
-                                  gap: '10px',
+                                  gap: '8px',
                                   fontSize: '0.72rem',
                                 }}
                               >
@@ -2208,8 +2824,20 @@ export function IntelligenceWorkbench({
                                 <span>Auth {scorecard.emailAuthGrade}</span>
                                 <span>Sec {scorecard.securityDepth}</span>
                                 {res?.dmarcPolicy && (
-                                  <span className={dmarcPillClass(res.dmarcPolicy)}>
+                                  <span
+                                    className={dmarcPillClass(res.dmarcPolicy)}
+                                  >
                                     {res.dmarcPolicy}
+                                  </span>
+                                )}
+                                {res?.spfAudit && (
+                                  <span
+                                    className={spfBadgeClass(
+                                      res.spfAudit.status
+                                    )}
+                                  >
+                                    SPF {res.spfAudit.lookupCount}/10{' '}
+                                    {spfStatusLabel(res.spfAudit.status)}
                                   </span>
                                 )}
                               </div>
@@ -2223,10 +2851,15 @@ export function IntelligenceWorkbench({
                                   type="button"
                                   className="wb-vendor-tick"
                                   data-cat={
-                                    sig.category === 'auth' ? undefined : sig.category
+                                    sig.category === 'auth'
+                                      ? undefined
+                                      : sig.category
                                   }
                                   onClick={() =>
-                                    inspectHost(row.host, sig.recordTypes[0] ?? 'ALL')
+                                    inspectHost(
+                                      row.host,
+                                      sig.recordTypes[0] ?? 'ALL'
+                                    )
                                   }
                                 >
                                   {sig.name}
@@ -2253,7 +2886,10 @@ export function IntelligenceWorkbench({
                                 type="button"
                                 className={`wb-inspect-btn${isSelected ? ' is-active' : ''}`}
                                 onClick={() =>
-                                  inspectHost(isSelected ? null : row.host, 'ALL')
+                                  inspectHost(
+                                    isSelected ? null : row.host,
+                                    'ALL'
+                                  )
                                 }
                               >
                                 {isSelected
@@ -2286,1095 +2922,109 @@ export function IntelligenceWorkbench({
             </>
           )}
 
-          {/* ── MODE 2: GEOMETRIC MATRIX (HEATMAP) ─────────────────────── */}
+          {/* ── MODE 2: GEOMETRIC MATRIX (LAZY) ────────────────────────── */}
           {currentView === 'heatmap' && (
-            <>
-              <div className="wb-matrix-bar">
-                <div className="wb-matrix-legend">
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <span className="wb-matrix-glyph" data-level="3" aria-hidden="true" />
-                    High
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <span className="wb-matrix-glyph" data-level="2" aria-hidden="true" />
-                    Medium
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <span className="wb-matrix-glyph" data-level="1" aria-hidden="true" />
-                    Low
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <span className="wb-matrix-glyph" data-level="0" aria-hidden="true" />
-                    None
-                  </span>
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '5px' }}>
-                    <span className="wb-matrix-glyph" data-level="err" aria-hidden="true">
-                      !
-                    </span>
-                    Timeout
-                  </span>
-                </div>
-
-                {matrixData.vendors.length > 0 && (
-                  <div className="wb-matrix-pager">
-                    <span>
-                      Cols {matrixStartIdx + 1}–{matrixEndIdx} of{' '}
-                      {matrixData.vendors.length}
-                    </span>
-                    <button
-                      type="button"
-                      className="bts-btn bts-btn-secondary bts-btn-icon bts-btn-sm"
-                      disabled={clampedMatrixPage === 0}
-                      onClick={() =>
-                        setMatrixPage((p) => Math.max(0, p - 1))
-                      }
-                      aria-label="Previous vendor columns"
-                    >
-                      <ChevronLeft size={14} aria-hidden="true" />
-                    </button>
-                    <button
-                      type="button"
-                      className="bts-btn bts-btn-secondary bts-btn-icon bts-btn-sm"
-                      disabled={clampedMatrixPage >= matrixTotalPages - 1}
-                      onClick={() =>
-                        setMatrixPage((p) =>
-                          Math.min(matrixTotalPages - 1, p + 1)
-                        )
-                      }
-                      aria-label="Next vendor columns"
-                    >
-                      <ChevronRight size={14} aria-hidden="true" />
-                    </button>
-                  </div>
-                )}
-              </div>
-
-              {/* Quiet hover readout bar — NO aria-live flood */}
-              <div
-                style={{
-                  padding: '7px 16px',
-                  borderBottom: 'var(--bds)',
-                  background: 'var(--bts-bg-void)',
-                  fontSize: '0.75rem',
-                  color: 'var(--bts-ink-secondary)',
-                  minHeight: '32px',
-                  display: 'flex',
-                  alignItems: 'center',
-                  gap: '10px',
-                }}
-              >
-                {matrixHover ? (
-                  <>
-                    <span className="bts-mono" style={{ color: 'var(--bts-ink-primary)' }}>
-                      {matrixHover.host}
-                    </span>
-                    <span className="bts-badge" data-cat={matrixHover.category}>
-                      {matrixHover.vendor}
-                    </span>
-                    {matrixHover.status === 'Inconclusive' ? (
-                      <span style={{ color: 'var(--bts-status-err)' }}>
-                        Inconclusive (DNS timeout) — click to retry or inspect
-                      </span>
-                    ) : matrixHover.signal ? (
-                      <span className="bts-mono bts-truncate bts-subtle">
-                        {matrixHover.signal.recordTypes.join('/')} ·{' '}
-                        {matrixHover.signal.highestConfidence.toUpperCase()} ·{' '}
-                        {matrixHover.signal.bestExcerpt}
-                      </span>
-                    ) : (
-                      <span className="bts-subtle">
-                        No public DNS signature for {matrixHover.vendor}
-                      </span>
-                    )}
-                  </>
-                ) : (
-                  <span className="bts-subtle">
-                    Hover or focus any matrix cell to preview DNS proof; click a cell to open the Forensic Inspector Rail.
-                  </span>
-                )}
-              </div>
-
-              {matrixData.hosts.length === 0 || visibleMatrixVendors.length === 0 ? (
-                <div style={{ padding: '24px' }}>
-                  <div className="bts-empty">
-                    <div style={{ fontWeight: 600 }}>No matrix cells to display</div>
-                    <div className="bts-muted" style={{ fontSize: '0.84rem' }}>
-                      Run a live DNS scan or clear category/search filters to populate the confidence matrix.
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <div className="wb-matrix-wrap">
-                  <table className="wb-matrix-table">
-                    <thead>
-                      <tr>
-                        <th className="wb-matrix-sticky">ACCOUNT</th>
-                        {visibleMatrixVendors.map((vendor) => (
-                          <th key={vendor.name}>
-                            <button
-                              type="button"
-                              className="wb-matrix-th-btn"
-                              onClick={() => setSearchQuery(vendor.name)}
-                              title={`Filter workbench to ${vendor.name} (${vendor.count} accounts)`}
-                            >
-                              <span
-                                className="bts-cat-dot"
-                                data-cat={vendor.category}
-                                aria-hidden="true"
-                              />
-                              <span>{vendor.name}</span>
-                              <span className="bts-mono bts-subtle">
-                                ({vendor.count})
-                              </span>
-                            </button>
-                          </th>
-                        ))}
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {matrixData.hosts.map((host) => {
-                        const res = results[host];
-                        const vendorMap = new Map(
-                          (res ? getDetectedVendors(res) : []).map((v) => [v.name, v])
-                        );
-                        const isTimeout = res?.status === 'Inconclusive';
-
-                        return (
-                          <tr key={host}>
-                            <td className="wb-matrix-sticky">
-                              <button
-                                type="button"
-                                className="wb-host-btn"
-                                onClick={(e) => handleHostClick(e, host)}
-                              >
-                                {host}
-                              </button>
-                            </td>
-                            {visibleMatrixVendors.map((vendor) => {
-                              const sig = vendorMap.get(vendor.name);
-                              const level: '0' | '1' | '2' | '3' | 'err' = isTimeout
-                                ? 'err'
-                                : !sig
-                                  ? '0'
-                                  : sig.highestConfidence === 'high'
-                                    ? '3'
-                                    : sig.highestConfidence === 'medium'
-                                      ? '2'
-                                      : '1';
-
-                              const ariaLabel = isTimeout
-                                ? `${host}, ${vendor.name}: inconclusive DNS timeout`
-                                : sig
-                                  ? `${host}, ${vendor.name}: ${sig.highestConfidence} confidence via ${sig.recordTypes.join(' and ')}`
-                                  : `${host}, ${vendor.name}: not detected`;
-
-                              return (
-                                <td key={`${host}:${vendor.name}`}>
-                                  <button
-                                    type="button"
-                                    className="wb-matrix-btn"
-                                    aria-label={ariaLabel}
-                                    onMouseEnter={() =>
-                                      setMatrixHover({
-                                        host,
-                                        vendor: vendor.name,
-                                        category: vendor.category,
-                                        status: res?.status ?? 'No signal',
-                                        signal: sig,
-                                      })
-                                    }
-                                    onFocus={() =>
-                                      setMatrixHover({
-                                        host,
-                                        vendor: vendor.name,
-                                        category: vendor.category,
-                                        status: res?.status ?? 'No signal',
-                                        signal: sig,
-                                      })
-                                    }
-                                    onClick={() =>
-                                      inspectHost(
-                                        host,
-                                        sig?.recordTypes[0] ?? 'ALL'
-                                      )
-                                    }
-                                  >
-                                    <span
-                                      className="wb-matrix-glyph"
-                                      data-level={level}
-                                      aria-hidden="true"
-                                    >
-                                      {level === 'err' ? '!' : null}
-                                    </span>
-                                  </button>
-                                </td>
-                              );
-                            })}
-                          </tr>
-                        );
-                      })}
-                    </tbody>
-                  </table>
-                </div>
-              )}
-            </>
+            <Suspense fallback={<PaneLoadingFallback />}>
+              <MatrixView
+                filteredRows={filteredRows}
+                results={results}
+                deferredSet={deferredSet}
+                currentCat={currentCat}
+                searchQuery={searchQuery}
+                inspectedHost={currentInspectedHost}
+                onSetSearchQuery={setSearchQuery}
+                onHostClick={handleHostClick}
+                onInspectHost={inspectHost}
+              />
+            </Suspense>
           )}
 
-          {/* ── MODE 3: COMPARE (A VS B) ───────────────────────────────── */}
+          {/* ── MODE 3: COMPARE A VS B (LAZY) ──────────────────────────── */}
           {currentView === 'compare' && (
-            <>
-              {!comparison || !resolvedComparePair ? (
-                <div style={{ padding: '24px' }}>
-                  <div className="bts-empty">
-                    <div style={{ fontWeight: 600 }}>
-                      Compare mode requires at least two scanned accounts
-                    </div>
-                    <div className="bts-muted" style={{ fontSize: '0.84rem' }}>
-                      Resolve two or more domains in the Observatory or CSV Studio to
-                      run a head-to-head stack diff and displacement analysis.
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Account Pickers + Swap + Export Compare Plate PNG */}
-                  <div className="wb-compare-bar">
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: '8px',
-                      }}
-                    >
-                      <span
-                        className="bts-mono bts-subtle"
-                        style={{ fontSize: '0.69rem' }}
-                      >
-                        ACCOUNT A
-                      </span>
-                      <GlassSelect
-                        options={compareSelectOptions}
-                        value={resolvedComparePair[0]}
-                        onChange={(val) => {
-                          if (val === resolvedComparePair[1]) {
-                            setCompareHosts([
-                              resolvedComparePair[1],
-                              resolvedComparePair[0],
-                            ]);
-                          } else {
-                            setCompareHosts([val, resolvedComparePair[1]]);
-                          }
-                        }}
-                        ariaLabel="Select Account A for comparison"
-                        monoValue
-                      />
-                      <button
-                        type="button"
-                        className="bts-btn bts-btn-secondary bts-btn-sm"
-                        onClick={() =>
-                          setCompareHosts([
-                            resolvedComparePair[1],
-                            resolvedComparePair[0],
-                          ])
-                        }
-                        aria-label="Swap Account A and Account B"
-                      >
-                        <ArrowLeftRight size={13} aria-hidden="true" />
-                        Swap
-                      </button>
-                      <span
-                        className="bts-mono bts-subtle"
-                        style={{ fontSize: '0.69rem' }}
-                      >
-                        ACCOUNT B
-                      </span>
-                      <GlassSelect
-                        options={compareSelectOptions}
-                        value={resolvedComparePair[1]}
-                        onChange={(val) => {
-                          if (val === resolvedComparePair[0]) {
-                            setCompareHosts([
-                              resolvedComparePair[1],
-                              resolvedComparePair[0],
-                            ]);
-                          } else {
-                            setCompareHosts([resolvedComparePair[0], val]);
-                          }
-                        }}
-                        ariaLabel="Select Account B for comparison"
-                        monoValue
-                      />
-                    </div>
-
-                    <div
-                      style={{
-                        display: 'flex',
-                        flexWrap: 'wrap',
-                        alignItems: 'center',
-                        gap: '6px',
-                      }}
-                    >
-                      <button
-                        type="button"
-                        className={`bts-btn bts-btn-secondary bts-btn-sm${copiedKey === 'compare-md' ? ' is-copied' : ''}`}
-                        onClick={() =>
-                          void triggerCopy('compare-md', comparison.markdown)
-                        }
-                      >
-                        {copiedKey === 'compare-md' ? (
-                          <>
-                            <Check size={13} aria-hidden="true" />
-                            Copied
-                          </>
-                        ) : (
-                          <>
-                            <Copy size={13} aria-hidden="true" />
-                            Copy Markdown
-                          </>
-                        )}
-                      </button>
-                      <button
-                        type="button"
-                        className="bts-btn bts-btn-signal bts-btn-sm"
-                        onClick={() =>
-                          onOpenBrief(comparison.resultA, comparison)
-                        }
-                      >
-                        <ImageDown size={13} aria-hidden="true" />
-                        Export Compare Plate PNG
-                      </button>
-                    </div>
-                  </div>
-
-                  {/* Maturity Delta & Jaccard Overlap Bar */}
-                  <div className="wb-compare-delta">
-                    <div>
-                      <span className="wb-kpi-label">Stack Overlap (Jaccard)</span>
-                      <span className="wb-kpi-value">{comparison.jaccardPct}%</span>
-                      <span className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
-                        {comparison.shared.length} shared /{' '}
-                        {comparison.shared.length +
-                          comparison.uniqueA.length +
-                          comparison.uniqueB.length}{' '}
-                        combined
-                      </span>
-                    </div>
-
-                    <div>
-                      <span className="wb-kpi-label">AI Readiness Delta</span>
-                      <span className="wb-kpi-value">
-                        {comparison.maturityA.aiReadiness} vs{' '}
-                        {comparison.maturityB.aiReadiness}
-                      </span>
-                      <span className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
-                        A − B: {signedDelta(comparison.maturityDelta.aiReadiness)} pts
-                      </span>
-                    </div>
-
-                    <div>
-                      <span className="wb-kpi-label">Email Auth Delta</span>
-                      <span className="wb-kpi-value">
-                        {comparison.maturityA.emailAuthGrade} vs{' '}
-                        {comparison.maturityB.emailAuthGrade}
-                      </span>
-                      <span className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
-                        {comparison.maturityA.emailAuthScore} vs{' '}
-                        {comparison.maturityB.emailAuthScore} (
-                        {signedDelta(comparison.maturityDelta.emailAuthScore)})
-                      </span>
-                    </div>
-
-                    <div>
-                      <span className="wb-kpi-label">Security Depth Delta</span>
-                      <span className="wb-kpi-value">
-                        {comparison.maturityA.securityDepth} vs{' '}
-                        {comparison.maturityB.securityDepth}
-                      </span>
-                      <span className="bts-mono bts-subtle" style={{ fontSize: '0.69rem' }}>
-                        A − B: {signedDelta(comparison.maturityDelta.securityDepth)} pts
-                      </span>
-                    </div>
-                  </div>
-
-                  {/* Flush 3-Column Hairline Split */}
-                  <div className="wb-compare-grid">
-                    {/* Exclusive to A */}
-                    <div className="wb-compare-col">
-                      <div className="wb-compare-col-head">
-                        <span className="bts-mono bts-truncate">
-                          Exclusive to {comparison.hostA}
-                        </span>
-                        <span className="bts-badge bts-badge-neutral">
-                          {comparison.uniqueA.length}
-                        </span>
-                      </div>
-                      <div className="wb-compare-col-body">
-                        {comparison.uniqueA.length === 0 ? (
-                          <span className="bts-subtle" style={{ fontSize: '0.8125rem' }}>
-                            No exclusive third-party vendors detected.
-                          </span>
-                        ) : (
-                          comparison.uniqueA.map((sig) => (
-                            <button
-                              key={`a-${sig.name}`}
-                              type="button"
-                              className="wb-vendor-tick"
-                              data-cat={
-                                sig.category === 'auth' ? undefined : sig.category
-                              }
-                              style={{ justifyContent: 'space-between', width: '100%' }}
-                              onClick={() =>
-                                inspectHost(
-                                  comparison.hostA,
-                                  sig.recordTypes[0] ?? 'ALL'
-                                )
-                              }
-                            >
-                              <span>{sig.name}</span>
-                              <span
-                                className="bts-mono bts-subtle"
-                                style={{ fontSize: '0.68rem', marginLeft: 'auto' }}
-                              >
-                                {sig.recordTypes.join('/')} ·{' '}
-                                {sig.highestConfidence.toUpperCase()}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Shared Stack */}
-                    <div className="wb-compare-col">
-                      <div className="wb-compare-col-head">
-                        <span>Shared Stack</span>
-                        <span className="bts-badge bts-badge-signal">
-                          {comparison.shared.length}
-                        </span>
-                      </div>
-                      <div className="wb-compare-col-body">
-                        {comparison.shared.length === 0 ? (
-                          <span className="bts-subtle" style={{ fontSize: '0.8125rem' }}>
-                            Zero overlapping third-party vendors detected.
-                          </span>
-                        ) : (
-                          comparison.shared.map((item) => (
-                            <button
-                              key={`sh-${item.name}`}
-                              type="button"
-                              className="wb-vendor-tick"
-                              data-cat={item.category}
-                              style={{ justifyContent: 'space-between', width: '100%' }}
-                              onClick={() =>
-                                inspectHost(
-                                  comparison.hostA,
-                                  item.signalA.recordTypes[0] ?? 'ALL'
-                                )
-                              }
-                            >
-                              <span>{item.name}</span>
-                              <span
-                                className="bts-mono bts-subtle"
-                                style={{ fontSize: '0.67rem', marginLeft: 'auto' }}
-                              >
-                                A:{item.signalA.recordTypes[0]} | B:
-                                {item.signalB.recordTypes[0]}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-
-                    {/* Exclusive to B */}
-                    <div className="wb-compare-col">
-                      <div className="wb-compare-col-head">
-                        <span className="bts-mono bts-truncate">
-                          Exclusive to {comparison.hostB}
-                        </span>
-                        <span className="bts-badge bts-badge-neutral">
-                          {comparison.uniqueB.length}
-                        </span>
-                      </div>
-                      <div className="wb-compare-col-body">
-                        {comparison.uniqueB.length === 0 ? (
-                          <span className="bts-subtle" style={{ fontSize: '0.8125rem' }}>
-                            No exclusive third-party vendors detected.
-                          </span>
-                        ) : (
-                          comparison.uniqueB.map((sig) => (
-                            <button
-                              key={`b-${sig.name}`}
-                              type="button"
-                              className="wb-vendor-tick"
-                              data-cat={
-                                sig.category === 'auth' ? undefined : sig.category
-                              }
-                              style={{ justifyContent: 'space-between', width: '100%' }}
-                              onClick={() =>
-                                inspectHost(
-                                  comparison.hostB,
-                                  sig.recordTypes[0] ?? 'ALL'
-                                )
-                              }
-                            >
-                              <span>{sig.name}</span>
-                              <span
-                                className="bts-mono bts-subtle"
-                                style={{ fontSize: '0.68rem', marginLeft: 'auto' }}
-                              >
-                                {sig.recordTypes.join('/')} ·{' '}
-                                {sig.highestConfidence.toUpperCase()}
-                              </span>
-                            </button>
-                          ))
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Deterministic Competitive Displacement Talking Points */}
-                  <div
-                    style={{
-                      borderTop: 'var(--bd)',
-                      background: 'var(--bts-bg-base)',
-                      padding: '14px 18px',
-                      display: 'flex',
-                      flexDirection: 'column',
-                      gap: '10px',
-                    }}
-                  >
-                    <div
-                      className="bts-mono bts-muted"
-                      style={{ fontSize: '0.72rem', letterSpacing: '0.04em' }}
-                    >
-                      COMPETITIVE DISPLACEMENT TALKING POINTS
-                    </div>
-                    <div style={{ display: 'flex', flexDirection: 'column' }}>
-                      {comparison.displacementAngles.map((item, idx) => (
-                        <div
-                          key={`${item.kind}-${idx}`}
-                          style={{
-                            padding: '10px 0',
-                            borderTop: idx > 0 ? 'var(--bds)' : 'none',
-                            display: 'flex',
-                            flexDirection: 'column',
-                            gap: '4px',
-                          }}
-                        >
-                          <div
-                            style={{
-                              fontWeight: 600,
-                              fontSize: '0.875rem',
-                              color: 'var(--bts-ink-primary)',
-                            }}
-                          >
-                            {item.headline}
-                          </div>
-                          <div
-                            className="bts-mono bts-subtle"
-                            style={{ fontSize: '0.74rem' }}
-                          >
-                            {item.evidence}
-                          </div>
-                          <div
-                            style={{
-                              fontSize: '0.8125rem',
-                              color: 'var(--bts-ink-secondary)',
-                            }}
-                          >
-                            {item.angle}
-                          </div>
-                        </div>
-                      ))}
-                    </div>
-                  </div>
-                </>
-              )}
-            </>
+            <Suspense fallback={<PaneLoadingFallback />}>
+              <CompareView
+                compareCandidates={compareCandidates}
+                results={results}
+                comparePair={comparePair ?? internalComparePair}
+                onComparePairChange={setCompareHosts}
+                onInspectHost={inspectHost}
+                onOpenBrief={onOpenBrief}
+              />
+            </Suspense>
           )}
 
-          {/* ── MODE 4: REJOIN (ROW-SAFE DEDUPE BRIDGE) ────────────────── */}
+          {/* ── MODE 4: REJOIN DIFF BRIDGE (LAZY) ──────────────────────── */}
           {currentView === 'diff' && (
-            <>
-              <div className="wb-rejoin-head">
-                <div>
-                  <strong>{filteredRows.length}</strong> input{' '}
-                  {filteredRows.length === 1 ? 'row' : 'rows'} rejoined 1:1 from{' '}
-                  <strong>{kpis.scannedCount}</strong> resolved DoH{' '}
-                  {kpis.scannedCount === 1 ? 'lookup' : 'lookups'}
-                  {sheet.duplicateRows > 0
-                    ? ` · ${sheet.duplicateRows} duplicate ${sheet.duplicateRows === 1 ? 'row' : 'rows'} deduplicated`
-                    : ''}
-                  {sheet.invalidRows > 0
-                    ? ` · ${sheet.invalidRows} invalid preserved`
-                    : ''}
-                </div>
-                <span className="bts-mono bts-subtle" style={{ fontSize: '0.72rem' }}>
-                  Original row order & custom CRM columns untouched
-                </span>
-              </div>
+            <Suspense fallback={<PaneLoadingFallback />}>
+              <RejoinDiffView
+                filteredRows={filteredRows}
+                results={results}
+                sheet={sheet}
+                scannedCount={kpis.scannedCount}
+                deferredSet={deferredSet}
+                isScanning={isScanning}
+                hasAnyResults={hasAnyResults}
+                extraCsvHeaders={extraCsvHeaders}
+                inspectedHost={currentInspectedHost}
+                onInspectHost={inspectHost}
+                onRetryFailed={onRetryFailed}
+              />
+            </Suspense>
+          )}
 
-              {filteredRows.length === 0 ? (
-                <div style={{ padding: '24px' }}>
-                  <div className="bts-empty">
-                    <div style={{ fontWeight: 600 }}>No rows to rejoin</div>
-                    <div className="bts-muted" style={{ fontSize: '0.84rem' }}>
-                      Clear active filters or load a CSV/domain batch.
-                    </div>
-                  </div>
-                </div>
-              ) : (
-                <>
-                  {/* Desktop 3-Column Dynamic Rejoin Grid */}
-                  <div
-                    ref={rejoinGridRef}
-                    className="wb-rejoin-grid"
-                    onMouseLeave={() => setActiveDiffHost(null)}
-                  >
-                    {/* Left: Input CSV Rows */}
-                    <div className="wb-rejoin-col">
-                      {filteredRows.map((row, idx) => {
-                        const isActive =
-                          Boolean(row.host) && activeDiffHost === row.host;
-                        const res = row.host ? results[row.host] : undefined;
-                        const rowStatus = resolveRowStatus(
-                          row,
-                          res,
-                          deferredSet,
-                          isScanning,
-                          hasAnyResults
-                        );
-                        const isErr =
-                          row.isInvalid || rowStatus === 'Inconclusive';
-
-                        return (
-                          <button
-                            key={`in-${row.rowNumber}-${idx}`}
-                            ref={(el) => {
-                              rejoinInRefs.current[idx] = el;
-                            }}
-                            type="button"
-                            className={`wb-rejoin-row${isActive ? ' is-active' : ''}${row.isDuplicate ? ' is-dup' : ''}${isErr ? ' is-err' : ''}`}
-                            onMouseEnter={() =>
-                              setActiveDiffHost(row.host || null)
-                            }
-                            onFocus={() => setActiveDiffHost(row.host || null)}
-                            onClick={() => {
-                              if (res && row.host && !row.isInvalid) {
-                                inspectHost(row.host, 'ALL');
-                              }
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '8px',
-                                width: '100%',
-                              }}
-                            >
-                              <span
-                                className="bts-mono bts-truncate"
-                                style={{
-                                  fontWeight: 600,
-                                  fontSize: '0.8125rem',
-                                  color: 'var(--bts-ink-primary)',
-                                }}
-                              >
-                                #{row.rowNumber} {row.rawDomain}
-                              </span>
-                              {row.isDuplicate && (
-                                <span className="bts-badge bts-badge-warn">
-                                  1x DoH reuse
-                                </span>
-                              )}
-                              {row.isInvalid && (
-                                <span className="bts-badge bts-badge-err">
-                                  Invalid
-                                </span>
-                              )}
-                            </div>
-                            <div
-                              className="bts-mono bts-subtle bts-truncate"
-                              style={{ fontSize: '0.7rem', width: '100%' }}
-                            >
-                              {extraCsvHeaders.length > 0
-                                ? extraCsvHeaders
-                                    .map((h) =>
-                                      row.extraColumns[h]
-                                        ? `${h}: ${row.extraColumns[h]}`
-                                        : null
-                                    )
-                                    .filter(Boolean)
-                                    .join(' · ') || row.host || 'No valid host'
-                                : row.host || 'Invalid hostname'}
-                            </div>
-                          </button>
-                        );
-                      })}
-                    </div>
-
-                    {/* Center: Measured ResizeObserver Bezier Bridge */}
-                    <div ref={rejoinBridgeRef} className="wb-rejoin-bridge">
-                      {bridgeGeom.height > 0 && (
-                        <svg
-                          width={bridgeGeom.width}
-                          height={bridgeGeom.height}
-                          viewBox={`0 0 ${bridgeGeom.width} ${bridgeGeom.height}`}
-                          aria-hidden="true"
-                          style={{
-                            position: 'absolute',
-                            inset: 0,
-                            width: '100%',
-                            height: '100%',
-                            overflow: 'visible',
-                          }}
-                        >
-                          {bridgeGeom.links.map((link) => {
-                            const w = bridgeGeom.width;
-                            const active =
-                              Boolean(link.host) && activeDiffHost === link.host;
-                            const stroke = link.isErr
-                              ? 'var(--bts-status-err-dot)'
-                              : active
-                                ? 'var(--bts-signal)'
-                                : link.isDup
-                                  ? 'var(--bts-cat-crm)'
-                                  : 'var(--bts-border-strong)';
-                            const strokeWidth = active ? 2 : 1.25;
-                            const midX = w * 0.5;
-                            const d = link.isDup
-                              ? `M 0 ${link.inY} C ${w * 0.3} ${link.inY}, ${w * 0.3} ${link.primaryY}, ${midX} ${link.primaryY} C ${w * 0.7} ${link.primaryY}, ${w * 0.7} ${link.outY}, ${w} ${link.outY}`
-                              : `M 0 ${link.inY} C ${midX} ${link.inY}, ${midX} ${link.outY}, ${w} ${link.outY}`;
-
-                            return (
-                              <g key={link.key}>
-                                <path
-                                  d={d}
-                                  fill="none"
-                                  stroke={stroke}
-                                  strokeWidth={strokeWidth}
-                                  strokeDasharray={
-                                    link.isDup ? '4 3' : link.isErr ? '2 3' : undefined
-                                  }
-                                />
-                                <circle
-                                  cx={midX}
-                                  cy={link.isDup ? link.primaryY : (link.inY + link.outY) / 2}
-                                  r={active ? 3.5 : 2.5}
-                                  fill={stroke}
-                                />
-                              </g>
-                            );
-                          })}
-                        </svg>
-                      )}
-                    </div>
-
-                    {/* Right: Enriched Output Rows (HONEST failure states!) */}
-                    <div className="wb-rejoin-col">
-                      {filteredRows.map((row, idx) => {
-                        const res = row.host ? results[row.host] : undefined;
-                        const rowStatus = resolveRowStatus(
-                          row,
-                          res,
-                          deferredSet,
-                          isScanning,
-                          hasAnyResults
-                        );
-                        const vendors = res ? getDetectedVendors(res) : [];
-                        const isActive =
-                          Boolean(row.host) && activeDiffHost === row.host;
-                        const isErr =
-                          row.isInvalid || rowStatus === 'Inconclusive';
-
-                        return (
-                          <button
-                            key={`out-${row.rowNumber}-${idx}`}
-                            ref={(el) => {
-                              rejoinOutRefs.current[idx] = el;
-                            }}
-                            type="button"
-                            className={`wb-rejoin-row${isActive ? ' is-active' : ''}${row.isDuplicate ? ' is-dup' : ''}${isErr ? ' is-err' : ''}`}
-                            onMouseEnter={() =>
-                              setActiveDiffHost(row.host || null)
-                            }
-                            onFocus={() => setActiveDiffHost(row.host || null)}
-                            onClick={() => {
-                              if (res && row.host && !row.isInvalid) {
-                                inspectHost(row.host, 'ALL');
-                              }
-                            }}
-                          >
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '8px',
-                                width: '100%',
-                              }}
-                            >
-                              {rowStatus === 'Invalid' ? (
-                                <span className="bts-badge bts-badge-err">
-                                  Invalid row preserved
-                                </span>
-                              ) : rowStatus === 'Deferred' ? (
-                                <span className="bts-badge bts-badge-warn">
-                                  Deferred (10-host slice)
-                                </span>
-                              ) : rowStatus === 'Inconclusive' ? (
-                                <span className="bts-badge bts-badge-err">
-                                  Inconclusive (DNS timeout)
-                                </span>
-                              ) : rowStatus === 'Domain not found' ? (
-                                <span className="bts-badge bts-badge-neutral">
-                                  Domain not found (NXDOMAIN)
-                                </span>
-                              ) : rowStatus === 'No signal' ? (
-                                <span className="bts-badge bts-badge-neutral">
-                                  No signal (verified clean)
-                                </span>
-                              ) : rowStatus === 'Resolving' ? (
-                                <span className="bts-badge bts-badge-signal">
-                                  Resolving live DoH...
-                                </span>
-                              ) : (
-                                <div className="wb-stack-list">
-                                  {vendors.slice(0, 3).map((sig) => (
-                                    <span
-                                      key={sig.name}
-                                      className="wb-vendor-tick"
-                                      data-cat={
-                                        sig.category === 'auth'
-                                          ? undefined
-                                          : sig.category
-                                      }
-                                    >
-                                      {sig.name}
-                                    </span>
-                                  ))}
-                                  {vendors.length > 3 && (
-                                    <span className="bts-badge bts-badge-neutral">
-                                      +{vendors.length - 3} more
-                                    </span>
-                                  )}
-                                  {rowStatus === 'Partial match' && (
-                                    <span className="bts-badge bts-badge-warn">
-                                      Partial ({res?.failedSources.length ?? 1} failed)
-                                    </span>
-                                  )}
-                                </div>
-                              )}
-
-                              {res &&
-                                rowStatus !== 'Inconclusive' &&
-                                rowStatus !== 'Deferred' && (
-                                  <span
-                                    className="bts-mono bts-subtle"
-                                    style={{ fontSize: '0.67rem', flexShrink: 0 }}
-                                  >
-                                    {formatHumanUtcDate(res.checkedUtc)}
-                                  </span>
-                                )}
-                            </div>
-
-                            {res &&
-                              rowStatus !== 'Inconclusive' &&
-                              rowStatus !== 'Deferred' &&
-                              rowStatus !== 'Invalid' && (
-                                <div
-                                  className="bts-mono bts-subtle"
-                                  style={{
-                                    display: 'flex',
-                                    flexWrap: 'wrap',
-                                    gap: '6px',
-                                    fontSize: '0.69rem',
-                                  }}
-                                >
-                                  <span>
-                                    {res.dmarcPolicy
-                                      ? `DMARC ${res.dmarcPolicy}`
-                                      : 'No DMARC'}
-                                  </span>
-                                  <span>{res.hasSpf ? 'SPF present' : 'No SPF'}</span>
-                                  <span>
-                                    {row.isDuplicate
-                                      ? 'Shared timestamp from 1x DoH lookup'
-                                      : `${res.latencyMs} ms`}
-                                  </span>
-                                </div>
-                              )}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-
-                  {/* Mobile Paired Cards (<= 900px) */}
-                  <div className="wb-rejoin-mobile-pair">
-                    {filteredRows.map((row, idx) => {
-                      const res = row.host ? results[row.host] : undefined;
-                      const rowStatus = resolveRowStatus(
-                        row,
-                        res,
-                        deferredSet,
-                        isScanning,
-                        hasAnyResults
-                      );
-                      const vendors = res ? getDetectedVendors(res) : [];
-                      const badge = statusBadgeInfo(
-                        rowStatus,
-                        res?.failedSources.length ?? 0
-                      );
-
-                      return (
-                        <div
-                          key={`rmob-${row.rowNumber}-${idx}`}
-                          className="wb-mobile-card"
-                        >
-                          <div
-                            style={{
-                              display: 'flex',
-                              alignItems: 'center',
-                              justifyContent: 'space-between',
-                              gap: '8px',
-                            }}
-                          >
-                            <span
-                              className="bts-mono"
-                              style={{
-                                fontWeight: 600,
-                                color: 'var(--bts-ink-primary)',
-                              }}
-                            >
-                              Row #{row.rowNumber} · {row.rawDomain}
-                            </span>
-                            <span className={badge.className}>{badge.label}</span>
-                          </div>
-
-                          {extraCsvHeaders.length > 0 && (
-                            <div
-                              className="bts-mono bts-subtle"
-                              style={{ fontSize: '0.72rem' }}
-                            >
-                              {extraCsvHeaders
-                                .map((h) =>
-                                  row.extraColumns[h]
-                                    ? `${h}: ${row.extraColumns[h]}`
-                                    : null
-                                )
-                                .filter(Boolean)
-                                .join(' · ')}
-                            </div>
-                          )}
-
-                          {row.isDuplicate && (
-                            <div>
-                              <span className="bts-badge bts-badge-warn">
-                                Deduplicated · reuses 1x DoH lookup
-                              </span>
-                            </div>
-                          )}
-
-                          {rowStatus === 'Inconclusive' ? (
-                            <div
-                              style={{
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'space-between',
-                                gap: '8px',
-                              }}
-                            >
-                              <span
-                                style={{
-                                  fontSize: '0.78rem',
-                                  color: 'var(--bts-status-err)',
-                                }}
-                              >
-                                Inconclusive (DNS timeout) — never labeled No signal.
-                              </span>
-                              {onRetryFailed && row.host && (
-                                <button
-                                  type="button"
-                                  className="bts-btn bts-btn-danger bts-btn-sm"
-                                  onClick={() => onRetryFailed([row.host])}
-                                >
-                                  Retry
-                                </button>
-                              )}
-                            </div>
-                          ) : vendors.length > 0 ? (
-                            <div className="wb-stack-list">
-                              {vendors.slice(0, 4).map((sig) => (
-                                <button
-                                  key={sig.name}
-                                  type="button"
-                                  className="wb-vendor-tick"
-                                  data-cat={
-                                    sig.category === 'auth' ? undefined : sig.category
-                                  }
-                                  onClick={() =>
-                                    inspectHost(
-                                      row.host,
-                                      sig.recordTypes[0] ?? 'ALL'
-                                    )
-                                  }
-                                >
-                                  {sig.name}
-                                </button>
-                              ))}
-                              {vendors.length > 4 && (
-                                <span className="bts-badge bts-badge-neutral">
-                                  +{vendors.length - 4} more
-                                </span>
-                              )}
-                            </div>
-                          ) : (
-                            <span className="bts-subtle" style={{ fontSize: '0.78rem' }}>
-                              {rowStatus === 'Invalid'
-                                ? 'Invalid hostname syntax preserved in output CSV.'
-                                : rowStatus === 'Deferred'
-                                  ? 'Deferred outside active 10-host slice.'
-                                  : rowStatus === 'Domain not found'
-                                    ? 'Domain not found (NXDOMAIN).'
-                                    : 'No signal (verified clean).'}
-                            </span>
-                          )}
-                        </div>
-                      );
-                    })}
-                  </div>
-                </>
-              )}
-            </>
+          {/* ── MODE 5: ANTI-FLAKE WATCHLIST (LAZY) ────────────────────── */}
+          {currentView === 'watchlist' && (
+            <Suspense fallback={<PaneLoadingFallback />}>
+              <WatchlistView
+                watchlistState={effectiveWatchlist}
+                rows={rows}
+                results={results}
+                isScanning={isScanning}
+                inspectedHost={currentInspectedHost}
+                onInspectHost={inspectHost}
+                onPinHosts={handlePinMultiple}
+                onRemoveHost={handleRemoveWatch}
+                onResweepWatchlist={resweepHandler}
+                onAcknowledgeDrift={handleAckDrift}
+              />
+            </Suspense>
           )}
         </div>
 
-        {/* Docked Forensic Inspector Rail */}
+        {/* Docked Forensic Inspector Rail (Lazy Loaded on Demand) */}
         {inspectedResult && (
-          <ForensicInspectorRail
-            result={inspectedResult}
-            activeRecordType={currentRecordType}
-            onRecordTypeChange={(rt) =>
-              inspectHost(inspectedResult.normalizedHost || inspectedResult.host, rt)
-            }
-            onClose={() => inspectHost(null)}
-            onOpenBrief={(target) => onOpenBrief(target)}
-            onRetryHost={
-              onRetryFailed ? (host) => onRetryFailed([host]) : undefined
-            }
-            onCompareHost={
-              compareCandidates.length >= 2 ? handleShiftCompare : undefined
-            }
-            isBusy={isScanning}
-            extraColumns={inspectedRowExtras}
-          />
+          <Suspense fallback={<PaneLoadingFallback />}>
+            <ForensicInspectorRail
+              result={inspectedResult}
+              activeRecordType={currentRecordType}
+              onRecordTypeChange={(rt) =>
+                inspectHost(
+                  inspectedResult.normalizedHost || inspectedResult.host,
+                  rt
+                )
+              }
+              onClose={() => inspectHost(null)}
+              onOpenBrief={(target) => onOpenBrief(target)}
+              onRetryHost={
+                onRetryFailed ? (host) => onRetryFailed([host]) : undefined
+              }
+              onCompareHost={
+                compareCandidates.length >= 2 ? handleShiftCompare : undefined
+              }
+              isBusy={isScanning}
+              extraColumns={inspectedRowExtras}
+              activePlaybook={effectivePlaybook}
+              isWatched={watchedHostSet.has(
+                inspectedResult.normalizedHost || inspectedResult.host
+              )}
+              onToggleWatchHost={handleToggleWatch}
+              onProbeSubdomains={onProbeSubdomains}
+            />
+          </Suspense>
         )}
       </div>
     </section>
   );
 }
+
+export default IntelligenceWorkbench;

@@ -1,10 +1,17 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  Bookmark,
+  Braces,
+  Crosshair,
   Download,
   FileImage,
+  GitCompareArrows,
   Globe,
   Layers,
+  Link2,
+  MessageSquareCode,
   Moon,
+  Radar,
   RefreshCw,
   Search,
   ShieldCheck,
@@ -13,9 +20,16 @@ import {
   VolumeX,
   Zap,
 } from 'lucide-react';
-import type { Category, DomainScanResult, ThemeMode, ViewMode } from '../engine/types';
+import type { Category, DomainScanResult, IcpPlaybook, ThemeMode, ViewMode } from '../engine/types';
 import { getDetectedVendors, isValidDomain, normalizeDomain } from '../engine/domainSignals';
-import { CATEGORY_META, EMAIL_AUTH_POLICIES, VENDOR_CATALOG } from '../engine/vendorCatalog';
+import {
+  CATEGORY_META,
+  EMAIL_AUTH_POLICIES,
+  TOTAL_VENDOR_COUNT,
+  VENDOR_CATALOG,
+} from '../engine/vendorCatalog';
+import { BUILTIN_ICP_PLAYBOOKS } from '../engine/icpPlaybooks';
+import { buildClayJsonPayload, buildZeroHallucinationPrompt } from '../engine/aiBridge';
 
 export interface CommandPaletteProps {
   open: boolean;
@@ -24,6 +38,18 @@ export interface CommandPaletteProps {
   theme: ThemeMode;
   audioEnabled?: boolean;
   activeViewMode?: ViewMode;
+  activeHost?: string | null;
+  activePlaybook?: IcpPlaybook | null;
+  activePlaybookId?: string | null;
+  onSelectPlaybook?: (playbookId: string | null) => void;
+  deepSubdomains?: boolean;
+  deepSubdomainScan?: boolean;
+  onToggleDeepSubdomains?: () => void;
+  onToggleDeepSubdomainScan?: (enabled: boolean) => void;
+  onCopyShareUrl?: () => void;
+  onCopyClayJson?: () => void;
+  onCopyLlmPrompt?: () => void;
+  watchlistCount?: number;
   onProbeDomain: (domain: string) => void;
   onSelectAccount: (host: string) => void;
   onSelectVendor: (vendorName: string) => void;
@@ -36,7 +62,13 @@ export interface CommandPaletteProps {
   onNavigate?: (path: string) => void;
 }
 
-type CommandGroup = 'Probe' | 'Accounts' | 'Workbench Modes' | 'Vendors & Auth' | 'Actions';
+type CommandGroup =
+  | 'Probe'
+  | 'Accounts'
+  | 'Playbooks'
+  | 'Workbench Modes'
+  | 'Vendors & Auth'
+  | 'Actions';
 
 interface CommandItem {
   id: string;
@@ -56,10 +88,18 @@ const FOCUSABLE_SELECTOR =
 const GROUP_ORDER: readonly CommandGroup[] = [
   'Probe',
   'Accounts',
+  'Playbooks',
   'Workbench Modes',
   'Vendors & Auth',
   'Actions',
 ];
+
+const PLAYBOOK_CMD_TITLES: Record<string, string> = {
+  'ai-governance-devsecops': 'Sell alongside: AI Governance',
+  'legacy-support-crm-ripout': 'Sell against: Legacy Support/CRM',
+  'email-security-dmarc-hardening': 'Sell against: Email Security / DMARC',
+  'enterprise-zerotrust-expansion': 'Sell alongside: Enterprise Zero-Trust',
+};
 
 function fuzzyScore(haystack: string, needle: string): number {
   const q = needle.trim().toLowerCase();
@@ -93,6 +133,18 @@ export function CommandPalette({
   theme,
   audioEnabled = false,
   activeViewMode,
+  activeHost = null,
+  activePlaybook = null,
+  activePlaybookId,
+  onSelectPlaybook,
+  deepSubdomains,
+  deepSubdomainScan,
+  onToggleDeepSubdomains,
+  onToggleDeepSubdomainScan,
+  onCopyShareUrl,
+  onCopyClayJson,
+  onCopyLlmPrompt,
+  watchlistCount,
   onProbeDomain,
   onSelectAccount,
   onSelectVendor,
@@ -185,6 +237,38 @@ export function CommandPalette({
     return counts;
   }, [results]);
 
+  const effectivePlaybookId = activePlaybookId ?? activePlaybook?.id ?? null;
+  const effectivePlaybook = useMemo<IcpPlaybook | null>(() => {
+    if (activePlaybook) return activePlaybook;
+    if (effectivePlaybookId) {
+      return BUILTIN_ICP_PLAYBOOKS.find((p) => p.id === effectivePlaybookId) ?? null;
+    }
+    return null;
+  }, [activePlaybook, effectivePlaybookId]);
+
+  const isDeepEnabled =
+    deepSubdomains !== undefined
+      ? deepSubdomains
+      : deepSubdomainScan !== undefined
+        ? deepSubdomainScan
+        : false;
+
+  const primaryAccount = useMemo<DomainScanResult | null>(() => {
+    if (activeHost) {
+      const hit = results.find((r) => (r.normalizedHost || r.host) === activeHost);
+      if (hit) return hit;
+    }
+    return results[0] ?? null;
+  }, [activeHost, results]);
+
+  const copyFallbackText = useCallback((text: string) => {
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard.writeText(text).catch(() => {
+        // ignore clipboard denial
+      });
+    }
+  }, []);
+
   const items = useMemo(() => {
     const trimmed = query.trim();
     const list: Array<{ item: CommandItem; score: number }> = [];
@@ -239,15 +323,51 @@ export function CommandPalette({
       }
     }
 
-    // 3. Workbench modes (1-4)
-    const modeEntries: Array<{ mode: ViewMode; key: string; title: string; subtitle: string }> = [
-      { mode: 'table', key: '1', title: 'Ledger Table', subtitle: 'Full-bleed account stack ledger & scores' },
+    // 3. ICP Playbook quick-switch (4 built-in RevOps playbooks)
+    if (onSelectPlaybook) {
+      for (const pb of BUILTIN_ICP_PLAYBOOKS) {
+        const title = PLAYBOOK_CMD_TITLES[pb.id] ?? pb.name;
+        const hay = `${title} ${pb.name} ${pb.description} ${pb.mode} ${pb.targetVendors.join(' ')} icp playbook`;
+        const score = trimmed ? fuzzyScore(hay, trimmed) : 230;
+        if (score > 0) {
+          list.push({
+            score: score + 150,
+            item: {
+              id: `pb:${pb.id}`,
+              group: 'Playbooks',
+              title,
+              subtitle: pb.description,
+              keywords: hay,
+              badge: effectivePlaybookId === pb.id ? 'Active' : pb.mode === 'sell-against' ? 'Sell against' : 'Sell alongside',
+              run: () => {
+                closeAndRestore(false);
+                onSelectPlaybook(pb.id);
+              },
+            },
+          });
+        }
+      }
+    }
+
+    // 4. Workbench modes (1-5)
+    const modeEntries: Array<{ mode: ViewMode; key: string; title: string; subtitle: string; badge?: string }> = [
+      { mode: 'table', key: '1', title: 'Ledger Table', subtitle: 'Full-bleed account stack ledger, ICP fit & spend floor' },
       { mode: 'heatmap', key: '2', title: 'Confidence Matrix', subtitle: 'Geometric cross-account vendor matrix' },
       { mode: 'compare', key: '3', title: 'Compare A vs B', subtitle: 'Side-by-side competitive stack diff' },
       { mode: 'diff', key: '4', title: 'CSV Rejoin Diff', subtitle: 'Verify Account ID and duplicate row preservation' },
+      {
+        mode: 'watchlist',
+        key: '5',
+        title: 'Open Watchlist',
+        subtitle:
+          typeof watchlistCount === 'number' && watchlistCount > 0
+            ? `${watchlistCount} tracked accounts with 2-absence anti-flake drift timeline`
+            : 'Track accounts for verified DNS stack drift and auth shifts',
+        badge: typeof watchlistCount === 'number' && watchlistCount > 0 ? `${watchlistCount} tracked` : undefined,
+      },
     ];
     for (const m of modeEntries) {
-      const hay = `${m.title} ${m.subtitle} workbench mode ${m.key}`;
+      const hay = `${m.title} ${m.subtitle} workbench mode ${m.key} watchlist drift`;
       const score = trimmed ? fuzzyScore(hay, trimmed) : 260;
       if (score > 0) {
         list.push({
@@ -258,7 +378,7 @@ export function CommandPalette({
             title: m.title,
             subtitle: m.subtitle,
             keywords: hay,
-            badge: activeViewMode === m.mode ? 'Active' : undefined,
+            badge: activeViewMode === m.mode ? 'Active' : m.badge,
             shortcut: m.key,
             run: () => {
               closeAndRestore(false);
@@ -269,7 +389,7 @@ export function CommandPalette({
       }
     }
 
-    // 4. All 68 vendors + 2 email auth policies
+    // 5. All 134 vendors + 2 email auth policies
     const maxVendorsWhenEmpty = 10;
     const vendorMatches: Array<{ item: CommandItem; score: number }> = [];
     for (const v of VENDOR_CATALOG) {
@@ -323,7 +443,8 @@ export function CommandPalette({
     const slicedVendors = trimmed ? vendorMatches.slice(0, 18) : vendorMatches.slice(0, maxVendorsWhenEmpty);
     list.push(...slicedVendors);
 
-    // 5. Actions & Route Jumps
+    // 6. Actions & Route Jumps
+    const hasDeepToggle = Boolean(onToggleDeepSubdomains || onToggleDeepSubdomainScan);
     const actions: CommandItem[] = [
       ...(onLiveRescan
         ? [
@@ -337,6 +458,107 @@ export function CommandPalette({
               run: () => {
                 closeAndRestore(false);
                 onLiveRescan();
+              },
+            },
+          ]
+        : []),
+      ...(hasDeepToggle
+        ? [
+            {
+              id: 'act:deep',
+              group: 'Actions' as const,
+              title: 'Toggle Deep Subdomain Probe',
+              subtitle: isDeepEnabled
+                ? 'Currently enabled: help., status., docs., careers. (+4 DoH lookups/host)'
+                : 'Enable CNAME probes on help., status., docs., and careers.',
+              keywords: 'deep subdomain probe help status docs careers cname doh',
+              badge: isDeepEnabled ? 'On' : 'Off',
+              run: () => {
+                if (onToggleDeepSubdomains) {
+                  onToggleDeepSubdomains();
+                } else if (onToggleDeepSubdomainScan) {
+                  onToggleDeepSubdomainScan(!isDeepEnabled);
+                }
+                closeAndRestore(true);
+              },
+            },
+          ]
+        : []),
+      ...(onCopyShareUrl || results.length > 0
+        ? [
+            {
+              id: 'act:share-url',
+              group: 'Actions' as const,
+              title: 'Copy Share Scan URL',
+              subtitle: 'Copy shareable ?scan= link for current domains and deep probe setting',
+              keywords: 'copy share scan url link permalink',
+              run: () => {
+                if (onCopyShareUrl) {
+                  onCopyShareUrl();
+                } else if (typeof window !== 'undefined' && results.length > 0) {
+                  const hosts = results
+                    .map((r) => r.normalizedHost || r.host)
+                    .filter(Boolean)
+                    .slice(0, 10);
+                  const url = new URL(`${window.location.origin}/`);
+                  url.searchParams.set('scan', hosts.join(','));
+                  if (isDeepEnabled) url.searchParams.set('deep', '1');
+                  if (effectivePlaybookId) url.searchParams.set('playbook', effectivePlaybookId);
+                  copyFallbackText(url.toString());
+                }
+                closeAndRestore(true);
+              },
+            },
+          ]
+        : []),
+      ...(onCopyClayJson || results.length > 0
+        ? [
+            {
+              id: 'act:clay-json',
+              group: 'Actions' as const,
+              title: 'Copy Clay JSON',
+              subtitle: primaryAccount
+                ? `Copy structured Clay webhook JSON for ${results.length > 1 ? `${results.length} accounts` : primaryAccount.normalizedHost || primaryAccount.host}`
+                : 'Copy structured Clay enrichment JSON',
+              keywords: 'copy clay json webhook api enrichment export',
+              run: () => {
+                if (onCopyClayJson) {
+                  onCopyClayJson();
+                } else if (results.length > 0) {
+                  const payload =
+                    results.length === 1 && primaryAccount
+                      ? buildClayJsonPayload(primaryAccount, { playbook: effectivePlaybook })
+                      : buildClayJsonPayload(results, { playbook: effectivePlaybook });
+                  copyFallbackText(payload);
+                }
+                closeAndRestore(true);
+              },
+            },
+          ]
+        : []),
+      ...(onCopyLlmPrompt || primaryAccount
+        ? [
+            {
+              id: 'act:llm-prompt',
+              group: 'Actions' as const,
+              title: 'Copy Claude / ChatGPT Prompt',
+              subtitle: primaryAccount
+                ? `Copy zero-hallucination DNS outreach prompt grounded in ${primaryAccount.normalizedHost || primaryAccount.host}`
+                : 'Copy zero-hallucination LLM outreach prompt',
+              keywords: 'copy claude chatgpt llm prompt ai bridge outreach',
+              run: () => {
+                if (onCopyLlmPrompt) {
+                  onCopyLlmPrompt();
+                } else if (primaryAccount) {
+                  const built = buildZeroHallucinationPrompt(primaryAccount, {
+                    persona: 'engineering',
+                    channel: 'cold-email',
+                    playbook: effectivePlaybook,
+                    provider: 'claude',
+                  });
+                  copyFallbackText(built.promptText);
+                }
+                closeAndRestore(true);
               },
             },
           ]
@@ -403,6 +625,17 @@ export function CommandPalette({
       ...(onNavigate
         ? [
             {
+              id: 'nav:compare',
+              group: 'Actions' as const,
+              title: 'Open Compare Arena (/compare/)',
+              subtitle: 'DNS truth vs BuiltWith, Wappalyzer, and RunsOnWhat plus ROI calculator',
+              keywords: 'navigate compare arena builtwith wappalyzer runsonwhat alternative roi',
+              run: () => {
+                closeAndRestore(false);
+                onNavigate('/compare/');
+              },
+            },
+            {
               id: 'nav:csv',
               group: 'Actions' as const,
               title: 'Open CSV Studio',
@@ -416,9 +649,9 @@ export function CommandPalette({
             {
               id: 'nav:signals',
               group: 'Actions' as const,
-              title: 'Jump to 68+2 Signals Atlas',
-              subtitle: 'Inspect all 68 vendor DNS fingerprints and packet anatomy',
-              keywords: 'navigate 68 signals atlas vendors catalog',
+              title: `Jump to ${TOTAL_VENDOR_COUNT}+2 Signals Atlas`,
+              subtitle: `Inspect all ${TOTAL_VENDOR_COUNT} vendor DNS fingerprints and packet anatomy`,
+              keywords: 'navigate 134 signals atlas vendors catalog',
               run: () => {
                 closeAndRestore(false);
                 onNavigate('/#signals');
@@ -439,8 +672,8 @@ export function CommandPalette({
               id: 'nav:methodology',
               group: 'Actions' as const,
               title: 'Open Methodology Monograph',
-              subtitle: 'RFC 8484 DoH pipeline, confidence rubric, and honest blind spots',
-              keywords: 'navigate methodology about docs doh confidence',
+              subtitle: 'RFC 8484 DoH pipeline, RFC 7208 SPF rubric, and honest blind spots',
+              keywords: 'navigate methodology about docs doh confidence spf',
               run: () => {
                 closeAndRestore(false);
                 onNavigate('/about/');
@@ -473,13 +706,25 @@ export function CommandPalette({
     results,
     vendorHits,
     activeViewMode,
+    effectivePlaybookId,
+    effectivePlaybook,
+    isDeepEnabled,
+    primaryAccount,
+    watchlistCount,
     theme,
     audioEnabled,
     closeAndRestore,
+    copyFallbackText,
     onProbeDomain,
     onSelectAccount,
     onSelectVendor,
     onSelectViewMode,
+    onSelectPlaybook,
+    onToggleDeepSubdomains,
+    onToggleDeepSubdomainScan,
+    onCopyShareUrl,
+    onCopyClayJson,
+    onCopyLlmPrompt,
     onToggleTheme,
     onToggleAudio,
     onExportCsv,
@@ -534,7 +779,13 @@ export function CommandPalette({
   const renderIcon = (item: CommandItem) => {
     if (item.group === 'Probe') return <Zap size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
     if (item.group === 'Accounts') return <Globe size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />;
-    if (item.group === 'Workbench Modes') return <Layers size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.group === 'Playbooks') return <Crosshair size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.group === 'Workbench Modes') {
+      if (item.id === 'mode:watchlist') {
+        return <Bookmark size={15} style={{ color: 'var(--bts-cat-crm-fg)', flexShrink: 0 }} aria-hidden="true" />;
+      }
+      return <Layers size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />;
+    }
     if (item.group === 'Vendors & Auth') {
       if (item.category) {
         return <span className="bts-cat-dot" data-cat={item.category} aria-hidden="true" />;
@@ -542,6 +793,11 @@ export function CommandPalette({
       return <ShieldCheck size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
     }
     if (item.id === 'act:rescan') return <RefreshCw size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.id === 'act:deep') return <Radar size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.id === 'act:share-url') return <Link2 size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.id === 'act:clay-json') return <Braces size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.id === 'act:llm-prompt') return <MessageSquareCode size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
+    if (item.id === 'nav:compare') return <GitCompareArrows size={15} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />;
     if (item.id === 'act:theme') {
       return theme === 'obsidian'
         ? <Sun size={15} style={{ color: 'var(--bts-ink-muted)', flexShrink: 0 }} aria-hidden="true" />
@@ -583,7 +839,7 @@ export function CommandPalette({
             value={query}
             onChange={(e) => setQuery(e.target.value)}
             onKeyDown={handleInputKeyDown}
-            placeholder="Type a domain to probe live, or search 68 vendors, accounts, modes..."
+            placeholder={`Probe a domain, or search ${TOTAL_VENDOR_COUNT} vendors, playbooks, actions...`}
             aria-label="Search commands, vendors, accounts, or type a domain to probe"
             aria-autocomplete="list"
             aria-controls="bts-cmd-listbox"
@@ -660,7 +916,7 @@ export function CommandPalette({
             <kbd className="bts-kbd">↑</kbd> <kbd className="bts-kbd">↓</kbd> Navigate ·{' '}
             <kbd className="bts-kbd">Enter</kbd> Run
           </span>
-          <span>68 Vendors + SPF &amp; DMARC · Browser-Local DoH</span>
+          <span>{TOTAL_VENDOR_COUNT} Vendors + SPF &amp; DMARC · Browser-Local DoH</span>
         </div>
       </div>
     </div>

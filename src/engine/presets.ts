@@ -46,6 +46,14 @@ export const PRESET_BATCHES: readonly PresetBatch[] = [
   },
 ] as const;
 
+export const XRAY_QUICK_DOMAINS = [
+  'stripe.com',
+  'linear.app',
+  'figma.com',
+  'hubspot.com',
+  'okta.com',
+] as const;
+
 export function getPresetById(id: PresetBatch['id']): PresetBatch {
   const found = PRESET_BATCHES.find((p) => p.id === id);
   return found ?? PRESET_BATCHES[0];

@@ -7,26 +7,39 @@ import type {
   MaturityScorecard,
 } from './types';
 import { getDetectedVendors } from './domainSignals';
+import { auditSpfRecord } from './spfAudit';
 
 const MODERN_DEV_VELOCITY_VENDORS = new Set<string>([
   'GitHub',
+  'GitLab',
   'Vercel',
   'Linear',
   'Datadog',
   'Sentry',
   'LaunchDarkly',
   'Snowflake',
+  'Databricks',
+  'MongoDB Atlas',
+  'Docker',
+  'PagerDuty',
   'Postman',
   'Segment',
 ]);
 
-const ENTERPRISE_SEG_VENDORS = new Set<string>(['Proofpoint', 'Mimecast']);
+const ENTERPRISE_SEG_VENDORS = new Set<string>([
+  'Proofpoint',
+  'Mimecast',
+  'Barracuda Email Security',
+]);
 
 const MANAGED_EDGE_DNS_VENDORS = new Set<string>([
   'Cloudflare',
   'AWS Route 53',
   'Fastly',
   'AWS CloudFront',
+  'IBM NS1',
+  'Akamai',
+  'Google Cloud DNS',
 ]);
 
 function gradeEmailAuth(score: number): EmailAuthGrade {
@@ -192,17 +205,18 @@ export function computeMaturityScorecard(result: DomainScanResult): MaturityScor
     excerpt: dmarcRaw || undefined,
   });
 
-  // SPF presence + mechanism strictness
+  // SPF presence + mechanism strictness + RFC 7208 overflow awareness
+  const spfAudit = auditSpfRecord(result);
   const spfBasePts = result.hasSpf ? 15 : 0;
   const hasHardFail = /(?:^|\s)-all(?:\s|$|")/i.test(spfRaw);
   const hasSoftOrRedirect =
     /(?:^|\s)~all(?:\s|$|")/i.test(spfRaw) || /(?:^|\s)redirect=/i.test(spfRaw);
+  const spfOverflowPenalty = result.hasSpf && spfAudit.status === 'overflow' ? 5 : 0;
   const spfStrictPts = result.hasSpf
-    ? hasHardFail
-      ? 10
-      : hasSoftOrRedirect
-        ? 5
-        : 0
+    ? Math.max(
+        0,
+        (hasHardFail ? 10 : hasSoftOrRedirect ? 5 : 0) - spfOverflowPenalty
+      )
     : 0;
 
   proofItems.push({
@@ -210,11 +224,13 @@ export function computeMaturityScorecard(result: DomainScanResult): MaturityScor
     pillar: 'emailAuth',
     label: !result.hasSpf
       ? 'No SPF record detected'
-      : hasHardFail
-        ? 'SPF present with strict -all hardfail'
-        : hasSoftOrRedirect
-          ? 'SPF present with ~all softfail / redirect'
-          : 'SPF present (permissive qualifier)',
+      : spfAudit.status === 'overflow'
+        ? `SPF PermError risk (${spfAudit.lookupCount}/10 lookups, RFC 7208)`
+        : hasHardFail
+          ? `SPF present with strict -all hardfail (${spfAudit.lookupCount}/10 lookups)`
+          : hasSoftOrRedirect
+            ? `SPF present with ~all softfail / redirect (${spfAudit.lookupCount}/10 lookups)`
+            : `SPF present (${spfAudit.qualifier}, ${spfAudit.lookupCount}/10 lookups)`,
     points: spfBasePts + spfStrictPts,
     maxPoints: 25,
     matched: result.hasSpf,

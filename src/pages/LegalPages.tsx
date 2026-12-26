@@ -1,4 +1,5 @@
 import React from 'react';
+import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
 export type LegalPageKind = 'privacy' | 'terms' | 'refunds' | 'cookies';
 
@@ -43,6 +44,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
           'bts_theme — saves your Carbon Observatory (obsidian) or Archival Drafting Lab (daylight) theme.',
           'bts_audio_enabled — stores whether optional Web Audio telemetry cues are enabled (muted by default).',
           'bts_snapshots_v2 — stores up to 15 local scan snapshots you save or run so you can compare stack drift over time.',
+          'bts_watchlist_v3 — stores up to 50 locally watched hosts and anti-flake drift events in your browser.',
           'bts_support_drafts — stores contact drafts you compose locally while no remote form backend is active.',
         ],
       },
@@ -69,7 +71,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Scope of the service',
         paragraphs: [
-          'BulkTechStack provides read-only inspection of publicly published DNS records (TXT, MX, _dmarc TXT, NS, and subdomain CNAME) to highlight likely B2B vendor fingerprints and email authentication policies.',
+          `BulkTechStack provides read-only inspection of publicly published DNS records (TXT, MX, _dmarc TXT, NS, CAA, and opt-in subdomain CNAME) across ${TOTAL_VENDOR_COUNT} B2B vendor fingerprints (${TOTAL_CHECK_COUNT} checks including SPF and DMARC).`,
           'All named vendors remain the trademarks of their respective owners. BulkTechStack is independent of, and not endorsed by or affiliated with, any vendor listed in the catalog.',
         ],
       },
@@ -145,6 +147,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
           'bts_theme — Carbon Observatory dark mode (default) or Archival Drafting Lab light mode.',
           'bts_audio_enabled — optional telemetry ping state (muted by default).',
           'bts_snapshots_v2 — local scan snapshots for offline recall and stack-drift diffing.',
+          'bts_watchlist_v3 — local watched accounts and anti-flake drift event history.',
           'bts_support_drafts — local-only drafts saved when you submit the Contact form.',
         ],
       },

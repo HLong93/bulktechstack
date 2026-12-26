@@ -76,6 +76,27 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
     agency: true,
   },
   {
+    feature: 'DNS record coverage & RFC 7208 SPF audit',
+    free: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
+    pack: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
+    pro: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
+    agency: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
+  },
+  {
+    feature: 'ICP Playbooks & Clay / Claude AI Bridge',
+    free: true,
+    pack: true,
+    pro: true,
+    agency: true,
+  },
+  {
+    feature: 'Anti-flake Watchlist (local drift)',
+    free: 'Up to 50 local hosts',
+    pack: 'Up to 50 local hosts',
+    pro: 'Unlimited + scheduled',
+    agency: 'Unlimited + client folders',
+  },
+  {
     feature: 'Saved batch snapshots (local)',
     free: 'Up to 15 local',
     pack: '5 pack credits',
@@ -284,7 +305,11 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
             <ShieldCheck size={16} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
             <span>
               Paid checkout is paused during billing QA. Free Observatory and CSV Studio run live
-              now with zero account required.
+              now with zero account required.{' '}
+              <a href="/compare/#roi" onClick={(e) => go(e, '/compare/#roi')}>
+                Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
+              </a>
+              .
             </span>
           </div>
         </div>

@@ -26,11 +26,40 @@ const SOURCE_ORDER: Record<DnsRecordType, number> = {
   MX: 1,
   '_dmarc TXT': 2,
   NS: 3,
-  CNAME: 4,
+  CAA: 4,
+  CNAME: 5,
+  SUB: 6,
+};
+
+const SOURCE_LABEL: Record<DnsRecordType, string> = {
+  TXT: 'TXT',
+  MX: 'MX',
+  '_dmarc TXT': '_dmarc',
+  NS: 'NS',
+  CAA: 'CAA',
+  CNAME: 'CNAME',
+  SUB: 'SUB',
+};
+
+const SOURCE_TONE_COLOR: Record<DnsRecordType, string> = {
+  TXT: 'var(--bts-ink-muted)',
+  MX: 'var(--bts-ink-muted)',
+  '_dmarc TXT': 'var(--bts-ink-muted)',
+  NS: 'var(--bts-ink-muted)',
+  CAA: 'var(--bts-signal-bright)',
+  CNAME: 'var(--bts-ink-muted)',
+  SUB: 'var(--bts-cat-cloud-fg)',
 };
 
 function shortSourceLabel(source: DnsRecordType): string {
-  return source === '_dmarc TXT' ? '_dmarc' : source;
+  return SOURCE_LABEL[source];
+}
+
+function sourceDisplayLabel(trace: DohPacketTrace): string {
+  if (trace.source === 'SUB' && trace.subdomainPrefix) {
+    return `${trace.subdomainPrefix}. CNAME`;
+  }
+  return shortSourceLabel(trace.source);
 }
 
 function formatErrorTag(trace: DohPacketTrace): string {
@@ -142,7 +171,7 @@ export function PacketWaterfall({
       } else if (t.status === 'error') {
         settledCount += 1;
         errorCount += 1;
-        if (t.errorKind !== 'aborted') {
+        if (t.errorKind !== 'aborted' && t.source !== 'SUB') {
           failedHostSet.add(t.host);
         }
       }
@@ -258,7 +287,9 @@ export function PacketWaterfall({
             <span style={{ color: 'var(--bts-ink-primary)', fontWeight: 600 }}>
               {spotlightTrace.host}
             </span>{' '}
-            <span>{shortSourceLabel(spotlightTrace.source)}</span>{' '}
+            <span style={{ color: SOURCE_TONE_COLOR[spotlightTrace.source] }}>
+              {sourceDisplayLabel(spotlightTrace)}
+            </span>{' '}
             <span>
               {spotlightTrace.resolver === 'cache'
                 ? 'cache (<1 ms)'
@@ -336,8 +367,8 @@ export function PacketWaterfall({
 
             const statusBadge = formatStatusLabel(trace);
             const titleText = isFailoverRecovery
-              ? `${trace.host} ${trace.source}: primary dns.google hedged to cloudflare-dns.com (${trace.durationMs} ms)`
-              : `${trace.host} ${trace.source}: ${trace.resolver} · ${trace.durationMs} ms · ${statusBadge.text}`;
+              ? `${trace.host} ${sourceDisplayLabel(trace)}: primary dns.google hedged to cloudflare-dns.com (${trace.durationMs} ms)`
+              : `${trace.host} ${sourceDisplayLabel(trace)}: ${trace.resolver} · ${trace.durationMs} ms · ${statusBadge.text}`;
 
             return (
               <button
@@ -361,7 +392,7 @@ export function PacketWaterfall({
                 <span className="bts-truncate" style={{ color: 'var(--bts-ink-primary)', fontWeight: 500 }}>
                   {trace.host}
                 </span>
-                <span style={{ color: 'var(--bts-ink-muted)' }}>
+                <span style={{ color: SOURCE_TONE_COLOR[trace.source], fontWeight: trace.source === 'CAA' || trace.source === 'SUB' ? 600 : 400 }}>
                   {shortSourceLabel(trace.source)}
                 </span>
                 <span className="obs-waterfall-track" aria-hidden="true">

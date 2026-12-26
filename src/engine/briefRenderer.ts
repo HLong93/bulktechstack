@@ -2,13 +2,20 @@ import type {
   BriefFormat,
   Category,
   DomainScanResult,
+  IcpPlaybook,
   StackComparison,
   ThemeMode,
 } from './types';
-import { getDetectedVendors } from './domainSignals';
+import { getDetectedVendors, getVendorExtensionStats } from './domainSignals';
 import { CATEGORY_META, CATEGORY_ORDER } from './vendorCatalog';
 import { formatHumanUtcDate, generateOutreachDossier } from './outreachTemplates';
 import { computeMaturityScorecard } from './maturityScoring';
+import { auditSpfRecord } from './spfAudit';
+import {
+  BUILTIN_ICP_PLAYBOOKS,
+  evaluateAccountIcp,
+  formatUsdFloorRange,
+} from './icpPlaybooks';
 
 interface PlatePalette {
   ground: string;
@@ -271,13 +278,15 @@ export async function waitForBriefFonts(): Promise<void> {
 }
 
 /**
- * Renders the v2 Swiss Technical Intelligence Plate (16:9 QBR Slide or 9:16 Share Card)
- * in either Carbon Plate (`obsidian`) or Archival Drafting Plate (`daylight`).
+ * Renders the v3 Swiss Technical Intelligence Plate (16:9 QBR Slide or 9:16 Share Card)
+ * in either Carbon Plate (`obsidian`) or Archival Drafting Plate (`daylight`),
+ * featuring Extension Blind-Spot %, RFC 7208 SPF/DMARC posture, Est. SaaS Floor, and ICP Fit.
  */
 export function renderAccountBriefCanvas(
   result: DomainScanResult,
   format: BriefFormat = '16:9',
-  theme: ThemeMode = 'obsidian'
+  theme: ThemeMode = 'obsidian',
+  playbook?: IcpPlaybook | null
 ): HTMLCanvasElement {
   const isWide = format === '16:9';
   const width = isWide ? 1200 : 1080;
@@ -298,8 +307,14 @@ export function renderAccountBriefCanvas(
   const thirdPartyCore = vendors.filter((v) => !v.isSelfVerification);
   const dateLabel = formatHumanUtcDate(result.checkedUtc);
   const host = result.normalizedHost || result.host;
-  const dossier = generateOutreachDossier(result);
+  const activePlaybook = playbook ?? BUILTIN_ICP_PLAYBOOKS[0];
+  const dossier = generateOutreachDossier(result, activePlaybook);
   const maturity = computeMaturityScorecard(result);
+  const spfAudit = auditSpfRecord(result);
+  const extStats = getVendorExtensionStats(result);
+  const icp = evaluateAccountIcp(result, activePlaybook);
+  const spendFloorLabel = formatUsdFloorRange(icp.estAnnualFootprintUsd);
+  const spfBadgeText = `SPF ${spfAudit.lookupCount}/10 ${spfAudit.status.toUpperCase()}`;
 
   // ── 1. Top Plate Registration Bar ────────────────────────────────────────
   const topBarY = isWide ? 56 : 74;
@@ -346,7 +361,7 @@ export function renderAccountBriefCanvas(
     ctx.fillStyle = palette.inkSubtle;
     ctx.font = `400 12px ${FONT_MONO}`;
     ctx.fillText(
-      `RESOLVER ${result.resolverUsed.toUpperCase()} · ${result.dmarcPolicy ?? 'NO DMARC'} · SPF ${result.hasSpf ? 'YES' : 'NO'}`,
+      `RESOLVER ${result.resolverUsed.toUpperCase()} · ${result.dmarcPolicy ?? 'NO DMARC'} · ${spfBadgeText}`,
       width - padX,
       titleY + 10
     );
@@ -355,14 +370,14 @@ export function renderAccountBriefCanvas(
     ctx.fillStyle = palette.inkSecondary;
     ctx.font = `400 22px ${FONT_SANS}`;
     ctx.fillText(
-      `${result.status} · ${thirdPartyCore.length} third-party vendors · ${result.resolverUsed} (${result.latencyMs} ms)`,
+      `${result.status} · ${thirdPartyCore.length} third-party vendors · ${spfBadgeText} · ${result.resolverUsed} (${result.latencyMs} ms)`,
       padX,
       titleY + 42,
       contentW
     );
   }
 
-  // ── 3. Deterministic Maturity Telemetry Strip ────────────────────────────
+  // ── 3. Deterministic v3 Telemetry Strip (Blind-Spot, SPF/DMARC, Spend Floor, ICP Fit) ──
   const stripY = isWide ? 146 : 244;
   const stripH = isWide ? 88 : 132;
   const stripCols = isWide ? 4 : 2;
@@ -377,41 +392,46 @@ export function renderAccountBriefCanvas(
 
   const telemetryCells = [
     {
-      label: 'COMPOSITE MATURITY',
-      value: `${maturity.composite}`,
-      unit: '/100',
-      sub: `${thirdPartyCore.length} third-party vendors`,
-      pct: maturity.composite,
+      label: 'EXTENSION BLIND-SPOT',
+      value: `${extStats.blindSpotPct}%`,
+      unit: ' DNS-ONLY',
+      sub: `${extStats.blindSpotCount} of ${extStats.total} invisible to extensions`,
+      pct: extStats.blindSpotPct,
       accent: palette.signal,
     },
     {
-      label: 'AI READINESS',
-      value: `${maturity.aiReadiness}`,
-      unit: '/100',
-      sub: maturity.aiTier,
-      pct: maturity.aiReadiness,
-      accent: getCategoryColor('ai', theme),
-    },
-    {
-      label: 'EMAIL AUTH GRADE',
+      label: 'SPF / DMARC (RFC 7208)',
       value: maturity.emailAuthGrade,
-      unit: ` (${maturity.emailAuthScore})`,
-      sub: `${result.dmarcPolicy ?? 'No DMARC'} · SPF ${result.hasSpf ? 'Yes' : 'No'}`,
+      unit: ` · ${spfAudit.lookupCount}/10`,
+      sub: `${result.dmarcPolicy ?? 'No DMARC'} · SPF ${spfAudit.status}`,
       pct: maturity.emailAuthScore,
       accent:
-        maturity.emailAuthScore >= 80
-          ? palette.statusOk
-          : maturity.emailAuthScore >= 60
-            ? palette.statusWarn
-            : palette.statusErr,
+        spfAudit.status === 'overflow'
+          ? palette.statusErr
+          : maturity.emailAuthScore >= 80 && spfAudit.status === 'safe'
+            ? palette.statusOk
+            : palette.statusWarn,
     },
     {
-      label: 'SECURITY DEPTH',
-      value: `${maturity.securityDepth}`,
+      label: 'EST. SAAS FLOOR',
+      value: spendFloorLabel,
+      unit: '',
+      sub: `${icp.spendBreakdown.length} priced vendors (list floor)`,
+      pct: Math.min(100, Math.round((icp.estAnnualFootprintUsd[0] / 300_000) * 100)),
+      accent: getCategoryColor('crm', theme),
+    },
+    {
+      label: `ICP FIT · ${icp.priorityTier.toUpperCase()}`,
+      value: `${icp.fitScore}`,
       unit: '/100',
-      sub: maturity.securityTier,
-      pct: maturity.securityDepth,
-      accent: getCategoryColor('security', theme),
+      sub: `${activePlaybook.shortLabel} · Maturity ${maturity.composite}`,
+      pct: icp.fitScore,
+      accent:
+        icp.priorityTier === 'Hot'
+          ? palette.statusOk
+          : icp.priorityTier === 'Warm'
+            ? palette.statusWarn
+            : getCategoryColor('ai', theme),
     },
   ];
 
@@ -806,7 +826,7 @@ export function renderAccountBriefCanvas(
     ctx.fillStyle = palette.inkSubtle;
     ctx.font = `500 11.5px ${FONT_MONO}`;
     ctx.fillText(
-      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · _dmarc',
+      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · CAA · _dmarc · List-price floor only',
       padX,
       height - 38,
       contentW - 210
@@ -829,7 +849,7 @@ export function renderAccountBriefCanvas(
     ctx.fillStyle = palette.inkSubtle;
     ctx.font = `500 14px ${FONT_MONO}`;
     ctx.fillText(
-      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · _dmarc',
+      'Zero server storage · Browser-local RFC 8484 DoH · MX · TXT · NS · CAA · _dmarc',
       padX,
       ruleY + 34,
       contentW
@@ -853,10 +873,11 @@ export function renderAccountBriefCanvas(
 export async function renderAccountBriefCanvasAsync(
   result: DomainScanResult,
   format: BriefFormat = '16:9',
-  theme: ThemeMode = 'obsidian'
+  theme: ThemeMode = 'obsidian',
+  playbook?: IcpPlaybook | null
 ): Promise<HTMLCanvasElement> {
   await waitForBriefFonts();
-  return renderAccountBriefCanvas(result, format, theme);
+  return renderAccountBriefCanvas(result, format, theme, playbook);
 }
 
 /**
@@ -1072,9 +1093,10 @@ export async function copyBriefCanvasToClipboard(
 export async function downloadAccountBriefPng(
   result: DomainScanResult,
   format: BriefFormat = '16:9',
-  theme: ThemeMode = 'obsidian'
+  theme: ThemeMode = 'obsidian',
+  playbook?: IcpPlaybook | null
 ): Promise<void> {
-  const canvas = await renderAccountBriefCanvasAsync(result, format, theme);
+  const canvas = await renderAccountBriefCanvasAsync(result, format, theme, playbook);
   const host = (result.normalizedHost || result.host).replace(/[^a-z0-9.-]/gi, '_');
   const suffix = format === '16:9' ? 'qbr-16x9' : 'card-9x16';
   const filename = `${host}-dns-plate-${theme}-${suffix}.png`;
