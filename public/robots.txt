@@ -1,2 +1,3 @@
 User-agent: *
 Allow: /
+# Release v2 Observatory
