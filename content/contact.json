@@ -2,34 +2,23 @@
   "title": "Contact Support | BulkTechStack",
   "description": "Contact BulkTechStack about a DNS match, a CSV issue, a feature request, billing or account data. Find out what to include without sharing your full list.",
   "h1": "Contact support",
-  "heroText": "Use this form to write to the owner of BulkTechStack. Include a reply address so the owner can follow up after reviewing your message. There’s no guaranteed response time.",
+  "heroText": "Our small team reviews each message. Tell us where you got stuck and leave an email for our reply.",
   "ctas": [],
   "sections": [
     {
       "id": "results",
-      "title": "Results and feature requests",
-      "body": "For a questionable match, share one permitted input domain, the result you saw, its UTC time and what you expected instead. Support can investigate the match but cannot confirm a prospect’s private subscriptions.",
-      "items": [
-        {
-          "title": "Missing feature",
-          "body": "Describe the step you couldn’t complete and give an example of the output you need, using fictional data instead of a client list."
-        }
-      ]
+      "title": "Check a match",
+      "body": "For a questionable match, share one permitted input domain, the result you saw, its UTC time and what you expected instead. Support can investigate the match but cannot confirm a prospect’s private subscriptions."
+    },
+    {
+      "id": "csv",
+      "title": "CSV issues & feature requests",
+      "body": "Describe the step you couldn’t complete and give an example of the output you need, using fictional data instead of a client list. Never send your full list."
     },
     {
       "id": "account",
-      "title": "Billing and privacy",
-      "body": "For a plan question, name the plan and the allowance you’re asking about. For a charge, include the receipt reference and date, never card details.",
-      "items": [
-        {
-          "title": "Refund or cancellation",
-          "body": "Specify which action you want and check the [refund and cancellation terms](/refunds/)."
-        },
-        {
-          "title": "Data access or deletion",
-          "body": "Identify your account and the data you want to access or remove. The [privacy policy](/privacy/) explains which records the site handles."
-        }
-      ]
+      "title": "Plans, billing & privacy",
+      "body": "For launch updates, tell us which plan interests you. Include only a receipt reference and date for [refunds or cancellation](/refunds/), never card details. For [data requests](/privacy/), identify the records to access or delete."
     }
   ],
   "schema": {

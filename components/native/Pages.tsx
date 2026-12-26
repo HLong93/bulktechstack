@@ -1,3 +1,4 @@
+import * as Wave from './Sections';
 import type {NativeRouteProps as Props} from './registry';
 import {HeroTool,Points,Cards,Closing,Plans,PlanCard,Faq,Section,inline} from '../Layout';
 import {Support} from './Support';
@@ -14,12 +15,9 @@ function RowRejoinDiagram(){return <svg className="bts-diagram" viewBox="0 0 360
 <path d={'M'+(162-i*111)+' 126V140H51V154'} fill="none" stroke="var(--accent)"/>
 <rect y="154" width="102" height="57" rx="6" fill="var(--accent-soft)" stroke="var(--accent-line)"/><text x="10" y="177">{id}</text><text x="10" y="197">14:05 UTC</text></g>)}
 <rect x="48" y="110" width="264" height="52" rx="8" fill="var(--text)"/><text x="180" y="141" textAnchor="middle" fill="white">1 DoH lookup · stripe.com</text><text x="18" y="271">CSV output · 3 rows · example time</text></svg>}
-function DnsSignalLayersDiagram(){return <svg className="bts-diagram" viewBox="0 0 360 246" role="img" aria-label="Five DNS queries over HTTPS feed 68 B2B SaaS and AI signal rules">
-{['TXT','MX','NS','CNAME','_dmarc'].map((label,i)=><g key={label} transform={'translate(16,'+(16+i*44)+')'}><rect width="82" height="36" rx="6" fill="var(--secondary-soft)" stroke="var(--secondary-line)"/><text x="41" y="23" textAnchor="middle" fill="var(--secondary)">{label}</text><path d={'M82 18H100L130 '+(106-i*44)+'H146'} fill="none" stroke="var(--secondary)"/></g>)}
-<rect x="162" y="45" width="182" height="154" rx="10" fill="var(--accent-soft)" stroke="var(--accent-line)"/><g textAnchor="middle" fill="var(--accent)"><text x="253" y="98" fontSize="44">68</text><text x="253" y="125">B2B SaaS &amp; AI</text><text x="253" y="143">Signals</text><text x="253" y="178">DoH Only</text></g></svg>}
-function Tiers(){const paused=<strong>Coming soon</strong>;return <Plans periods={{month:'Monthly',year:'Yearly · Save 16.7%'}}>
+function PricingTiersSection(){const paused=<><strong>Coming soon</strong><a className="ss-secondary" href="/contact/?topic=launch">Notify me at launch</a></>;return <Plans periods={{month:'Monthly',year:'Yearly · 2 mo free'}}>
 <PlanCard name="Free" price="$0" terms="No account required" features={['Preview up to 10 domains','Inspect matched DNS excerpts and see why a row returned no result.']} action={<a className="ss-primary" href="/#tool">Start free</a>}/>
-<PlanCard name="One-Time CSV Pack" price="$29" period="once" terms="No subscription or renewal" features={['1,000 domains per batch and 1,000 total','Keep your original rows and columns in a CSV export.']} action={paused}/>
+<PlanCard name="CSV Pack" price="$29" period="once" terms="No subscription or renewal" features={['Up to 1,000 total domains','Keep your original rows and columns in a CSV export.']} action={paused}/>
 {(['month','year'] as const).flatMap(billing=>{const yearly=billing==='year';return [
 <PlanCard key={'pro'+billing} name="Pro" featured billing={billing} price={yearly?'$40.83':'$49'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $490 yearly. Renews yearly.':'Renews monthly.'} features={['5,000 scans per month','5,000 domains per batch','250 watched domains weekly','CSV export']} action={paused}/>,
 <PlanCard key={'agency'+billing} name="Agency" billing={billing} price={yearly?'$82.50':'$99'} period={yearly?'/mo equivalent':'/mo'} terms={yearly?'Billed $990 yearly. Renews yearly.':'Renews monthly.'} features={['20,000 scans per month','20,000 domains per batch','1,000 watched domains weekly','CSV export and 1 API key']} action={paused}/>]})}</Plans>}
@@ -36,24 +34,23 @@ function PageContent({content:c,children,route}:Props & {children?:ReactNode}){
  const home=route.path==='/', csv=route.path==='/csv-tech-stack-checker/', tool=home||csv, pricing=route.path==='/pricing/';
  const closing=c.sections.find(s=>s.id==='return'), faq=c.sections.find(s=>s.id==='faq');
  return <>
- {tool?<HeroTool title={c.h1} intro={inline(c.heroText)}>{children}</HeroTool>:<Section level={1} title={c.h1} lead={inline(c.heroText)}>{children}</Section>}
+ {tool?<HeroTool title={c.h1} intro={home?"Paste a list or upload a CSV to find DNS-verified B2B tech stack signals. A match shows configuration, not active use.":inline(c.heroText)}>{children}</HeroTool>:<Section level={1} title={c.h1} lead={inline(c.heroText)}>{children}</Section>}
  {c.sections.map((s,i)=>{
  if(s.id==='return'||(s.id==='faq'&&c.faq?.length))return null;
- const aside=(home&&s.id==='preview'||csv&&s.id==='mapping')?<RowRejoinDiagram/>:(home&&s.id==='records'||route.path==='/about/'&&s.id==='method')?<DnsSignalLayersDiagram/>:undefined;
+ if(home||route.path==='/contact/')return null;
+ const aside=csv&&s.id==='mapping'?<RowRejoinDiagram/>:undefined;
  return <Section key={s.id} id={s.id} title={s.title} lead={inline(s.body)} band={i%2===0} aside={aside}>
  {s.steps&&<Points ordered items={s.steps.map(p=>({title:p.title,text:p.body}))}/>}
- {pricing&&s.id==='plans'?<><p>All prices in USD. Subscriptions renew until canceled.</p><Tiers/></>:s.items&&<Cards>{s.items.map(p=><article className="bts-card" key={p.title}><h3>{p.title}</h3><p>{inline(p.body)}</p></article>)}</Cards>}
+ {pricing&&s.id==='plans'?<><p>All prices in USD. Subscriptions renew until canceled.</p><PricingTiersSection/></>:s.items&&<Cards>{s.items.map(p=><article className="bts-card" key={p.title}><h3>{p.title}</h3><p>{inline(p.body)}</p></article>)}</Cards>}
  {s.table&&<div className="ss-scroll"><table><caption>{s.table.caption}</caption><thead><tr>{s.table.columns.map(x=><th key={x}>{x}</th>)}</tr></thead><tbody>{s.table.rows.map((r,j)=><tr key={j}>{r.cells.map((x,k)=><td key={k}>{x}</td>)}</tr>)}</tbody></table></div>}
  </Section>})}
- {pricing&&<Section id="sample" title="One domain, three account rows" aside={<RowRejoinDiagram/>}>
- <p>Save these lines as a CSV. In the <a href="/csv-tech-stack-checker/#tool">free checker</a>, upload it, select Domain and run “Check my domains”. Download the CSV and compare Account IDs.</p>
- <pre>Account ID,Domain{'\n'}A21,stripe.com{'\n'}B31,stripe.com{'\n'}C42,stripe.com</pre>
- <p>Expect one domain check and three rows in order with the same UTC check time. DNS matches can change. The Pack scales this export to 1,000 domains; Pro adds weekly checks for 250 watched domains.</p></Section>}
+ {pricing&&<Wave.PricingSampleBand/>}
+ {home&&<><Wave.BentoBand/><Wave.SignalBuyerMatrix/><Wave.WorkflowEvidenceSplit/><Wave.HonestyAndExceptionsGrid/><Wave.OutboundHandoffShowcase/><Wave.HomePricingSnapshot/></>}
  {c.faq?.length?<Section id="faq" title={faq?.title??'Frequently asked questions'} lead={faq?.body&&inline(faq.body)}><Faq items={c.faq.map(f=>({...f,answer:answer(f.answer)}))}/></Section>:null}
- {(closing||pricing||tool)&&<Closing id="return" title={closing?.title??'Check your first list free'} line={closing?.body&&inline(closing.body)} action={<a className="ss-primary" href={tool?'#tool':'/#tool'}>{t.checkList}</a>}/>}
+ {(closing||pricing||tool)&&<Closing id="return" title={closing?.title??'Check your first list free'}  action={<a className="ss-primary" href={tool?'#tool':'/#tool'}>{t.checkList}</a>}/>}
  </>}
-export function Contact(p:Props){return <Page {...p}><Support/></Page>}
-export function About(p:Props){return <Page {...p}><a href="/">Check your list</a></Page>}
+export function Contact(p:Props){return <Page {...p}><Cards><Support/><aside className="ss-flow">{p.content.sections.map(s=><article key={s.id} id={s.id} className="wave-panel"><h2>{s.title}</h2><p>{inline(s.body)}</p></article>)}</aside></Cards></Page>}
+export function About(p:Props){return <Page {...p}><Cards className="wave-stats">{[['68','Vendor rules'],['2','Email policies'],['0','Website fetches'],['2','Public resolvers']].map(([n,label])=><div className="wave-panel" key={label}><strong className="wave-stat">{n}</strong>{label}</div>)}</Cards><a className="ss-primary" href="/#tool">Check your list</a></Page>}
 export function Pricing(p:Props){return <Page {...p}/>}
 export function Terms(p:Props){return <Page {...p}><a href="/privacy/">List privacy</a></Page>}
 export function Privacy(p:Props){return <Page {...p}><a href="/cookies/">Cookie policy</a></Page>}

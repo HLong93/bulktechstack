@@ -21,8 +21,8 @@
           "body": "Preview up to 10 domains. Inspect matched DNS excerpts and see why a row returned no result."
         },
         {
-          "title": "One-Time CSV Pack · $29 once",
-          "body": "Keep your original rows and columns in a CSV export. Up to 1,000 domains per batch and 1,000 total, without a subscription."
+          "title": "CSV Pack · $29 once",
+          "body": "Up to 1,000 total domains. Keep original rows and columns without a subscription."
         },
         {
           "title": "Pro · $49 monthly",
@@ -30,7 +30,7 @@
         },
         {
           "title": "Pro · $40.83/month equivalent",
-          "body": "Save 16.7%. Billed $490 yearly for the same Pro limits."
+          "body": "2 mo free. Billed $490 yearly for the same Pro limits."
         },
         {
           "title": "Agency · $99 monthly",
@@ -38,49 +38,121 @@
         },
         {
           "title": "Agency · $82.50/month equivalent",
-          "body": "Save 16.7%. Billed $990 yearly for the same Agency limits."
+          "body": "2 mo free. Billed $990 yearly for the same Agency limits."
         }
       ]
     },
     {
       "id": "comparison",
-      "title": "Compare delivery options",
+      "title": "Compare plans in detail",
       "body": "Weekly monitoring requires two successful checks without a signal before reporting its removal.",
       "table": {
         "caption": "What each plan delivers",
         "columns": [
           "Feature",
           "Free",
-          "Pack",
+          "CSV Pack",
           "Pro",
           "Agency"
         ],
         "rows": [
           {
             "cells": [
-              "Results",
-              "Preview",
-              "CSV",
-              "CSV",
-              "CSV and API"
+              "Price",
+              "$0",
+              "$29 once",
+              "$49/mo",
+              "$99/mo"
             ]
           },
           {
             "cells": [
-              "Weekly alerts",
+              "Yearly billing",
+              "None",
+              "None",
+              "$490/year",
+              "$990/year"
+            ]
+          },
+          {
+            "cells": [
+              "Scans",
+              "10 per preview",
+              "1,000 total",
+              "5,000/mo",
+              "20,000/mo"
+            ]
+          },
+          {
+            "cells": [
+              "Max batch",
+              "10",
+              "1,000",
+              "5,000",
+              "20,000"
+            ]
+          },
+          {
+            "cells": [
+              "Watchlist",
+              "None",
+              "None",
+              "250",
+              "1,000"
+            ]
+          },
+          {
+            "cells": [
+              "2-check alerts",
               "No",
               "No",
+              "Weekly",
+              "Weekly"
+            ]
+          },
+          {
+            "cells": [
+              "CSV row integrity",
+              "Yes",
+              "Yes",
               "Yes",
               "Yes"
             ]
           },
           {
             "cells": [
-              "Domains per batch",
-              "10",
-              "1,000",
-              "5,000",
-              "20,000"
+              "Deduplicated DoH",
+              "Yes",
+              "Yes",
+              "Yes",
+              "Yes"
+            ]
+          },
+          {
+            "cells": [
+              "68+2 rules",
+              "Yes",
+              "Yes",
+              "Yes",
+              "Yes"
+            ]
+          },
+          {
+            "cells": [
+              "Excerpts/UTC",
+              "Yes",
+              "Yes",
+              "Yes",
+              "Yes"
+            ]
+          },
+          {
+            "cells": [
+              "Export format",
+              "Preview CSV",
+              "Full CSV",
+              "Full CSV",
+              "CSV + API"
             ]
           },
           {
@@ -90,15 +162,6 @@
               "None",
               "None",
               "1"
-            ]
-          },
-          {
-            "cells": [
-              "Renewal",
-              "None",
-              "None",
-              "Monthly or yearly",
-              "Monthly or yearly"
             ]
           }
         ]
@@ -112,12 +175,20 @@
   ],
   "faq": [
     {
-      "question": "When do subscriptions renew?",
-      "answer": "Subscriptions renew at the listed rate for the selected billing period. Scan allowances reset monthly even on annual billing."
+      "question": "When will paid plans launch?",
+      "answer": "Checkout is paused and no launch date is set. Contact us for launch updates. The free preview is available now."
     },
     {
-      "question": "How do I stop renewal?",
-      "answer": "Request cancellation before the next billing date. Include the email used for the subscription."
+      "question": "Does the CSV Pack expire?",
+      "answer": "No. Unused domains remain available until you use the pack’s 1,000 domains. It never renews."
+    },
+    {
+      "question": "How can I request an invoice?",
+      "answer": "After launch, contact support with your order reference and billing date. Do not send card details."
+    },
+    {
+      "question": "How do renewals and cancellation work?",
+      "answer": "Subscriptions renew at the listed rate for the selected billing period. Scan allowances reset monthly even on annual billing. Request cancellation before the next billing date. Include the email used for the subscription."
     },
     {
       "question": "What if my purchase never arrives?",

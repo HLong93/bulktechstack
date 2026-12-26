@@ -7,9 +7,17 @@
   "sections": [
     {
       "id": "method",
-      "title": "From domain to evidence",
+      "title": "The five-step DNS pipeline",
       "body": "The [free bulk tech stack checker](/) runs in your browser. It sends up to ten distinct domain names to Google Public DNS, with Cloudflare DNS as a fallback. The rest of your spreadsheet stays on your device.",
       "steps": [
+        {
+          "title": "Normalize domains",
+          "body": "Extract the hostname from each entry and flag invalid rows."
+        },
+        {
+          "title": "Group duplicates",
+          "body": "Keep each original row number but check the same host only once per batch."
+        },
         {
           "title": "Read public records",
           "body": "The preview asks for TXT, MX, NS and CNAME records and checks the _dmarc TXT record for mail policy. These can show mail routing or service configuration that isn’t visible on the company’s homepage."
@@ -19,10 +27,46 @@
           "body": "A provider name in a text record is a clue, not proof of a subscription. Confidence describes the match to a rule, not the likelihood of active use."
         },
         {
-          "title": "Review the row",
+          "title": "Rejoin and review",
           "body": "Read the matched text and record type alongside the UTC check time. Look for failed queries before treating a blank result as meaningful."
         }
       ]
+    },
+    {
+      "id": "confidence",
+      "title": "Confidence rubric",
+      "body": "Confidence measures the strength of the DNS evidence, not whether a team uses or pays for a product.",
+      "table": {
+        "caption": "How to interpret a match",
+        "columns": [
+          "Confidence",
+          "Record evidence",
+          "What to confirm"
+        ],
+        "rows": [
+          {
+            "cells": [
+              "High",
+              "Explicit verification, a matched MX route or a recognized DMARC policy",
+              "Is the configuration still in use?"
+            ]
+          },
+          {
+            "cells": [
+              "Medium",
+              "An SPF rule or a nameserver or alias match",
+              "Does the provider serve this team or a shared service?"
+            ]
+          },
+          {
+            "cells": [
+              "Low",
+              "A vendor reference in other TXT content",
+              "Can an administrator corroborate the reference?"
+            ]
+          }
+        ]
+      }
     },
     {
       "id": "scope",
