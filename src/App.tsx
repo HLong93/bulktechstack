@@ -9,6 +9,7 @@ import {
   useState,
 } from 'react';
 import { TopBar } from './components/TopBar';
+import { CSV_ROUTE_METADATA } from './csvRouteMetadata';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
 import { PacketWaterfall } from './components/PacketWaterfall';
@@ -129,7 +130,7 @@ const FREE_BATCH_LIMIT = 10;
 
 const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/': 'BulkTechStack — Live DNS Tech Stack Observatory',
-  '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
+  [CSV_ROUTE_METADATA.path]: CSV_ROUTE_METADATA.title,
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
   '/wappalyzer-alternative/': 'Wappalyzer Alternative for Back-Office SaaS — BulkTechStack',
@@ -146,8 +147,7 @@ const PAGE_TITLES: Record<CanonicalPath, string> = {
 
 const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/': 'Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser. Fingerprint 134 B2B vendors with zero server storage.',
-  '/csv-tech-stack-checker/':
-    'Enrich CRM CSV exports locally in your browser via RFC 8484 DoH with lossless Account ID preservation and duplicate host deduplication.',
+  [CSV_ROUTE_METADATA.path]: CSV_ROUTE_METADATA.description,
   '/compare/':
     'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
   '/builtwith-alternative/':
