@@ -69,7 +69,7 @@ describe('event schema and Worker routing', () => {
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "single-page-application"',
-      'run_worker_first = ["/api/_site/events"]', 'binding = "DB"',
+      'run_worker_first = ["/api/_site/events", "/api/pay/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);

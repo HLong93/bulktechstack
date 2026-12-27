@@ -1,3 +1,4 @@
+import {useBilling, checkout} from '../billing';
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
@@ -192,6 +193,7 @@ function MatrixCell({ value }: { value: string | boolean }) {
 }
 
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
+  const billing=useBilling();
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
   const monthlyRef = useRef<HTMLButtonElement>(null);
@@ -304,7 +306,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
           <div className="pricing-notice" role="status">
             <ShieldCheck size={16} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
             <span>
-              Paid checkout is paused during billing QA. Free Observatory and CSV Studio run live
+              {billing.products.includes('csv')?'CSV Pack is open. Subscriptions are paused.':'Paid checkout is paused during billing QA.'} Free Observatory and CSV Studio run live
               now with zero account required.{' '}
               <a href="/compare/#roi" onClick={(e) => go(e, '/compare/#roi')}>
                 Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
@@ -392,6 +394,8 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 <article className="pricing-tier-col">
                   <div>
                     <h3>CSV Pack</h3>
+                    {billing.credits>0 && <p role="status">{billing.credits} batch credits remaining</p>}
+                    {billing.products.includes('csv') && <button type="button" className="bts-btn" onClick={()=>void checkout('csv')}>Buy 5 packs · $29 via Waffo</button>}
                     <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
                       One-time enrichment credits for event lists and quarterly sweeps.
                     </p>

@@ -1,3 +1,4 @@
+import {readPlan} from './billing';
 import {
   lazy,
   startTransition,
@@ -744,12 +745,21 @@ export default function App() {
         return;
       }
 
-      const hostsToRun = targetSheet.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
-      const remaining = targetSheet.uniqueHosts.slice(FREE_BATCH_LIMIT);
+      let limit = FREE_BATCH_LIMIT;
+      if (measurementAction==='another' && !forceRefresh && targetSheet.uniqueHosts.length>limit) {
+        const plan=await readPlan().catch(()=>null);
+        if(plan && plan.credits>0 && window.confirm('Use one CSV Pack credit for up to 250 domains? Cancel to keep the free 10-domain batch.')){
+          const result=await fetch('/api/pay/use',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({action:crypto.randomUUID()})}).catch(()=>null);
+          if(!result?.ok){setError('Could not confirm your credit. Check the balance before retrying.');return;}
+          limit=250;
+        }
+      }
+      const hostsToRun = targetSheet.uniqueHosts.slice(0, limit);
+      const remaining = targetSheet.uniqueHosts.slice(limit);
 
       let statusNote: string | null = null;
       if (remaining.length > 0) {
-        statusNote = `Free browser mode resolves ${FREE_BATCH_LIMIT} unique hosts per slice. Resolving 1–${hostsToRun.length} of ${targetSheet.uniqueHosts.length}; ${remaining.length} deferred for Scan Next ${Math.min(FREE_BATCH_LIMIT, remaining.length)}.`;
+        statusNote = `Resolving up to ${limit} unique hosts in this batch. Resolving 1–${hostsToRun.length} of ${targetSheet.uniqueHosts.length}; ${remaining.length} deferred for Scan Next ${Math.min(FREE_BATCH_LIMIT, remaining.length)}.`;
       } else if (targetSheet.duplicateRows > 0) {
         statusNote = `Deduplicated ${targetSheet.duplicateRows} repeated row${targetSheet.duplicateRows === 1 ? '' : 's'} into ${hostsToRun.length} live DoH lookup${hostsToRun.length === 1 ? '' : 's'}.`;
       }

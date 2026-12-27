@@ -1,3 +1,4 @@
+compatibility_flags = ["nodejs_compat"]
 name = "bulktechstack-observatory"
 compatibility_date = "2026-12-01"
 main = "worker/index.ts"
@@ -6,7 +7,7 @@ main = "worker/index.ts"
 directory = "./dist"
 binding = "ASSETS"
 not_found_handling = "single-page-application"
-run_worker_first = ["/api/_site/events"]
+run_worker_first = ["/api/_site/events", "/api/pay/*"]
 
 [[d1_databases]]
 binding = "DB"
