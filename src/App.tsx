@@ -8,6 +8,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
 import { TopBar } from './components/TopBar';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
@@ -411,6 +412,11 @@ export default function App() {
     }
   }, [theme]);
 
+  // Only committed canonical route changes count, not hash jumps or StrictMode replays.
+  useEffect(() => {
+    pageView(route.path);
+  }, [route.path]);
+
   // Sync document title & meta description on route change
   useEffect(() => {
     document.title = PAGE_TITLES[route.path] ?? PAGE_TITLES['/'];
@@ -587,6 +593,7 @@ export default function App() {
         diffBaseline?: SavedSnapshot | null;
         remainingDeferred?: string[];
         customNotice?: string | null;
+        measurementAction?: 'retry' | 'adjust' | 'another' | 'hydrate';
       }
     ) => {
       if (abortRef.current) {
@@ -633,6 +640,12 @@ export default function App() {
       pendingProgressRef.current = null;
       playScanPing();
 
+      // URL hydration and restored snapshots are not new user-initiated jobs.
+      const finishScan = options.measurementAction === 'hydrate'
+        ? undefined
+        : beginScan(controller.signal, options.measurementAction);
+      let completedHosts = 0;
+      let usableHosts = 0;
       try {
         await inspectBatchHosts(hostsToRun, {
           concurrency: 3,
@@ -655,6 +668,8 @@ export default function App() {
           },
           onHostComplete: (step) => {
             if (controller.signal.aborted) return;
+            completedHosts += 1;
+            if (!['Inconclusive', 'Invalid', 'Deferred'].includes(step.result.status)) usableHosts += 1;
             pendingResultsRef.current[step.host] = step.result;
             if (step.result.traces) {
               for (const tr of step.result.traces) {
@@ -669,6 +684,8 @@ export default function App() {
 
         if (!controller.signal.aborted) {
           flushStreamImmediately();
+          if (usableHosts > 0) finishScan?.('ok');
+          else finishScan?.('error', completedHosts > 0 ? 'timeout' : 'provider_error');
           playCompleteChime();
 
           const finalResults = { ...pendingResultsRef.current };
@@ -702,6 +719,7 @@ export default function App() {
       } catch {
         if (!controller.signal.aborted) {
           flushStreamImmediately();
+          finishScan?.('error', 'provider_error');
           setError('Unable to reach public DoH resolvers. Retry in a moment.');
         }
       } finally {
@@ -715,7 +733,12 @@ export default function App() {
   );
 
   const executeScanForSheet = useCallback(
-    async (targetSheet: ParsedSheet, forceRefresh = false, deepOverride?: boolean) => {
+    async (
+      targetSheet: ParsedSheet,
+      forceRefresh = false,
+      deepOverride?: boolean,
+      measurementAction: 'retry' | 'adjust' | 'another' | 'hydrate' = 'another'
+    ) => {
       if (targetSheet.uniqueHosts.length === 0) {
         setError('Enter at least one valid domain such as stripe.com.');
         return;
@@ -736,6 +759,7 @@ export default function App() {
         forceRefresh,
         deepOverride,
         sourceName: targetSheet.sourceName,
+        measurementAction,
         remainingDeferred: remaining,
         customNotice: statusNote,
       });
@@ -818,7 +842,7 @@ export default function App() {
     }
 
     const parsed = parseDomainListText(uniqueValid.join('\n'), 'shared-url');
-    void executeScanForSheet(parsed, true, parsedDeep);
+    void executeScanForSheet(parsed, true, parsedDeep, 'hydrate');
   }, [executeScanForSheet]);
 
   const handleStopScan = useCallback(() => {
@@ -843,7 +867,7 @@ export default function App() {
 
   const handleLiveRescan = useCallback(() => {
     const targetSheet = activeSheet.uniqueHosts.length > 0 ? activeSheet : VERIFIED_SNAPSHOT_SHEET;
-    void executeScanForSheet(targetSheet, true);
+    void executeScanForSheet(targetSheet, true, undefined, 'retry');
   }, [activeSheet, executeScanForSheet]);
 
   const handleRetryFailed = useCallback(
@@ -854,6 +878,7 @@ export default function App() {
         mergeWithExisting: true,
         forceRefresh: true,
         sourceName: activeSheet.sourceName || 'retry-batch',
+        measurementAction: 'retry',
         customNotice: `Retrying ${uniqueFailed.length} failed host${uniqueFailed.length === 1 ? '' : 's'} via hedged DoH...`,
       });
     },
@@ -869,6 +894,7 @@ export default function App() {
         forceRefresh: true,
         deepOverride: true,
         sourceName: activeSheet.sourceName || 'subdomain-probe',
+        measurementAction: 'adjust',
         customNotice: `Probing help., status., docs., and careers. CNAMEs for ${clean}...`,
       });
     },
@@ -1012,6 +1038,7 @@ export default function App() {
     const json = buildBatchClayJson(activeSheet, results, activePlaybook);
     const ok = await copyTextSafe(json);
     if (ok) {
+      recordExport();
       setNotice('Copied Clay-ready JSON payload to clipboard.');
     }
   }, [activePlaybook, activeSheet, results]);
@@ -1028,6 +1055,7 @@ export default function App() {
     });
     const ok = await copyTextSafe(built.promptText);
     if (ok) {
+      recordExport();
       setNotice(`Copied zero-hallucination LLM prompt for ${target.normalizedHost} (${built.factCount} DNS facts).`);
     }
   }, [activePlaybook, inspectedHost, results, scanResultsList]);
@@ -1239,12 +1267,14 @@ export default function App() {
       const csv = buildExportCsv(exportSheet, resultMap, { includeBom: true });
       const baseName = activeSheet.sourceName.replace(/\.csv$/i, '') || 'bulktechstack';
       triggerCsvDownload(csv, `${baseName}-enriched.csv`);
+      if (rowsToExport.some((row) => row.host && results[row.host])) recordExport();
     },
     [activeSheet, results]
   );
 
   const handleInspectHost = useCallback(
     (host: string | null, recordType: DnsRecordType | 'ALL' = 'ALL', shouldScroll = false) => {
+      if (host) jobNext('play');
       setInspectedHost(host);
       setInspectedRecordType(recordType);
       if (host && shouldScroll) {
@@ -1255,6 +1285,7 @@ export default function App() {
   );
 
   const handleCompareHosts = useCallback((hostA: string, hostB: string) => {
+    jobNext('play');
     setComparePair([hostA, hostB]);
     setViewMode('compare');
     setInspectedHost(null);
@@ -1293,6 +1324,7 @@ export default function App() {
         mergeWithExisting: false,
         forceRefresh: true,
         sourceName: snapshot.sourceName || 'snapshot-rescan',
+        measurementAction: 'retry',
         snapshotLabel: `${snapshot.label} (Live Re-Scan)`,
         diffBaseline: snapshot,
         remainingDeferred: snapshot.hosts.slice(FREE_BATCH_LIMIT),

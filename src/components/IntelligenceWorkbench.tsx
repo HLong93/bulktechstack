@@ -85,6 +85,7 @@ import {
   removeFromWatchlist,
 } from '../engine/watchlistStore';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
+import { recordExport } from '../analytics/measurement';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
   copyTextReliable,
@@ -490,6 +491,7 @@ export function IntelligenceWorkbench({
   const triggerCopy = useCallback(async (key: string, text: string) => {
     const ok = await copyTextReliable(text);
     if (ok) {
+      if (key === 'batch-clay-json') recordExport();
       setCopiedKey(key);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -967,6 +969,7 @@ export function IntelligenceWorkbench({
       .replace(/[^a-z0-9-_]+/gi, '-')
       .toLowerCase();
     triggerCsvDownload(csvText, `${baseName || 'bulktechstack'}-enriched.csv`);
+    if (filteredRows.some((row) => row.host && results[row.host])) recordExport();
   }, [onExportCsv, filteredRows, sheet, results]);
 
   const handleCopyBatchClayJson = useCallback(async () => {
@@ -1987,6 +1990,7 @@ export function IntelligenceWorkbench({
                       <button
                         type="button"
                         className="bts-btn bts-btn-primary bts-btn-sm"
+                        data-shipsite-sample=""
                         onClick={onRunSample}
                       >
                         Load sample batch

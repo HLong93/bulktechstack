@@ -597,6 +597,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
                 <button
                   type="button"
+                  data-shipsite-sample=""
                   onClick={handleCopyCsv}
                   className={`bts-btn bts-btn-secondary bts-btn-sm ${copiedCsv ? 'is-copied' : ''}`}
                 >
@@ -605,6 +606,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 </button>
                 <button
                   type="button"
+                  data-shipsite-sample=""
                   onClick={handleDownloadCsv}
                   className="bts-btn bts-btn-secondary bts-btn-sm"
                 >
@@ -613,6 +615,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 </button>
                 <button
                   type="button"
+                  data-shipsite-sample=""
                   onClick={handleOpenStudio}
                   className="bts-btn bts-btn-primary bts-btn-sm"
                 >

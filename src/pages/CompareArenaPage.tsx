@@ -420,6 +420,7 @@ export function CompareArenaPage({
               <button
                 type="button"
                 className="bts-btn bts-btn-primary"
+                data-shipsite-sample=""
                 onClick={() => onProbeDomain('stripe.com')}
               >
                 <Radar size={15} aria-hidden="true" />
@@ -839,6 +840,7 @@ export function CompareArenaPage({
                 <button
                   type="button"
                   className="bts-btn bts-btn-secondary"
+                  data-shipsite-sample=""
                   onClick={handleRunDemoBatch}
                 >
                   Run 5-account X-Ray batch

@@ -302,6 +302,7 @@ export function CsvStudioPage({
           <button
             type="button"
             className="bts-btn bts-btn-secondary"
+            data-shipsite-sample=""
             onClick={onDownloadSampleCsv}
           >
             <Download size={15} aria-hidden="true" />
@@ -310,6 +311,7 @@ export function CsvStudioPage({
           <button
             type="button"
             className="bts-btn bts-btn-ghost"
+            data-shipsite-sample=""
             onClick={onLoadCrmSampleLive}
             disabled={busy}
           >
