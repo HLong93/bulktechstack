@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { recordExport } from '../analytics/measurement';
 import {
   Braces,
   Check,
@@ -313,6 +314,7 @@ export function BriefExportModal({
     });
     try {
       await navigator.clipboard.writeText(built.promptText);
+      recordExport();
       setPromptCopied(true);
       window.setTimeout(() => setPromptCopied(false), 2200);
     } catch {
@@ -337,6 +339,7 @@ export function BriefExportModal({
     if (!jsonText) return;
     try {
       await navigator.clipboard.writeText(jsonText);
+      recordExport();
       setClayCopied(true);
       window.setTimeout(() => setClayCopied(false), 2200);
     } catch {
@@ -354,6 +357,7 @@ export function BriefExportModal({
         return;
       }
       const ok = await copyBriefCanvasToClipboard(canvas);
+      if (ok) recordExport();
       setCopyState(ok ? 'copied' : 'unavailable');
       window.setTimeout(() => setCopyState('idle'), 2600);
     } catch {
@@ -380,6 +384,7 @@ export function BriefExportModal({
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
+      recordExport();
       document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDownloaded(true);

@@ -378,6 +378,7 @@ export function InputDock({
                   className={`obs-xray-pill${isActive ? ' is-active' : ''}`}
                   aria-pressed={isActive}
                   disabled={busy}
+                  data-shipsite-sample=""
                   onClick={() => triggerQuickProbe(domain)}
                 >
                   {domain}
@@ -536,6 +537,7 @@ export function InputDock({
               type="button"
               className={`obs-preset-cell${isActive ? ' is-active' : ''}`}
               title={preset.description}
+              data-shipsite-sample=""
               onClick={() => onLoadPreset(preset.id)}
               disabled={busy}
             >
@@ -680,6 +682,7 @@ export function InputDock({
             <button
               type="button"
               className="bts-btn bts-btn-ghost bts-btn-sm"
+              data-shipsite-sample=""
               onClick={handleDownloadSample}
             >
               <Download size={13} aria-hidden="true" />
