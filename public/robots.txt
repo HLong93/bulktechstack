@@ -1,4 +1,5 @@
 User-agent: *
 Allow: /
+Sitemap: https://bulktechstack.com/sitemap.xml
 # Release v2 Observatory
 # Release v3 Category Killer
