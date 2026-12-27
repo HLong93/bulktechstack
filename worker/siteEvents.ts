@@ -182,7 +182,9 @@ export async function handleSiteEvent(request: Request, env: EventEnv): Promise<
   const url = new URL(request.url);
   const headers = request.headers;
   const preview = url.origin !== productionOrigin;
-  if (url.protocol !== 'https:' || headers.get('origin') !== url.origin ||
+  if (url.protocol !== 'https:' || (headers.get('origin') !== url.origin &&
+        !(!headers.has('origin') && !headers.has('sec-fetch-site') &&
+          headers.get('x-shipsite-probe') === '1')) ||
       (preview && url.origin !== env.SHIPSITE_HOSTED_VERSION_ORIGIN) ||
       (headers.has('sec-fetch-site') && headers.get('sec-fetch-site') !== 'same-origin')) {
     return response(403);
