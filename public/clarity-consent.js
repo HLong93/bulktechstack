@@ -22,12 +22,17 @@
     };
     push('consent', 'default', {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
     push('js', new Date());
-    push('config', id, {...safe, allow_google_signals:false, allow_ad_personalization_signals:false, send_page_view:false});
-    push('event', 'page_view', {...safe, send_to:id});
+    push('config', id, {...safe, allow_google_signals:false, allow_ad_personalization_signals:false, allow_enhanced_conversions:false, send_page_view:true});
+    // The gateway already sends the initial view. Do not send a second one.
+    loadTag(0);
+  }
+  function loadTag(attempt) {
+    if (!active || blocked()) return;
     const loader = document.createElement('script');
     loader.async = true;
     loader.referrerPolicy = 'origin';
-    loader.src = 'https://www.googletagmanager.com/gtag/js?id=' + id;
+    loader.src = '/metrics/';
+    if (attempt === 0) loader.onerror = () => window.setTimeout(() => loadTag(1), 1800);
     document.head.append(loader);
   }
   const panel = document.createElement('aside');
@@ -41,9 +46,21 @@
     el.onclick = action;
     panel.append(el);
   }
+  function clearAnalyticsCookies() {
+    try {
+      for (const part of document.cookie.split(';')) {
+        const name = part.split('=')[0].trim();
+        if (!/^(?:_ga(?:_[A-Z0-9]+)?|_gid|_gat(?:_[A-Za-z0-9_]+)?|_clck|_clsk)$/.test(name)) continue;
+        const expire = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+        document.cookie = expire;
+        document.cookie = expire + '; Domain=' + location.hostname;
+      }
+    } catch { /* The browser may disable site storage. */ }
+  }
   function choose(allow) {
     try { localStorage.setItem(key, allow ? 'yes' : 'no'); } catch {}
     panel.replaceChildren();
+    if (!allow) clearAnalyticsCookies();
     if (allow && !blocked() && !active && !window.clarity) {
       active = true;
       enableGoogle();
@@ -60,6 +77,7 @@
       window['ga-disable-' + id] = true;
       window.clarity('consentv2', { analytics_Storage: 'denied', ad_Storage: 'denied' });
       window.clarity('stop');
+      clearAnalyticsCookies();
       location.reload();
       return;
     }
