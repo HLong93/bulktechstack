@@ -129,8 +129,8 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
 
 const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
-    q: 'When will paid plans open for checkout?',
-    a: 'Self-serve checkout is paused while launch billing, tax invoices, and webhook fulfillment finish QA. You can run the Free Observatory and CSV Studio right now with no account, and request a single launch notice on the contact page.',
+    q: 'How does CSV Pack billing work?',
+    a: 'The CSV Pack is a one-time $29 purchase for five batches. Use the same browser after payment and keep your receipt. Clearing cookies may remove automatic access. Subscription plans are not yet available.',
   },
   {
     q: 'Do CSV Pack credits expire?',
@@ -381,10 +381,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               </div>
             </article>
 
-            {/* Right Shell: UPCOMING TERRITORY TIERS (3 flush hairline columns + 1 unified waitlist bar) */}
+            {/* Right Shell: CSV PACK AND PLANNED SUBSCRIPTIONS (3 flush hairline columns + 1 unified waitlist bar) */}
             <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
               <div className="pricing-band-label">
-                <span>UPCOMING TERRITORY TIERS</span>
+                <span>CSV PACK AND PLANNED SUBSCRIPTIONS</span>
                 <span className="bts-num">
                   {cycle === 'yearly' ? 'Annual billing · 2 mo free' : 'Monthly billing'}
                 </span>
@@ -395,7 +395,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   <div>
                     <h3>CSV Pack</h3>
                     {billing.credits>0 && <p role="status">{billing.credits} batch credits remaining</p>}
-                    {billing.products.includes('csv') && <button type="button" className="bts-btn" onClick={()=>void checkout('csv')}>Buy 5 packs · $29 via Waffo</button>}
+                    {billing.products.includes('csv') && <button type="button" className="bts-btn" onClick={()=>void checkout('csv')}>Buy 5 batches · $29 once via Waffo</button>}
                     <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
                       One-time enrichment credits for event lists and quarterly sweeps.
                     </p>
@@ -416,7 +416,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       '5 × 250-row enrichment packs',
                       'Duplicate-host lookup dedupe',
                       'Exact Account ID rejoin export',
-                      'PDF receipt for expense claims',
+                      'One-time payment with no renewal',
                     ].map((line) => (
                       <li key={line}>
                         <span className="pricing-dot-yes" aria-hidden="true">

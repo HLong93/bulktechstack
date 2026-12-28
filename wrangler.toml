@@ -13,3 +13,6 @@ run_worker_first = ["/api/_site/events", "/api/pay/*"]
 binding = "DB"
 database_name = "bulktechstack-events"
 database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"
+
+[vars]
+WAFFO_CHECKOUT = '{"mode":"prod","store":"STO_1JGC2aU1IjZIQxoXA8vIPU","merchant":"MER_5aV15AmPGUxXK2RrmrfbkR","products":{"csv":"PROD_1sX0bfjdlJJ6g4D9qV05jE"},"origin":"https://bulktechstack.com","webhookVerified":true,"open":true}'
