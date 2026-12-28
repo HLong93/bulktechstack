@@ -12,7 +12,7 @@ const TOPIC_OPTIONS: readonly GlassSelectOption[] = [
   {
     value: 'launch',
     label: 'Launch notification',
-    meta: 'One email when CSV Pack, Pro, or Agency opens',
+    meta: 'One email when Pro or Agency opens',
   },
   {
     value: 'signal',
@@ -110,7 +110,7 @@ export function SupportPage({ onNavigate, initialTopic }: SupportPageProps) {
       `Reply-To: ${cleanEmail}`,
       domainContext.trim() ? `Domain / CSV note: ${domainContext.trim()}` : null,
       '',
-      cleanMessage || 'Please notify me once paid checkout opens for BulkTechStack.',
+      cleanMessage || 'Please notify me once subscription checkout opens for BulkTechStack.',
     ].filter((line): line is string => line !== null);
 
     const plainDraft = `${subject}\n\n${bodyLines.join('\n')}`;
@@ -329,7 +329,7 @@ export function SupportPage({ onNavigate, initialTopic }: SupportPageProps) {
                       style={{ fontFamily: 'var(--bts-font-sans)', fontSize: '0.875rem', minHeight: '124px' }}
                       placeholder={
                         topicId === 'launch'
-                          ? 'Optional: tell us which tier fits your team (CSV Pack, Pro, or Agency).'
+                          ? 'Optional: tell us which tier fits your team (Pro or Agency).'
                           : 'Share what you were scanning, the record type involved, and what you expected to see.'
                       }
                       value={message}
@@ -367,7 +367,7 @@ export function SupportPage({ onNavigate, initialTopic }: SupportPageProps) {
                 </h3>
                 <p style={{ margin: 0, fontSize: '0.84rem', lineHeight: 1.55, color: 'var(--bts-ink-secondary)' }}>
                   Select <strong style={{ color: 'var(--bts-ink-primary)' }}>Launch notification</strong>{' '}
-                  to receive a single email once paid checkout opens for CSV Pack, Pro, or Agency.
+                  to receive a single email once subscription checkout opens for Pro or Agency.
                   Zero drip newsletters or sales sequences.
                 </p>
               </div>

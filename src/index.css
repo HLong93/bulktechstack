@@ -965,3 +965,12 @@ a:hover { color: var(--bts-signal); }
   .wb-inspector-rail, .atlas-plate { position: static; max-height: none; border-left: 0; }
   * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
 }
+
+.bts-pack-balance {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-block:16px;
+  color:var(--bts-ink-primary); border-bottom:1px solid var(--bts-rule);
+  font-size:.9rem; line-height:1.5; overflow-wrap:anywhere;
+}
+.bts-pack-balance > div { flex:1 1 360px; }
+.bts-pack-balance p { color:var(--bts-ink-muted); margin:3px 0 0; }
+.bts-pack-balance strong, .bts-pack-balance a { color:var(--bts-signal-bright); }
