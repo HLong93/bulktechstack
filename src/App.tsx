@@ -1,3 +1,5 @@
+import { CsvStudioPage } from './pages/CsvStudioPage';
+import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
 import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
@@ -84,14 +86,8 @@ import type {
   WatchlistState,
 } from './engine/types';
 
-const CsvStudioPage = lazy(() =>
-  import('./pages/CsvStudioPage').then((m) => ({ default: m.CsvStudioPage }))
-);
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
-);
-const PricingPage = lazy(() =>
-  import('./pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
 const MethodologyPage = lazy(() =>
   import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
