@@ -51,7 +51,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'What we do not collect',
         paragraphs: [
-          'BulkTechStack does not sell personal data, does not run advertising trackers or session-replay scripts, and does not retain copies of uploaded CRM files or exported briefs.',
+          'We do not sell personal data or keep copies of your CSV files or exported briefs. With your permission on eligible public pages, Microsoft Clarity can collect interactions such as clicks and scrolling for heatmaps and session replay. Decline optional analytics to keep Clarity off. Waffo processes payments. We store order references, payment status and credit use. A secure cookie identifies your purchase in this browser.',
         ],
       },
       {
@@ -88,9 +88,27 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
         ],
       },
       {
-        heading: 'Paid plans and availability',
+        heading: 'Fees and billing cycle',
         paragraphs: [
-          'Paid checkout for CSV Pack, Pro, and Agency is currently paused pending launch billing completion. Any pricing displayed on the Pricing page reflects planned launch tiers and may be revised before billing opens.',
+          'The Free Observatory is free. When checkout is enabled, a CSV Pack costs USD 29 once for five runs of up to 250 domains each. Any applicable taxes appear at checkout. Waffo charges once when you confirm payment. Unused credits do not expire. Use the same browser and keep your receipt for support.',
+        ],
+      },
+      {
+        heading: 'Automatic renewal and cancellation',
+        paragraphs: [
+          'CSV Packs do not renew. You can leave checkout before paying. After payment, email hello@bulktechstack.com for refund requests. The proposed monthly and yearly Pro and Agency plans are unavailable and cannot generate recurring charges.',
+        ],
+      },
+      {
+        heading: 'Refund policy',
+        paragraphs: [
+          'Request a refund for an unused pack within 14 days of purchase by emailing hello@bulktechstack.com with your order number. We review partially used packs based on usage and technical issues. Duplicate charges, billing errors and failure to deliver promptly qualify for a full refund to the original payment method.',
+        ],
+      },
+      {
+        heading: 'User liability for breach',
+        paragraphs: [
+          'You are responsible for your use of the service and for harm caused by violations of these terms to the extent provided by law. We may restrict access to stop abuse or suspend service for material violations. Contact hello@bulktechstack.com to contest a restriction. Your statutory rights remain unaffected.',
         ],
       },
     ],
@@ -98,13 +116,13 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   refunds: {
     title: 'Refund Policy',
     summary:
-      'Clear refund commitments for future CSV Pack purchases and recurring Pro or Agency subscriptions.',
+      'Refunds for one-time CSV Pack purchases.',
     updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Current checkout status',
         paragraphs: [
-          'Self-serve paid checkout is currently paused. No credit card charges are collected through BulkTechStack today, and the Free Observatory remains available without payment.',
+          'The Free Observatory remains free. CSV Packs are available only when the checkout button is enabled.',
         ],
       },
       {
@@ -122,26 +140,26 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Subscriptions and cancellations',
         paragraphs: [
-          'Monthly and yearly subscriptions (Pro and Agency) can be canceled at any time prior to the next renewal date to stop future billing. Access continues through the end of the already-paid billing window. Contact hello@bulktechstack.com with your invoice number for any billing correction.',
+          'Pro and Agency subscriptions are unavailable. CSV Packs never renew. You may close checkout before payment. For billing corrections, email hello@bulktechstack.com with your order number.',
         ],
       },
     ],
   },
   cookies: {
     title: 'Cookie Notice',
-    summary: 'BulkTechStack sets zero advertising, analytics, or cross-site tracking cookies.',
+    summary: 'How we use essential storage and optional Microsoft Clarity analytics.',
     updated: 'Updated Dec 2026',
     sections: [
       {
-        heading: 'Zero tracking cookies',
+        heading: 'Optional analytics and session replay',
         paragraphs: [
-          'This site does not load third-party ad networks, social pixels, or behavioral analytics scripts. No cookie consent banner is required for core observatory functionality.',
+          'If you allow optional analytics, Microsoft Clarity may set cookies and record interactions on eligible public pages for heatmaps and session replay. We store your choice locally. You may decline without losing functionality. Clear site preferences to choose again.',
         ],
       },
       {
         heading: 'Essential browser storage',
         paragraphs: [
-          'Instead of cookies, BulkTechStack uses browser localStorage strictly to keep your local interface preferences and scan snapshots intact:',
+          'A secure first-party cookie links this browser to paid CSV credits for up to 400 days. We also use localStorage for the following features.',
         ],
         bullets: [
           'bts_theme — Carbon Observatory dark mode (default) or Archival Drafting Lab light mode.',
@@ -154,7 +172,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Clearing stored preferences',
         paragraphs: [
-          'You can clear all stored preferences at any time from your browser’s site-data settings without losing access to any scanner features.',
+          'Clearing site data deletes local preferences and scans and can interrupt access to paid credits. Keep your order receipt and contact hello@bulktechstack.com if you need help.',
         ],
       },
     ],
