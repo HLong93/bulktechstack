@@ -1,6 +1,7 @@
 import { Buffer } from 'node:buffer'
 import {WaffoPancake, verifyWebhook} from '@waffo/pancake-ts'
 import {site, prices, landing} from './catalog.mjs'
+import {syncOrderEvents} from './order-events.mjs'
 
 const reply = (value, status=200, headers={}) => Response.json(value,{status,
   headers:{'cache-control':'private, no-store','x-robots-tag':'noindex',...headers}})
@@ -43,6 +44,8 @@ async function handleNotice(req,db,scope,config){
     db.prepare('INSERT INTO waffo_entries SELECT scope,?,?,ref,?,?,? FROM waffo_intents WHERE ref=? AND provider_order=? ON CONFLICT(scope,kind,event) DO NOTHING').bind(e.eventType,e.eventId,d.paymentId,date,expires,order.ref,d.orderId)
   ])
   if(!results[0].meta.changes)return error('conflict',409)
+  // Mirror the committed ledger. Notification retries are safe and can also repair a missing event.
+  await syncOrderEvents(db,scope,config.mode,order.ref)
   return reply({received:true})
 }
 
@@ -73,6 +76,7 @@ export async function payment(req,env){
   const credits=grants.filter(g=>g.sku==='csv').reduce((sum,g)=>sum+5-g.used,0)
   if(req.method==='GET'){
     const products=enabled?catalog:[]
+    if(route==='status' && installed)await syncOrderEvents(db,scope,config.mode)
     const receipt=req.headers.get('X-Checkout-Ref')
     let receiptStatus
     if(receipt && installed && /^[a-f0-9-]{36}$/.test(receipt)){
@@ -84,6 +88,7 @@ export async function payment(req,env){
         grants.some(g=>g.ref===receipt)?'confirmed':row.paid?'expired':'pending'
     }
     return reply({receiptStatus,ready:enabled,keysBound:bound,mode:installed?config.mode:'setup',project:env.SHIPSITE_PROJECT_ID,
+      provider:installed?'waffo':undefined,
       products,grants:active,credits,active:!!active.length,plan:active[0]||'free'})
   }
   if(!installed)return error('not_ready',503)
