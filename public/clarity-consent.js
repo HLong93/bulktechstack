@@ -37,11 +37,11 @@
   }
   const panel = document.createElement('aside');
   panel.setAttribute('aria-label', 'Optional analytics');
-  panel.style.cssText = 'position:fixed;bottom:12px;left:12px;max-width:min(320px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483646;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
+  panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
   function button(label, action) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid #ffffff50;border-radius:9px;padding:6px 10px;cursor:pointer';
+    el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid #ffffff50;border-radius:9px;min-height:44px;padding:6px 12px;cursor:pointer';
     el.textContent = label;
     el.onclick = action;
     panel.append(el);
@@ -60,6 +60,8 @@
   function choose(allow) {
     try { localStorage.setItem(key, allow ? 'yes' : 'no'); } catch {}
     panel.replaceChildren();
+    panel.style.padding = '0';
+    document.body.append(panel);
     if (!allow) clearAnalyticsCookies();
     if (allow && !blocked() && !active && !window.clarity) {
       active = true;
@@ -81,22 +83,31 @@
       location.reload();
       return;
     }
-    button('Analytics settings', promptChoice);
+    button('Analytics settings', () => {
+      promptChoice();
+      panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      panel.querySelector('button')?.focus({ preventScroll: true });
+    });
   }
   function promptChoice() {
     const p = document.createElement('p');
-    p.style.cssText = 'margin:12px;color:inherit;font:inherit';
+    panel.style.padding = '12px';
+    p.style.cssText = 'margin:0 0 10px;color:inherit;font:inherit';
     p.textContent = 'Allow Google Analytics to count visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both use analytics cookies. You can change this here anytime.';
     panel.replaceChildren(p);
     button('Allow', () => choose(true));
     button('Decline', () => choose(false));
+    panel.lastElementChild.style.marginLeft = '8px';
   }
-  document.body.append(panel);
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
   if (saved === 'yes' || saved === 'no') choose(saved === 'yes');
   else if (localStorageSafeDecline()) choose(false);
-  else promptChoice();
+  else {
+    // Keep the first choice in the page flow and the settings link below the app.
+    document.body.prepend(panel);
+    promptChoice();
+  }
   function localStorageSafeDecline() {
     try { return localStorage.getItem('clarity-choice-v1') === 'no'; } catch { return false; }
   }
