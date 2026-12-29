@@ -1,3 +1,4 @@
+import {AccountNav} from './AccountNav'
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Menu, Moon, Play, Search, Sun, Volume2, VolumeX, X } from 'lucide-react';
 import type { ThemeMode } from '../engine/types';
@@ -178,9 +179,9 @@ export function TopBar({
   resolverStatus,
 }: TopBarProps) {
   const [menuOpen, setMenuOpen] = useState(false);
-  const isCompactHeader = useCompactViewport(1080);
+  const isCompactHeader = useCompactViewport(1370);
   const isTightNav = useCompactViewport(960);
-  const isMobileViewport = useCompactViewport(768);
+  const isMobileViewport = useCompactViewport(1080);
 
   const toggleBtnRef = useRef<HTMLButtonElement | null>(null);
   const drawerRef = useRef<HTMLDivElement | null>(null);
@@ -197,7 +198,7 @@ export function TopBar({
     }
   }, []);
 
-  // Close mobile drawer when route changes or viewport widens past 768px
+  // Close mobile drawer when route changes or viewport widens past 1080px
   useEffect(() => {
     setMenuOpen(false);
   }, [currentPath]);
@@ -384,6 +385,7 @@ export function TopBar({
               </button>
             )}
 
+            <AccountNav />
             <button
               ref={toggleBtnRef}
               type="button"
