@@ -48,7 +48,7 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/about/':
     'RFC 8484 hedged DoH transport, CAA PKI resolution, opt-in subdomain CNAME probes, RFC 7208 SPF audits, and 2-check anti-flake watchlist.',
   '/contact/': 'Reach the BulkTechStack team for DNS signal reports, CSV workflow questions, or launch notices.',
-  '/privacy/': 'Zero server domain storage: all CSV parsing and DNS enrichment run strictly in browser memory.',
+  '/privacy/': 'How the browser-local CSV scanner, embedded DNS checker, optional analytics and payment records handle data.',
   '/terms/': 'Terms of Service for BulkTechStack browser-local DNS inspection and intelligence exports.',
   '/refunds/': 'Clear refund commitments for BulkTechStack CSV Packs and territory plans.',
   '/cookies/': 'See how essential storage supports purchases and how to allow or decline optional Google Analytics and Microsoft Clarity cookies.',

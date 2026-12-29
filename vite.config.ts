@@ -1,6 +1,39 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { readFileSync } from 'node:fs';
+import { buildSync } from 'esbuild';
+import { embedHtml, widgetPath } from './src/embed/contract';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
+
+// These documents deliberately never import the React, analytics or account shell.
+function standalonePages(): Plugin {
+  function render(widget: boolean) {
+    const script = buildSync({
+      entryPoints: [widget ? 'src/embed/widget.ts' : 'src/embed/copy.ts'],
+      bundle: true, minify: true, format: 'iife', target: 'es2022', write: false,
+    }).outputFiles[0].text;
+    const name = widget ? 'widget' : 'methodology';
+    return readFileSync(`src/embed/${name}.html`, 'utf8')
+      .replace('{{SCRIPT}}', () => script)
+      .replace('{{EMBED_HTML}}', () => embedHtml.replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
+      .replace('{{PREVIEW}}', () => embedHtml.replace('https://bulktechstack.com', ''));
+  }
+  return {
+    name: 'standalone-dns-pages',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0];
+        if (path !== '/methodology/' && path !== widgetPath) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(render(path === widgetPath));
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'methodology/index.html', source: render(false) });
+      this.emitFile({ type: 'asset', fileName: widgetPath.slice(1) + 'index.html', source: render(true) });
+    },
+  };
+}
 
 function routeMetadata(): Plugin {
   return {
@@ -43,7 +76,7 @@ function routeMetadata(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), routeMetadata()],
+  plugins: [react(), routeMetadata(), standalonePages()],
   server: {
     port: 5173,
     strictPort: false,

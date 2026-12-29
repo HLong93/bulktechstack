@@ -1,0 +1,68 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="robots" content="noindex,nofollow">
+  <title>Check DNS for one domain | BulkTechStack</title>
+  <style>
+    * { box-sizing:border-box }
+    body { margin:0; background:#0b1015; color:#f3f2ee; font:16px/1.35 system-ui,sans-serif; color-scheme:dark }
+    main { margin:auto; max-width:440px; padding:clamp(14px,5vw,22px); border:1px solid #33444f; border-radius:16px; background:#111a22 }
+    h1,footer:not([hidden]),.controls,dt,dl div { display:flex; align-items:center; gap:10px }
+    h1 { margin:0; font-size:22px; letter-spacing:-.04em }
+    svg { color:#56dce2; flex:none }
+    p { margin:10px 0 16px; color:#bed0da }
+    .controls { gap:6px }
+    input,button,textarea { font:inherit; border-radius:7px; padding:10px; min-height:46px; border:1px solid #526979 }
+    input,textarea { min-width:0; width:100%; color:inherit; background:#080f15 }
+    input::placeholder { color:#9db1be }
+    button { background:#59dce2; border:none; color:#071820; font-weight:700; cursor:pointer; white-space:nowrap }
+    button:hover { background:#9ceff2 }
+    button:disabled { background:#8ca2ac; cursor:wait }
+    :focus-visible { outline:3px solid #ffca7b; outline-offset:2px }
+    dl { margin:12px 0 0 }
+    dl div { min-height:40px; border-bottom:1px solid #31414d; justify-content:space-between }
+    dt { color:#cadae3; gap:6px }
+    code { color:#63d7df; font:600 14px ui-monospace,monospace }
+    dd { margin:0; font-weight:600; text-align:right; overflow-wrap:anywhere }
+    #message { margin:10px 0 4px; min-height:2.7em; font-size:14px }
+    #message.error { color:#ffca7b }
+    footer { justify-content:space-between; flex-wrap:wrap; gap:0; color:#a9bdca; font-size:14px }
+    a { display:inline-flex; align-items:center; min-height:44px; color:#72e2e6; text-underline-offset:3px }
+    details { margin-top:6px; border-top:1px solid #31414d }
+    summary { cursor:pointer; padding:12px 0; color:#bdeff2 }
+    textarea { display:block; margin-bottom:10px; font:14px/1.45 ui-monospace,monospace }
+    @media (min-height:550px) { main { margin:clamp(12px,8vh,80px) auto } }
+    @media (max-height:450px) { main { min-height:100vh; display:flex; flex-direction:column; justify-content:space-between } p { margin:8px 0 12px } }
+    @media (max-width:350px) { h1 { font-size:20px } }
+    @media (max-width:300px) { .controls { display:grid } button { white-space:normal } }
+  </style>
+</head>
+<body>
+  <main id="dns-widget">
+    <h1><svg aria-hidden="true" width="29" height="29" viewBox="0 0 32 32" fill="none" stroke="currentColor" stroke-width="1.6"><circle cx="16" cy="16" r="13" stroke-dasharray="2 3"/><circle cx="16" cy="16" r="8"/><path d="M16 16 25 7M16 16 7 25"/><circle cx="25" cy="7" r="3" fill="currentColor"/></svg>Single-domain DNS check</h1>
+    <p id="notice">Check a domain you manage. BulkTechStack sends its name to Cloudflare for a public DNS lookup.</p>
+    <div class="controls" role="group" aria-label="Check DNS">
+      <input aria-label="Root domain" aria-describedby="notice message" placeholder="example.com" autocomplete="off" autocapitalize="none" spellcheck="false" inputmode="url" required>
+      <button type="button" id="check" disabled>Check DNS</button>
+    </div>
+    <noscript>Enable JavaScript to check DNS. No lookup has run.</noscript>
+    <div role="status" aria-live="polite" aria-atomic="true">
+      <dl>
+        <div><dt><code>NS</code> DNS host</dt><dd id="dns">—</dd></div>
+        <div><dt><code>MX</code> Mail route</dt><dd id="mail">—</dd></div>
+      </dl>
+      <p id="message">DNS signals only. This does not identify the full website stack.</p>
+    </div>
+    <footer hidden>DNS check by <a href="https://bulktechstack.com/" rel="nofollow noreferrer">bulktechstack.com</a></footer>
+    <details hidden>
+      <summary>Embed this checker</summary>
+      <textarea readonly rows="5" aria-label="Embed HTML">{{EMBED_HTML}}</textarea>
+      <button type="button" id="copy">Copy embed HTML</button>
+      <span role="status" id="feedback"></span>
+    </details>
+  </main>
+  <script>{{SCRIPT}}</script>
+</body>
+</html>

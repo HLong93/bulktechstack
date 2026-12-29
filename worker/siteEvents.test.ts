@@ -63,13 +63,14 @@ describe('event schema and Worker routing', () => {
     expect(migration).not.toMatch(/\b(?:DELETE|DROP|ALTER|UPDATE|INSERT|TRIGGER|site_settings)\b/i);
   });
 
-  it('keeps the deployment target, scoped Worker-first routing, SPA and dedicated DB', () => {
+  it('keeps the deployment target, scoped Worker-first routes, hard 404s and dedicated DB', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     for (const line of [
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
-      'not_found_handling = "single-page-application"',
-      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
+      'not_found_handling = "none"',
+      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*", "/api/embed/v1/dns-check", "/embed/dns-check/"]',
+      'name = "DNS_CHECK"', 'new_sqlite_classes = ["DnsCheck"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);

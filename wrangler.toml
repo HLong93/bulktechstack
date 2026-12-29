@@ -6,8 +6,17 @@ main = "worker/index.ts"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
-run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]
+not_found_handling = "none"
+run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*", "/api/embed/v1/dns-check", "/embed/dns-check/"]
+
+# One coordinator for the anonymous widget only. No changes to the billing/event DB.
+[[durable_objects.bindings]]
+name = "DNS_CHECK"
+class_name = "DnsCheck"
+
+[[migrations]]
+tag = "dns-check-v1"
+new_sqlite_classes = ["DnsCheck"]
 
 [[d1_databases]]
 binding = "DB"

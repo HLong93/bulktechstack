@@ -87,7 +87,7 @@ const CONFIDENCE_RUBRIC: ReadonlyArray<{
       'Explicit prefix verification TXT tokens, authoritative MX gateways, or valid _dmarc policy records.',
     examples: 'okta-verification=…, aspmx.l.google.com, pphosted.com, v=DMARC1; p=reject',
     recommendedUse:
-      'Safe for account routing, ICP qualification, and buyer-persona outreach personalization.',
+      'Keep the record as evidence of configuration. Verify actual use with the organization.',
   },
   {
     level: 'MEDIUM',
@@ -179,9 +179,9 @@ export function MethodologyPage({ onNavigate }: MethodologyPageProps) {
             <div>
               <h1 className="bts-page-title">Methodology and DNS signal integrity</h1>
               <p className="bts-page-lead">
-                Every result in BulkTechStack resolves live in your browser from public
-                DNS-over-HTTPS endpoints — zero cached scrape database, zero proxy relay, and zero
-                invented stack guesses.
+                The Observatory and CSV Studio resolve public DNS records directly in your browser.
+                See <a href="/methodology/">how to read DNS evidence</a> and how the single-domain
+                widget differs from the full scanner.
               </p>
               <p
                 style={{
@@ -192,8 +192,7 @@ export function MethodologyPage({ onNavigate }: MethodologyPageProps) {
                   lineHeight: 1.6,
                 }}
               >
-                Browser security headers enforce a strict <span className="bts-mono">connect-src</span>{' '}
-                boundary limited exclusively to <span className="bts-mono">dns.google</span> and{' '}
+                Scanner DNS queries use <span className="bts-mono">dns.google</span> and{' '}
                 <span className="bts-mono">cloudflare-dns.com</span>. Uploaded CSV files never leave
                 local memory.
               </p>

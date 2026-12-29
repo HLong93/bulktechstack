@@ -72,8 +72,8 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Pricing', href: '/pricing/', matchPaths: ['/pricing', '/pricing/'] },
   {
     label: 'Methodology',
-    href: '/about/',
-    matchPaths: ['/about', '/about/', '/methodology', '/methodology/'],
+    href: '/methodology/',
+    matchPaths: ['/methodology', '/methodology/'],
   },
 ];
 

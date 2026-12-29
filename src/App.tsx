@@ -1,4 +1,5 @@
 import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { appPath } from './routes';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -136,49 +137,7 @@ function normalizeRoutePath(rawPath: string): { path: CanonicalPath; hash: strin
 
   const clean = pathPart.toLowerCase().replace(/\/+$/, '') || '/';
 
-  if (clean === '/') {
-    return { path: '/', hash, search };
-  }
-  if (clean === '/csv-tech-stack-checker' || clean === '/csv-studio') {
-    return { path: '/csv-tech-stack-checker/', hash, search };
-  }
-  if (clean === '/compare' || clean === '/alternatives') {
-    return { path: '/compare/', hash, search };
-  }
-  if (clean === '/builtwith-alternative' || clean === '/vs-builtwith') {
-    return { path: '/builtwith-alternative/', hash, search };
-  }
-  if (clean === '/wappalyzer-alternative' || clean === '/vs-wappalyzer') {
-    return { path: '/wappalyzer-alternative/', hash, search };
-  }
-  if (clean === '/vs-runsonwhat' || clean === '/runsonwhat-alternative') {
-    return { path: '/vs-runsonwhat/', hash, search };
-  }
-  if (clean === '/pricing') {
-    return { path: '/pricing/', hash, search };
-  }
-  if (clean === '/about' || clean === '/methodology') {
-    return { path: '/about/', hash, search };
-  }
-  if (clean === '/contact' || clean === '/support') {
-    return { path: '/contact/', hash, search };
-  }
-  if (clean === '/privacy' || clean === '/security') {
-    return { path: '/privacy/', hash, search };
-  }
-  if (clean === '/terms') {
-    return { path: '/terms/', hash, search };
-  }
-  if (clean === '/refunds' || clean === '/refund') {
-    return { path: '/refunds/', hash, search };
-  }
-  if (clean === '/cookies') {
-    return { path: '/cookies/', hash, search };
-  }
-  if (clean === '/vendors') {
-    return { path: '/', hash: '#signals', search };
-  }
-  return { path: '/404', hash, search };
+  return { path: appPath(clean), hash: clean === '/vendors' ? '#signals' : hash, search };
 }
 
 function readInitialTheme(): ThemeMode {
@@ -439,6 +398,10 @@ export default function App() {
   }, [route.path, route.hash]);
 
   const navigate = useCallback((rawPath: string) => {
+    if (/^\/(?:methodology|embed\/dns-check)\/?(?:[?#]|$)/.test(rawPath)) {
+      window.location.assign(rawPath);
+      return;
+    }
     const next = normalizeRoutePath(rawPath);
     const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;

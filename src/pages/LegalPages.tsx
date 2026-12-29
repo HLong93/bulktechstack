@@ -25,14 +25,21 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   privacy: {
     title: 'Privacy Policy',
     summary:
-      'BulkTechStack resolves public DNS records directly inside your browser. Domain lists and uploaded CSV files are never transmitted to or stored on BulkTechStack servers.',
+      'The Observatory and CSV Studio resolve public DNS records in your browser. Domain lists and uploaded CSV files are not sent to BulkTechStack. The optional single-domain widget works differently.',
     updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Browser-local processing',
         paragraphs: [
-          'When you inspect domains or load a CSV file, parsing, deduplication, signal matching, outreach drafting, and PNG brief rendering execute strictly in browser memory.',
+          'In the Observatory and CSV Studio, parsing, deduplication, signal matching, outreach drafting, and PNG brief rendering execute in browser memory.',
           'To resolve public DNS records, your browser connects directly to two fixed DNS-over-HTTPS (DoH) endpoints enforced by Content-Security-Policy: dns.google and cloudflare-dns.com. Requests omit credentials and referrer headers, and are governed by each resolver operator’s privacy terms.',
+        ],
+      },
+      {
+        heading: 'Embedded DNS check',
+        paragraphs: [
+          'Loading the widget connects to our hosting network. When you press Check DNS, our Worker receives one public domain and asks Cloudflare’s public resolver for NS and MX records. Do not enter confidential names. The widget does not use cookies, analytics, accounts or browser storage.',
+          'We reuse results from memory for up to five minutes and use temporary network and domain counters to limit abuse. Expired entries are cleared during later requests or when the instance shuts down. We persist aggregate quota counts and timestamps, not submitted domains or IP addresses. The hosting network and resolver process connection and lookup data under their own policies.',
         ],
       },
       {
@@ -159,6 +166,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Essential browser storage',
         paragraphs: [
+          'The embedded DNS check does not set or read cookies. On browsers without credentialless support, an existing site cookie may accompany the initial frame request. The widget ignores it and submits checks without credentials.',
           'A secure first-party cookie links this browser to paid CSV credits for up to 400 days. We also use localStorage for the following features.',
         ],
         bullets: [
