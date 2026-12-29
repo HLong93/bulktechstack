@@ -18,7 +18,11 @@ function routeMetadata(): Plugin {
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
           .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
-          if (path === '/404') continue;
+          if (path === '/404') {
+            this.emitFile({ type: 'asset', fileName: '404.html', source: shell.replace(/<title>[^<]+<\/title>/,
+              `<title>${escape(PAGE_TITLES[path])}</title><meta name="robots" content="noindex,follow" />`) });
+            continue;
+          }
           const title = escape(PAGE_TITLES[path]);
           const description = escape(PAGE_DESCRIPTIONS[path]);
           let html = shell.replace(/<title>[^<]+<\/title>/, () =>

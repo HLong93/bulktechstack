@@ -7,6 +7,8 @@ import {generateKeyPair,SignJWT} from 'jose'
 import {payment} from './payment.mjs'
 import {verify,client} from './account.mjs'
 import {site,prices} from './catalog.mjs'
+import {render} from './sign-in.mjs'
+import {runInNewContext} from 'node:vm'
 
 test('Google signature, audience, issuer, expiry, challenge and stable subject',async()=>{
  const {publicKey,privateKey}=await generateKeyPair('RS256')
@@ -21,6 +23,33 @@ test('Google signature, audience, issuer, expiry, challenge and stable subject',
  assert.notEqual(a.owner,(await check({sub:'456'})).owner)
  for(const bad of [{aud:'other'},{iss:'other'},{exp:1},{nonce:'other'},{azp:'other'}])await assert.rejects(check(bad))
 })
+test('account submits the original checkout with optional, current consent only', async()=>{
+  const html=render({site,prices,sku:'csv',route:'account',nonce:'mock',landing:'/'})
+  const script=html.match(/<script nonce="mock">([\s\S]*?)<\/script>/)[1]
+  for(const [choice,privacy,flags,consent] of [
+    ['yes',{}, {},'1'], ['no',{},{}], [null,{},{}], ['yes',{globalPrivacyControl:true},{}],
+    ['yes',{doNotTrack:'YES'},{}], ['yes',{webdriver:true},{}], ['yes',{}, {__shipsiteProbe:1}],
+    ['yes',{}, {__shipsiteAnalyticsConsent:false}], ['yes',{}, {__SHIPSITE_ANALYTICS_CONSENT__:false}],
+  ]) {
+    const elements={}, requests=[]
+    const context={...flags, AbortSignal, navigator:privacy, location:{origin:'https://'+site},
+      document:{getElementById:id=>elements[id]??={}}, sessionStorage:{removeItem(){}},
+      localStorage:{getItem:key=>key==='analytics-choice-v3'?choice:'yes'},
+      fetch:async(path,init)=>{
+        requests.push({path,init})
+        return {ok:path==='/api/pay/plan',json:async()=>({account:{label:'mock',confirmation:'mock'},products:['csv'],grants:[]})}
+      }}
+    context.window=context
+    await runInNewContext(script,context)
+    assert.deepEqual(requests.map(r=>r.path),['/api/pay/plan'])
+    await elements.pay.onclick()
+    assert.deepEqual(requests.map(r=>r.path),['/api/pay/plan','/api/pay/checkout'])
+    const {headers,body}=requests[1].init
+    assert.equal(headers['X-Shipsite-Analytics-Consent'],consent)
+    assert.deepEqual(JSON.parse(body),{sku:'csv',confirmation:'mock'})
+  }
+})
+
 test('guest, checkout gate, order isolation, cross-device recovery, refunds and logout',async()=>{
  const sql=new DatabaseSync(':memory:')
  sql.exec(readFileSync(new URL('./schema.sql',import.meta.url),'utf8'))

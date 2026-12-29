@@ -51,7 +51,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'What we do not collect',
         paragraphs: [
-          'We do not sell personal data or keep copies of your CSV files or exported briefs. With your permission on eligible public pages, Google Analytics counts visits and tool use. Microsoft Clarity can record masked interactions for heatmaps and session replay. Decline optional analytics to keep both off. Waffo processes payments. We store order references, payment status and credit use. A secure cookie identifies your purchase in this browser.',
+          'We do not sell personal data or keep copies of your CSV files or exported briefs. With your permission, we count sample use, CSV Pack views, clicks and checkout steps in daily totals without domain lists or account details. On eligible public pages, Plausible and Google Analytics count visits and tool use with your permission. Microsoft Clarity can record masked interactions for heatmaps and session replay. Decline optional analytics to keep these services off. Waffo processes payments. We store order references, payment status and credit use. A secure cookie identifies your purchase in this browser.',
         ],
       },
       {
@@ -153,7 +153,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Optional analytics and session replay',
         paragraphs: [
-          'If you allow optional analytics, Google Analytics and Microsoft Clarity may set cookies. Google Analytics counts visits and tool use. Clarity records masked interactions on eligible pages for heatmaps and session replay. We store your choice locally. You may decline without losing functionality. Use Analytics settings at the bottom of the page to change your choice.',
+          'If you allow optional analytics, we count sample, pricing and checkout activity, and Google Analytics and Microsoft Clarity may set cookies. Plausible and Google Analytics count visits and tool use. Clarity records masked interactions on eligible pages for heatmaps and session replay. We store your choice locally. You may decline without losing functionality. Use Analytics settings at the bottom of the page to change your choice.',
         ],
       },
       {

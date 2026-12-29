@@ -129,6 +129,7 @@ export function getSavedSnapshot(id: string): SavedSnapshot | null {
 }
 
 export function saveSnapshot(input: {
+  isSample?: boolean;
   label?: string;
   sourceName?: string;
   hosts: string[];
@@ -167,6 +168,7 @@ export function saveSnapshot(input: {
       : `${hosts.length} ${hosts.length === 1 ? 'account' : 'accounts'} · ${savedDateLabel}`;
 
   const snapshot: SavedSnapshot = {
+    ...(input.isSample ? { isSample: true } : {}),
     id: generateSnapshotId(),
     label: input.label?.trim() || defaultLabel,
     sourceName,

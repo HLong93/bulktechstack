@@ -11,6 +11,7 @@ async function setup(options: {
   dnt?: string;
   gpc?: boolean;
   consent?: boolean;
+  choice?: 'yes' | 'no' | null;
   version?: string;
 } = {}) {
   vi.resetModules();
@@ -40,6 +41,8 @@ async function setup(options: {
     return new Response(null, { status: 204 });
   });
   vi.stubGlobal('window', win);
+  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'analytics-choice-v3'
+    ? (options.choice === undefined ? 'yes' : options.choice) : null });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('navigator', {
     webdriver: options.webdriver ?? false, userAgent: 'Browser',
@@ -78,7 +81,7 @@ describe('anonymous site measurement', () => {
   });
 
   it.each([
-    { dnt: '1' }, { gpc: true }, { consent: false },
+    { dnt: '1' }, { gpc: true }, { consent: false }, { choice: null }, { choice: 'no' as const },
     { origin: 'https://www.bulktechstack.com' },
     { origin: 'https://bulktechstack.com.example.org', webdriver: true },
     { origin: 'http://bulktechstack.com' },
@@ -89,6 +92,40 @@ describe('anonymous site measurement', () => {
     helper.recordExport();
     expect(requests).toEqual([]);
     expect(scripts).toEqual([]);
+  });
+
+  it('counts only the current page on opt-in and drops pending activity on withdrawal', async () => {
+    const options = { choice: null as 'yes' | 'no' | null };
+    const { helper, win, requests, scripts } = await setup(options);
+    helper.pageView('/');
+    helper.recordExport();
+    expect([requests.length, scripts.length]).toEqual([0, 0]);
+    const choose = (choice: 'yes' | 'no') => {
+      options.choice = choice;
+      win.dispatchEvent(new Event('bts:analytics-choice'));
+    };
+    choose('yes');
+    helper.beginScan(new AbortController().signal)('ok');
+    choose('no');
+    helper.recordExport();
+    choose('yes');
+    helper.jobNext('leave');
+    expect(requests.map(r => r.name)).toEqual(['page_view', 'task_start', 'task_complete']);
+    expect(scripts).toHaveLength(1);
+  });
+
+  it('does not attach an in-flight scan to a new consent period', async () => {
+    const { helper, requests, win } = await setup();
+    helper.pageView('/');
+    const finish = helper.beginScan(new AbortController().signal);
+    for (const detail of [false, true]) {
+      win.dispatchEvent(Object.assign(new Event('shipsite:analytics-consent'), { detail }));
+    }
+    finish('ok');
+    helper.jobNext('leave');
+    helper.beginScan(new AbortController().signal)('ok');
+    expect(requests.map(r => r.name)).toEqual(['page_view', 'task_start', 'task_start', 'task_complete']);
+    expect(requests[2].props).toEqual({});
   });
 
   it('respects denial before navigation and withdrawal before actions', async () => {
@@ -134,7 +171,7 @@ describe('anonymous site measurement', () => {
 
   it('limits entrance data to approved campaign labels, never scan inputs, referrers or raw URLs', async () => {
     vi.stubEnv('VITE_SHIPSITE_PLACEMENT_CODES', 'hero_card');
-    const { helper, requests, win } = await setup({
+    const { helper, requests, win, scripts } = await setup({
       referrer: 'https://outside.example/private?person=alice',
       search: '?scan=private.example&utm_source=chatgpt.com&utm_medium=social&utm_campaign=launch-2026&utm_content=hero_card&sid=bad',
       version: 'ver_abc',
@@ -145,8 +182,10 @@ describe('anonymous site measurement', () => {
       utm_campaign: 'launch-2026', utm_content: 'hero_card', site_version_id: 'ver_abc' });
     expect(requests[1].props).toEqual({ site_version_id: 'ver_abc' });
     expect(JSON.stringify(requests)).not.toMatch(/private|alice|outside|scan=|https:|bad/);
-    expect(JSON.stringify(win.plausible.mock.calls)).not.toContain('ver_abc');
-    expect(JSON.stringify(win.gtag.mock.calls)).not.toContain('ver_abc');
+    expect(scripts).toHaveLength(0);
+    expect(win.plausible).not.toHaveBeenCalled();
+    expect(win.gtag).not.toHaveBeenCalled();
+    expect(win.clarity).not.toHaveBeenCalled();
   });
 
   it.each([

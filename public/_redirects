@@ -1,0 +1,21 @@
+# Keep legacy entry points (notably the billing return) while serving real 404s.
+/csv-studio /csv-tech-stack-checker/ 302
+/csv-studio/ /csv-tech-stack-checker/ 302
+/alternatives /compare/ 301
+/alternatives/ /compare/ 301
+/vs-builtwith /builtwith-alternative/ 301
+/vs-builtwith/ /builtwith-alternative/ 301
+/vs-wappalyzer /wappalyzer-alternative/ 301
+/vs-wappalyzer/ /wappalyzer-alternative/ 301
+/runsonwhat-alternative /vs-runsonwhat/ 301
+/runsonwhat-alternative/ /vs-runsonwhat/ 301
+/methodology /about/ 301
+/methodology/ /about/ 301
+/support /contact/ 301
+/support/ /contact/ 301
+/security /privacy/ 301
+/security/ /privacy/ 301
+/refund /refunds/ 301
+/refund/ /refunds/ 301
+/vendors /#signals 301
+/vendors/ /#signals 301

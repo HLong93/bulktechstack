@@ -65,7 +65,7 @@ function flagged(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-function isProbe(headers: Headers, body: ObjectValue, props: ObjectValue): boolean {
+export function isProbe(headers: Headers, body: ObjectValue, props: ObjectValue): boolean {
   if (headers.has('x-shipsite-probe') || headers.has('x-shipsite-qa-visit')) return true;
   if (/HeadlessChrome|Playwright|Puppeteer|Selenium|WebDriver|PhantomJS|Lighthouse|curl\/|wget\//i.test(headers.get('user-agent') ?? '')) return true;
   return ['probe', 'automation', 'automated', 'webdriver', 'is_automated', 'isAutomation', 'headless'].some(
@@ -135,16 +135,16 @@ function cleanProps(name: string, input: ObjectValue, probe: boolean, env: Event
   return props;
 }
 
-async function readBody(request: Request): Promise<unknown> {
+export async function readBody(request: Request, limit = maxBytes): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const bytes = new Uint8Array(maxBytes);
+  const bytes = new Uint8Array(limit);
   let size = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (size + value.byteLength > maxBytes) {
+      if (size + value.byteLength > limit) {
         await reader.cancel();
         return undefined;
       }
@@ -161,7 +161,7 @@ async function readBody(request: Request): Promise<unknown> {
 const counters = new Map<string, number>();
 let minute = -1;
 let salt = '';
-async function withinLimit(headers: Headers): Promise<boolean> {
+export async function withinLimit(headers: Headers): Promise<boolean> {
   const now = Math.floor(Date.now() / 60000);
   if (minute !== now) {
     minute = now;

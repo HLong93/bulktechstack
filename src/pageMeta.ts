@@ -44,7 +44,7 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/vs-runsonwhat/':
     'Compare BulkTechStack vs RunsOnWhat: bulk CRM CSV enrichment, 134 MIT-clean rules, RFC 7208 SPF audits, ICP scoring, and Clay/Claude export.',
   '/pricing/':
-    'Free live DNS Observatory in your browser today with transparent planned territory tiers and zero server storage.',
+    'Scan up to 10 unique domains per batch for free, or pay $29 once for five CSV Pack batches of up to 250 each. No subscription or auto-renewal.',
   '/about/':
     'RFC 8484 hedged DoH transport, CAA PKI resolution, opt-in subdomain CNAME probes, RFC 7208 SPF audits, and 2-check anti-flake watchlist.',
   '/contact/': 'Reach the BulkTechStack team for DNS signal reports, CSV workflow questions, or launch notices.',
