@@ -14,6 +14,7 @@ import {
   useState,
 } from 'react';
 import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
+import { normalizeRoutePath } from './normalizeRoutePath';
 import { TopBar } from './components/TopBar';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
@@ -123,62 +124,6 @@ function scrollToId(elementId: string) {
   if (el) {
     el.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' });
   }
-}
-
-function normalizeRoutePath(rawPath: string): { path: CanonicalPath; hash: string; search: string } {
-  const hashIdx = rawPath.indexOf('#');
-  const withoutHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
-  const hash = hashIdx >= 0 ? rawPath.slice(hashIdx) : '';
-
-  const qIdx = withoutHash.indexOf('?');
-  const pathPart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
-  const search = qIdx >= 0 ? withoutHash.slice(qIdx) : '';
-
-  const clean = pathPart.toLowerCase().replace(/\/+$/, '') || '/';
-
-  if (clean === '/') {
-    return { path: '/', hash, search };
-  }
-  if (clean === '/csv-tech-stack-checker' || clean === '/csv-studio') {
-    return { path: '/csv-tech-stack-checker/', hash, search };
-  }
-  if (clean === '/compare' || clean === '/alternatives') {
-    return { path: '/compare/', hash, search };
-  }
-  if (clean === '/builtwith-alternative' || clean === '/vs-builtwith') {
-    return { path: '/builtwith-alternative/', hash, search };
-  }
-  if (clean === '/wappalyzer-alternative' || clean === '/vs-wappalyzer') {
-    return { path: '/wappalyzer-alternative/', hash, search };
-  }
-  if (clean === '/vs-runsonwhat' || clean === '/runsonwhat-alternative') {
-    return { path: '/vs-runsonwhat/', hash, search };
-  }
-  if (clean === '/pricing') {
-    return { path: '/pricing/', hash, search };
-  }
-  if (clean === '/about' || clean === '/methodology') {
-    return { path: '/about/', hash, search };
-  }
-  if (clean === '/contact' || clean === '/support') {
-    return { path: '/contact/', hash, search };
-  }
-  if (clean === '/privacy' || clean === '/security') {
-    return { path: '/privacy/', hash, search };
-  }
-  if (clean === '/terms') {
-    return { path: '/terms/', hash, search };
-  }
-  if (clean === '/refunds' || clean === '/refund') {
-    return { path: '/refunds/', hash, search };
-  }
-  if (clean === '/cookies') {
-    return { path: '/cookies/', hash, search };
-  }
-  if (clean === '/vendors') {
-    return { path: '/', hash: '#signals', search };
-  }
-  return { path: '/404', hash, search };
 }
 
 function readInitialTheme(): ThemeMode {

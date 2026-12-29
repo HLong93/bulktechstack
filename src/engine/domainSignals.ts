@@ -680,6 +680,7 @@ async function executeSingleDohAttempt(
     const params = new URLSearchParams({ name: qname, type: qtype });
     const response = await fetch(`${endpoint.url}?${params.toString()}`, {
       headers: { Accept: 'application/dns-json' },
+      cache: 'no-store',
       redirect: 'error',
       credentials: 'omit',
       referrerPolicy: 'no-referrer',

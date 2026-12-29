@@ -1,24 +1,94 @@
 import { googleGateway } from '../analytics/gateway.mjs';
 import { payment } from '../billing/payment.mjs';
+import { normalizeRoutePath } from '../src/normalizeRoutePath';
 import { handleSiteEvent, type EventEnv } from './siteEvents';
 
 interface Env extends EventEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
+const noStore = { 'Cache-Control': 'private, no-store' };
+const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/favicon.svg', '/clarity-consent.js']);
+const fingerprinted = /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/;
+
+function canShare(request: Request, url: URL, headers: Headers): boolean {
+  if (url.search || request.headers.has('Cookie') || request.headers.has('Authorization') ||
+      headers.has('Set-Cookie')) return false;
+  // Only compression may vary on a public build artifact. Never loosen an
+  // origin restriction, including one addressed only to a CDN.
+  const vary = headers.get('Vary');
+  if (vary && vary.trim().toLowerCase() !== 'accept-encoding') return false;
+  return !['Cache-Control', 'CDN-Cache-Control', 'Cloudflare-CDN-Cache-Control']
+    .some(name => /\b(private|no-store)\b/i.test(headers.get(name) ?? ''));
+}
+
+async function serveStatic(request: Request, env: Env, url: URL): Promise<Response> {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return new Response(null, { status: 405, headers: { ...noStore, Allow: 'GET, HEAD' } });
+  }
+
+  const { pathname } = url;
+  const directory = pathname.replace(/\/index\.html$/, '/');
+  const route = normalizeRoutePath(directory);
+  // Only actual build directories have an index.html, not legacy aliases.
+  const page = route.path !== '/404' && (directory === pathname || directory === route.path);
+  if (page && route.path !== pathname) {
+    return new Response(null, {
+      status: 308, headers: { ...noStore, Location: route.path + url.search + route.hash },
+    });
+  }
+
+  // Keep Assets' HTML redirects (including /404.html → /404 → 200) out of
+  // the document router. Static files still resolve through the build manifest.
+  const file = /\.[^/]+$/.test(pathname) && !/\.html?$/i.test(pathname);
+  let asset = page || file ? await env.ASSETS.fetch(request) : null;
+  if (page && asset?.status === 404) {
+    // A missing build artifact is a temporary outage, not a deleted canonical URL.
+    return new Response(null, { status: 503, headers: { ...noStore, 'Retry-After': '60' } });
+  }
+
+  // A validator matching the 404 document can turn a file miss into a 304.
+  // Read the clean error page without forwarding query, cookies or validators.
+  let status = asset?.status ?? 404;
+  const html = /^text\/html\b/i.test(asset?.headers.get('Content-Type') ?? '');
+  if (!asset || (!page && (asset.headers.has('Location') || (html && (status === 200 || status === 304))))) {
+    asset = await env.ASSETS.fetch(new Request(new URL('/404', url), { method: request.method }));
+    status = 404;
+  }
+  const headers = new Headers(asset.headers);
+  headers.set('Cache-Control', noStore['Cache-Control']);
+  headers.delete('Cloudflare-CDN-Cache-Control');
+  headers.delete('CDN-Cache-Control');
+  if (status === 404) {
+    headers.set('X-Robots-Tag', 'noindex, follow');
+    headers.delete('ETag');
+    headers.delete('Last-Modified');
+  } else if ((status === 200 || status === 304) && canShare(request, url, asset.headers)) {
+    if (fingerprinted.test(pathname)) {
+      headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if ((page && html) || publicFiles.has(pathname)) {
+      headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
+      headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=300');
+    }
+  }
+  return new Response(request.method === 'HEAD' ? null : asset.body, { status, headers });
+}
+
 export default {
   async fetch(request: Request, env: Env): Promise<Response> {
-    if (new URL(request.url).pathname.startsWith('/metrics/')) return googleGateway(request);
-    if (new URL(request.url).pathname.startsWith('/api/pay/')) return payment(request, env);
-    if (new URL(request.url).pathname !== '/api/_site/events') {
-      return env.ASSETS.fetch(request);
+    const url = new URL(request.url);
+    const { pathname } = url;
+    if (pathname.startsWith('/metrics/')) return googleGateway(request);
+    if (/^\/api\/pay\/[^/]+\/*$/.test(pathname)) return payment(request, env);
+    if (pathname === '/api/_site/events') {
+      if (request.method !== 'POST') {
+        return new Response(null, { status: 405, headers: { ...noStore, Allow: 'POST' } });
+      }
+      return handleSiteEvent(request, env);
     }
-    if (request.method !== 'POST') {
-      return new Response(null, {
-        status: 405,
-        headers: { Allow: 'POST', 'Cache-Control': 'no-store' },
-      });
+    if (pathname === '/api' || pathname.startsWith('/api/')) {
+      return Response.json({ error: 'NOT_FOUND' }, { status: 404, headers: noStore });
     }
-    return handleSiteEvent(request, env);
+    return serveStatic(request, env, url);
   },
 };
