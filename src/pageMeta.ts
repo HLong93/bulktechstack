@@ -1,3 +1,7 @@
+import type { languages } from './landing/languages';
+
+export const SCANNER_HEADLINE = 'Catch the stack browser extensions miss.';
+
 export type CanonicalPath =
   | '/'
   | '/csv-tech-stack-checker/'
@@ -55,6 +59,19 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/404': 'The requested BulkTechStack observatory route does not exist.',
 };
 
-export function canonicalUrl(path: CanonicalPath): string {
+// Preserve the scanner's existing entry points when serving files instead of an SPA fallback.
+export const aliases = new Map<string, CanonicalPath>([
+  ['/csv-studio/', '/csv-tech-stack-checker/'], ['/alternatives/', '/compare/'],
+  ['/vs-builtwith/', '/builtwith-alternative/'], ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
+  ['/runsonwhat-alternative/', '/vs-runsonwhat/'], ['/methodology/', '/about/'],
+  ['/support/', '/contact/'], ['/security/', '/privacy/'], ['/refund/', '/refunds/'],
+  ['/vendors/', '/'],
+]);
+
+export function isCanonicalPath(path: string): path is CanonicalPath {
+  return Object.hasOwn(PAGE_TITLES, path);
+}
+
+export function canonicalUrl(path: CanonicalPath | typeof languages[number]['path']): string {
   return 'https://bulktechstack.com' + path;
 }

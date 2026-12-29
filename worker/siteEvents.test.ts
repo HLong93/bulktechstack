@@ -63,12 +63,12 @@ describe('event schema and Worker routing', () => {
     expect(migration).not.toMatch(/\b(?:DELETE|DROP|ALTER|UPDATE|INSERT|TRIGGER|site_settings)\b/i);
   });
 
-  it('keeps the deployment target, scoped Worker-first routing, SPA and dedicated DB', () => {
+  it('keeps the deployment target, scoped Worker-first routing, real 404s and dedicated DB', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     for (const line of [
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
-      'not_found_handling = "single-page-application"',
+      'not_found_handling = "404-page"',
       'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
@@ -116,6 +116,13 @@ describe('anonymous event ingestion', () => {
     expect(JSON.parse(row.props)).toEqual({ entrance: true, probe: 1, site_version_id,
       referrer: 'chatgpt.com', utm_source: 'chatgpt.com', utm_medium: 'social',
       utm_campaign: 'launch', utm_content: 'ss_home_hero' });
+  });
+
+  it('records only the new language roots, not arbitrary subpaths or query strings', async () => {
+    for (const path of ['/fr/', '/ja/', '/pt/', '/fr/nonexistent']) {
+      expect((await post({ ...event, path: `${path}?scan=private.example` })).status).toBe(204);
+    }
+    expect(rows().map((row: { path: string }) => row.path)).toEqual(['/fr/', '/ja/', '/pt/', '/404']);
   });
 
   it('discards invalid versions, unverified placements, URLs, query data and unknown paths', async () => {

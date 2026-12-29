@@ -1,4 +1,6 @@
-import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { aliases, canonicalUrl, isCanonicalPath, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { alternates } from './landing/languages';
+import { LanguageBar } from './landing/LanguageBar';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -136,49 +138,9 @@ function normalizeRoutePath(rawPath: string): { path: CanonicalPath; hash: strin
 
   const clean = pathPart.toLowerCase().replace(/\/+$/, '') || '/';
 
-  if (clean === '/') {
-    return { path: '/', hash, search };
-  }
-  if (clean === '/csv-tech-stack-checker' || clean === '/csv-studio') {
-    return { path: '/csv-tech-stack-checker/', hash, search };
-  }
-  if (clean === '/compare' || clean === '/alternatives') {
-    return { path: '/compare/', hash, search };
-  }
-  if (clean === '/builtwith-alternative' || clean === '/vs-builtwith') {
-    return { path: '/builtwith-alternative/', hash, search };
-  }
-  if (clean === '/wappalyzer-alternative' || clean === '/vs-wappalyzer') {
-    return { path: '/wappalyzer-alternative/', hash, search };
-  }
-  if (clean === '/vs-runsonwhat' || clean === '/runsonwhat-alternative') {
-    return { path: '/vs-runsonwhat/', hash, search };
-  }
-  if (clean === '/pricing') {
-    return { path: '/pricing/', hash, search };
-  }
-  if (clean === '/about' || clean === '/methodology') {
-    return { path: '/about/', hash, search };
-  }
-  if (clean === '/contact' || clean === '/support') {
-    return { path: '/contact/', hash, search };
-  }
-  if (clean === '/privacy' || clean === '/security') {
-    return { path: '/privacy/', hash, search };
-  }
-  if (clean === '/terms') {
-    return { path: '/terms/', hash, search };
-  }
-  if (clean === '/refunds' || clean === '/refund') {
-    return { path: '/refunds/', hash, search };
-  }
-  if (clean === '/cookies') {
-    return { path: '/cookies/', hash, search };
-  }
-  if (clean === '/vendors') {
-    return { path: '/', hash: '#signals', search };
-  }
-  return { path: '/404', hash, search };
+  const candidate = clean === '/' ? '/' : `${clean}/`;
+  const path = aliases.get(candidate) ?? (isCanonicalPath(candidate) ? candidate : '/404');
+  return { path, hash: clean === '/vendors' ? '#signals' : hash, search };
 }
 
 function readInitialTheme(): ThemeMode {
@@ -390,9 +352,30 @@ export default function App() {
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[property="og:title"], meta[name="twitter:title"]',
     )) tag.content = title;
+    // Only the scanner has translated counterparts. Keep SPA navigation reciprocal too.
+    document.querySelectorAll('link[rel="alternate"][hreflang]').forEach(tag => tag.remove());
+    if (route.path === '/') {
+      for (const { lang, path } of alternates) {
+        const alternate = document.createElement('link');
+        alternate.rel = 'alternate';
+        alternate.hreflang = lang;
+        alternate.href = canonicalUrl(path);
+        document.head.appendChild(alternate);
+      }
+    }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (route.path === '/404') link?.remove();
-    else {
+    const noindex = document.querySelector('meta[data-route-404]');
+    if (route.path === '/404') {
+      link?.remove();
+      if (!noindex) {
+        const robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex';
+        robots.setAttribute('data-route-404', '');
+        document.head.appendChild(robots);
+      }
+    } else {
+      noindex?.remove();
       const canonical = link ?? document.createElement('link');
       canonical.rel = 'canonical';
       canonical.href = canonicalUrl(route.path);
@@ -1463,6 +1446,7 @@ export default function App() {
         resolverStatus={resolverTelemetry.status}
       />
 
+      {route.path === '/' && <LanguageBar current="en" />}
       <main id="main-content" className="bts-main">
         {(route.path === '/' || route.path === '/csv-tech-stack-checker/' || route.path === '/pricing/') &&
           (billing.grants.includes('csv') || billing.returning || debit || billing.receiptStatus === 'unknown' ||

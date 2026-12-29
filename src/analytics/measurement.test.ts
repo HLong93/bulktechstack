@@ -125,6 +125,16 @@ describe('anonymous site measurement', () => {
     expect(probe.win.gtag).not.toHaveBeenCalled();
   });
 
+  it('counts each language root but not unknown subpaths or query values', async () => {
+    const { helper, requests } = await setup({ webdriver: true });
+    for (const path of ['/fr/', '/ja/', '/pt/']) {
+      helper.pageView(path);
+      helper.pageView(path + 'nonexistent');
+      helper.pageView(path + '?scan=private.example');
+    }
+    expect(requests.map(r => r.path)).toEqual(['/fr/', '/ja/', '/pt/']);
+  });
+
   it('marks production automation and rejects arbitrary path and version values', async () => {
     const { helper, requests } = await setup({ webdriver: true, version: 'https://private.example/?id=123' });
     helper.pageView('/private@example.org');

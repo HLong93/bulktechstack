@@ -1,4 +1,5 @@
 /// <reference types="vite/client" />
+import { languages } from '../landing/languages';
 
 const analyticsTags = {
   plausible: {
@@ -10,7 +11,7 @@ const analyticsTags = {
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
 const PAGES = new Set([
-  '/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/',
+  ...languages.map(item => item.path), '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/',
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/',
   '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/404',
 ]);

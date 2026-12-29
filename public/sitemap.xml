@@ -1,6 +1,9 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
   <url><loc>https://bulktechstack.com/</loc></url>
+  <url><loc>https://bulktechstack.com/fr/</loc></url>
+  <url><loc>https://bulktechstack.com/ja/</loc></url>
+  <url><loc>https://bulktechstack.com/pt/</loc></url>
   <url><loc>https://bulktechstack.com/csv-tech-stack-checker/</loc></url>
   <url><loc>https://bulktechstack.com/compare/</loc></url>
   <url><loc>https://bulktechstack.com/builtwith-alternative/</loc></url>
