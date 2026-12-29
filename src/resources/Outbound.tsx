@@ -16,6 +16,12 @@ const questions = [
 ];
 
 export function Outbound() {
+  const schema = {
+    '@context': 'https://schema.org', '@type': 'FAQPage',
+    mainEntity: questions.map(([name, text]) => ({
+      '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text },
+    })),
+  };
   return <>
     <div className="resource-split prospect-intro">
       <div>
@@ -48,6 +54,7 @@ export function Outbound() {
       {questions.map(([question, answer]) => <details key={question} className="resource-question">
         <summary>{question}<ChevronDown size={18} aria-hidden="true" /></summary><p>{answer}</p>
       </details>)}
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replaceAll('<', '\\u003c') }} />
       <div className="resource-actions"><a href="/csv-tech-stack-checker/" className="bts-btn bts-btn-primary">Open CSV Studio</a><a href="/help/#csv-format">Check the CSV format</a></div>
     </section>
   </>;

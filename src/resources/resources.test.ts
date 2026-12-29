@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs';
+import { renderToStaticMarkup } from 'react-dom/server';
 import { describe, expect, it } from 'vitest';
 import { formatPurchaseDate, formatReceiptTotal } from './expenseFormat';
 import { indexArticle } from './helpSearch';
@@ -48,6 +49,7 @@ describe('source HTML, before any client script runs', () => {
       expect(sitemap.split(`<loc>${url}</loc>`)).toHaveLength(2);
       expect(shell).toContain(`<link rel="canonical" href="${url}"`);
       expect(shell).toContain('<!-- resource-page -->');
+      expect(shell).not.toContain('FAQPage');
       if (path === '/invoice/') {
         expect(shell.match(/<script\b/g)).toHaveLength(1);
         expect(shell).toContain('src="/src/resources/invoice.ts"');
@@ -63,9 +65,29 @@ describe('source HTML, before any client script runs', () => {
       expect(html.match(/<main\b/g)).toHaveLength(1);
       expect(html.match(/<h1\b/g)).toHaveLength(1);
     }
-    expect(renderResource('/for-outbound-sdrs/').match(/<details\b/g)).toHaveLength(4);
-    expect(renderResource('/invoice/')).not.toMatch(/<input[^>]+\sname=/i);
     expect(() => renderResource('/help/unknown/')).toThrow();
+  });
+  it('marks up exactly the four visible SDR questions and answers in order', () => {
+    const html = renderResource('/for-outbound-sdrs/');
+    const details = Array.from(html.matchAll(/<details\b[^>]*>(.*?)<\/details>/gs), match => match[1]);
+    expect(details).toHaveLength(4);
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+    expect(scripts).toHaveLength(1);
+    const schema = JSON.parse(scripts[0][1]);
+    expect(schema).toMatchObject({ '@context': 'https://schema.org', '@type': 'FAQPage' });
+    expect(schema.mainEntity).toHaveLength(details.length);
+    for (const [index, entry] of details.entries()) {
+      const item = schema.mainEntity[index];
+      expect(item).toMatchObject({ '@type': 'Question', acceptedAnswer: { '@type': 'Answer' } });
+      const summary = entry.match(/<summary>(.*?)<\/summary>/s)?.[1].replace(/<[^>]+>/g, '');
+      expect(summary).toBe(renderToStaticMarkup(item.name));
+      expect(entry.match(/<p>(.*?)<\/p>/s)?.[1]).toBe(renderToStaticMarkup(item.acceptedAnswer.text));
+    }
+  });
+  it('keeps the expense form free of FAQ markup and named inputs', () => {
+    const html = renderResource('/invoice/');
+    expect(html).not.toMatch(/<details\b|FAQPage/);
+    expect(html).not.toMatch(/<input[^>]+\sname=/i);
   });
   it('provides an addressable answer for each of the ten FAQPage entries', () => {
     const html = renderResource('/help/');
