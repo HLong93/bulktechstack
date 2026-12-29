@@ -1,6 +1,59 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
+import { renderResource, resources } from './src/resources/staticPages';
+
+// Preserve the SPA's legacy entry points (including the checkout return URL) without
+// serving index.html with status 200 for arbitrary, unknown navigation requests.
+const aliases = new Map([
+  ['/csv-studio', '/csv-tech-stack-checker/'], ['/alternatives', '/compare/'],
+  ['/vs-builtwith', '/builtwith-alternative/'], ['/vs-wappalyzer', '/wappalyzer-alternative/'],
+  ['/runsonwhat-alternative', '/vs-runsonwhat/'], ['/methodology', '/about/'],
+  ['/support', '/contact/'], ['/security', '/privacy/'], ['/refund', '/refunds/'], ['/vendors', '/#signals'],
+]);
+
+// Vite does not process Cloudflare's _redirects. Mirror the allowlist in dev and preview.
+function knownRoutes(preview: boolean): Connect.NextHandleFunction {
+  return (req, res, next) => {
+    const [pathname, ...query] = (req.url ?? '').split('?');
+    const path = pathname.replace(/\/$/, '');
+    const alias = aliases.get(path);
+    if (alias) {
+      const [target, fragment] = alias.split('#');
+      const location = target + (query.length ? '?' + query.join('?') : '') + (fragment ? '#' + fragment : '');
+      res.writeHead(302, { Location: location }).end();
+      return;
+    }
+    const canonical = `${path}/`;
+    if (resources.some(resource => resource.path === canonical)) req.url = canonical + 'index.html';
+    else if (path && Object.hasOwn(PAGE_TITLES, canonical)) req.url = preview ? canonical + 'index.html' : '/index.html';
+    next();
+  };
+}
+
+function staticRoutes(): Plugin {
+  return {
+    name: 'static-routes',
+    transformIndexHtml: {
+      order: 'pre',
+      handler(html, context) {
+        if (!html.includes('<!-- resource-page -->')) return html;
+        const path = context.path.replace(/index\.html$/, '');
+        return html.replace('<!-- resource-page -->', () => renderResource(path));
+      },
+    },
+    configureServer(server) {
+      server.middlewares.use(knownRoutes(false));
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(knownRoutes(true));
+    },
+    generateBundle() {
+      const redirects = [...aliases].map(([from, to]) => `${from} ${to} 302\n${from}/ ${to} 302`);
+      this.emitFile({ type: 'asset', fileName: '_redirects', source: redirects.join('\n') + '\n' });
+    },
+  };
+}
 
 function routeMetadata(): Plugin {
   return {
@@ -43,7 +96,8 @@ function routeMetadata(): Plugin {
 }
 
 export default defineConfig({
-  plugins: [react(), routeMetadata()],
+  appType: 'mpa',
+  plugins: [react(), staticRoutes(), routeMetadata()],
   server: {
     port: 5173,
     strictPort: false,
@@ -53,6 +107,7 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2022',
     rollupOptions: {
+      input: ['index.html', ...resources.map(({ path }) => path.slice(1) + 'index.html')],
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {

@@ -63,18 +63,30 @@ describe('event schema and Worker routing', () => {
     expect(migration).not.toMatch(/\b(?:DELETE|DROP|ALTER|UPDATE|INSERT|TRIGGER|site_settings)\b/i);
   });
 
-  it('keeps the deployment target, scoped Worker-first routing, SPA and dedicated DB', () => {
+  it('keeps the deployment target, scoped Worker-first routing, real 404s and dedicated DB', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     for (const line of [
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
-      'not_found_handling = "single-page-application"',
+      'not_found_handling = "404-page"',
       'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
     expect(config.match(/\[\[d1_databases\]\]/g)).toHaveLength(1);
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
+  });
+
+  it('passes through missing document status without rewriting to the scanner', async () => {
+    const env = makeEnv();
+    const html = readFileSync(new URL('../public/404.html', import.meta.url), 'utf8');
+    const missing = new Response(html, { status: 404 });
+    env.ASSETS.fetch.mockResolvedValueOnce(missing);
+    const request = new Request(production + '/help/not-a-route/', { headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('noindex');
+    expect(env.ASSETS.fetch).toHaveBeenCalledExactlyOnceWith(request);
   });
 
   it('handles the analytics path before the SPA and suppresses traffic on opt-out', async () => {
