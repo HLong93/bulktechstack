@@ -3,6 +3,7 @@ import {useSyncExternalStore} from 'react'
 
 type Receipt = 'pending' | 'confirmed' | 'unknown' | 'expired' | 'refunded'
 type Plan = {
+  account?: {label:string} | null
   products: string[]
   grants: string[]
   access: string[]
