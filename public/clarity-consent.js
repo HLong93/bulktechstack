@@ -8,7 +8,10 @@
     window.__SHIPSITE_ANALYTICS_CONSENT__ === false || window.__shipsiteAnalyticsConsent === false;
   if (blocked() || window.clarity || !tag) return;
   let active = false;
-  const id = tag.dataset.ga4;
+  // The template is inert. Read its stream ID and load the tag only through
+  // our first-party gateway after consent. Older cached pages use data-ga4.
+  const source = document.getElementById('analytics-google-tag')?.content?.querySelector('script[src]');
+  const id = source ? new URL(source.src).searchParams.get('id') : tag.dataset.ga4;
   function enableGoogle() {
     if (!/^G-[0-9A-Z]{10}$/.test(id) || window.gtag) return;
     const layer = window.dataLayer ||= [];
