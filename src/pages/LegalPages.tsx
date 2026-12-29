@@ -51,7 +51,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'What we do not collect',
         paragraphs: [
-          'We do not sell personal data or keep copies of your CSV files or exported briefs. With your permission on eligible public pages, Microsoft Clarity can collect interactions such as clicks and scrolling for heatmaps and session replay. Decline optional analytics to keep Clarity off. Waffo processes payments. We store order references, payment status and credit use. A secure cookie identifies your purchase in this browser.',
+          'We do not sell personal data or keep copies of your CSV files or exported briefs. With your permission on eligible public pages, Google Analytics counts visits and tool use. Microsoft Clarity can record masked interactions for heatmaps and session replay. Decline optional analytics to keep both off. Waffo processes payments. We store order references, payment status and credit use. A secure cookie identifies your purchase in this browser.',
         ],
       },
       {
@@ -147,13 +147,13 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
   },
   cookies: {
     title: 'Cookie Notice',
-    summary: 'How we use essential storage and optional Microsoft Clarity analytics.',
+    summary: 'How we use essential storage and optional Google Analytics and Microsoft Clarity cookies.',
     updated: 'Updated Dec 2026',
     sections: [
       {
         heading: 'Optional analytics and session replay',
         paragraphs: [
-          'If you allow optional analytics, Microsoft Clarity may set cookies and record interactions on eligible public pages for heatmaps and session replay. We store your choice locally. You may decline without losing functionality. Clear site preferences to choose again.',
+          'If you allow optional analytics, Google Analytics and Microsoft Clarity may set cookies. Google Analytics counts visits and tool use. Clarity records masked interactions on eligible pages for heatmaps and session replay. We store your choice locally. You may decline without losing functionality. Use Analytics settings at the bottom of the page to change your choice.',
         ],
       },
       {
