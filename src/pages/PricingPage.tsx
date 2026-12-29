@@ -130,7 +130,7 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
 const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'How does CSV Pack billing work?',
-    a: 'The CSV Pack is a one-time $29 purchase for five batches. Use the same browser after payment and keep your receipt. Clearing cookies may remove automatic access. Subscription plans are not yet available.',
+    a: 'The CSV Pack is a one-time $29 purchase for five batches. Sign in with Google before payment. Use the same Google account to restore your credits. Subscription plans are not yet available.',
   },
   {
     q: 'Do CSV Pack credits expire?',
@@ -263,7 +263,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               <p className="bts-page-lead">
                 Run all <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks free in
                 your browser today. Paid batch packs and territory tiers expand throughput without
-                changing the local privacy boundary.
+                changing the local privacy boundary. <a href="/api/pay/account" style={{color:"inherit",textDecoration:"underline"}}>Google account · Restore purchases</a>
               </p>
             </div>
 

@@ -113,24 +113,7 @@ export async function checkout(sku: string, saveDraft?: () => void) {
     if (!navigator.cookieEnabled) throw Error('cookies')
     sessionStorage.removeItem(receiptKey)
     saveDraft?.()
-    message = 'Checkout could not open. Check your access before trying again.'
-    const r = await fetch('/api/pay/checkout', {
-      method:'POST', headers:{'Content-Type':'application/json'}, body:JSON.stringify({sku}),
-      signal: AbortSignal.timeout(25000),
-    })
-    if (r.status === 409) message = 'Your access has changed. Check your purchases before continuing.'
-    if (!r.ok) throw Error('unavailable')
-    const {redirect, ref} = await r.json()
-    const target = new URL(redirect)
-    if (target.origin !== 'https://pancake.waffo.ai' || !/^[a-f0-9-]{36}$/.test(ref)) throw Error('invalid')
-    // Confirm that the browser actually retained the HttpOnly purchase cookie before leaving the site.
-    const check = await requestPlan(ref)
-    if (check.receiptStatus !== 'pending') {
-      message = 'Allow first-party cookies in this browser so your purchase can be restored.'
-      throw Error('not linked')
-    }
-    sessionStorage.setItem(receiptKey, ref)
-    window.location.assign(target.href)
+    window.location.assign('/api/pay/account?sku='+encodeURIComponent(sku))
   } catch {
     update({opening:false})
     refreshBilling()
