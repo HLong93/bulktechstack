@@ -7,6 +7,7 @@ import { faq, heading, intro, schema } from '../decoderContent';
 import { decoderDomain, exampleChecks, EXAMPLES, lookupDomain, SOURCES, type Check } from '../engine/decoderLookup';
 import { decodeDns, displayRecord, exportReport, GROUPS, type Evidence, type Report } from '../engine/dnsDecoder';
 import { VERIFIED_SNAPSHOT_CAPTURED_UTC } from '../engine/verifiedSnapshot';
+import { inspectRecord, restoreRecordFocus } from './decoderFocus';
 
 type Copy = (text: string) => Promise<boolean>;
 type Format = 'Markdown' | 'JSON';
@@ -61,7 +62,11 @@ function CopyActions({ report, copy }: { report: Report; copy: Copy }) {
 function RecordRow({ record }: { record: Evidence }) {
   const [reveal, setReveal] = useState(false);
   const masked = displayRecord(record);
-  return <details id={record.id} className="dec-raw" onToggle={e => { if (!e.currentTarget.open) setReveal(false); }}>
+  return <details id={record.id} className="dec-raw" onToggle={e => {
+    if (e.currentTarget.open) return;
+    setReveal(false);
+    restoreRecordFocus(e.currentTarget);
+  }}>
     <summary><strong>{record.id}</strong> · {record.kind} · {record.owner} <span>{record.type} / Show raw record</span></summary>
     <div>{record.resolver} · {utc(record.observedAt)}{record.ttl !== null && ` · TTL ${record.ttl}s`}</div>
     <pre>{reveal ? record.raw : masked}</pre>
@@ -72,12 +77,6 @@ function RecordRow({ record }: { record: Evidence }) {
 }
 
 function EvidenceGroups({ report }: { report: Report }) {
-  function inspect(id: string) {
-    const row = document.getElementById(id) as HTMLDetailsElement;
-    row.open = true;
-    row.querySelector('summary')?.focus({ preventScroll: true });
-    row.scrollIntoView({ block: 'start' });
-  }
   return <>
     <div className="dec-grid">
       {GROUPS.map((group, i) => {
@@ -85,7 +84,10 @@ function EvidenceGroups({ report }: { report: Report }) {
         const rows = report.findings.filter(f => f.group === group);
         const findings = rows.map((f, j) => <div className="dec-finding" key={j}>
           <div><strong>{f.rule}</strong> <code>{f.matchedText}</code><p>{f.meaning}</p></div>
-          {f.recordIds.map(id => <button className="bts-btn dec-ref" key={id} aria-label={`Show record ${id}`} onClick={() => inspect(id)}>{id}</button>)}
+          {f.recordIds.map(id => <button className="bts-btn dec-ref" key={id} aria-label={`Show record ${id}`} aria-controls={id} onClick={e => {
+            const row = document.getElementById(id);
+            if (row instanceof HTMLDetailsElement) inspectRecord(row, e.currentTarget);
+          }}>{id}</button>)}
         </div>);
         return <section key={group} className="dec-group">
           <h3><Icon size={17} />{group} <span>{rows.length}</span></h3>
