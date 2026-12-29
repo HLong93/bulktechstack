@@ -3,6 +3,7 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
+import { LANDING_HEADINGS } from '../pageMeta';
 
 export interface PricingPageProps {
   onNavigate: (path: string) => void;
@@ -259,7 +260,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
         <div className="bts-container-wide">
           <div className="pricing-head-row">
             <div>
-              <h1 className="bts-page-title">Free in your browser. Paid at territory scale.</h1>
+              <h1 className="bts-page-title">{LANDING_HEADINGS['/pricing/']}</h1>
               <p className="bts-page-lead">
                 Run all <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks free in
                 your browser today. Paid batch packs and territory tiers expand throughput without

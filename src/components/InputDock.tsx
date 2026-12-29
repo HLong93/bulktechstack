@@ -20,6 +20,7 @@ import { PRESET_BATCHES, XRAY_QUICK_DOMAINS } from '../engine/presets';
 import { isValidDomain, normalizeDomain } from '../engine/domainSignals';
 import { parseDomainListText, sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
+import { LANDING_HEADINGS } from '../pageMeta';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
 export interface InputDockProps {
@@ -715,7 +716,7 @@ export function InputDock({
     >
       {!csvMode && showHeroCopy && (
         <div className="obs-rail-head">
-          <h1 className="obs-headline">Catch the stack browser extensions miss.</h1>
+          <h1 className="obs-headline">{LANDING_HEADINGS['/']}</h1>
           <p className="obs-subhead">
             Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser.
             Fingerprint {TOTAL_VENDOR_COUNT} B2B vendors with zero server storage.

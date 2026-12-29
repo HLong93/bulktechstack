@@ -272,7 +272,8 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .bts-btn:hover:not(:disabled) { background: var(--bts-bg-hover); border-color: var(--bts-border-strong); }
 .bts-btn:active:not(:disabled) { transform: translateY(1px); }
 .bts-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.bts-btn-primary { background: var(--bts-action-bg); border-color: var(--bts-action-bg); color: var(--bts-action-ink); font-weight: 600; }
+/* Inverted theme colors must switch together, not cross-fade through grey on grey. */
+.bts-btn-primary { background: var(--bts-action-bg); border-color: var(--bts-action-bg); color: var(--bts-action-ink); font-weight: 600; transition-property: transform; }
 .bts-btn-primary:hover:not(:disabled) { background: var(--bts-action-hover); border-color: var(--bts-action-hover); color: var(--bts-action-ink); }
 .bts-btn-signal { background: var(--bts-signal-dim); border-color: var(--bts-signal-border); color: var(--bts-signal-bright); font-weight: 600; }
 .bts-btn-signal:hover:not(:disabled) { background: var(--bts-signal-mid); border-color: var(--bts-signal); color: var(--bts-ink-primary); }

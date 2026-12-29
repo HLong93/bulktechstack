@@ -7,6 +7,7 @@ import {
 } from '../components/IntelligenceWorkbench';
 import { getDetectedVendors } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
+import { LANDING_HEADINGS } from '../pageMeta';
 import type {
   BatchProgress,
   BatchRow,
@@ -290,7 +291,7 @@ export function CsvStudioPage({
       {/* Blueprint 4 Header: Quiet secondary/ghost actions only (primary CTA lives inside ingest rail) */}
       <header className="csv-header">
         <div>
-          <h1 className="bts-page-title">CSV Tech Stack Studio</h1>
+          <h1 className="bts-page-title">{LANDING_HEADINGS['/csv-tech-stack-checker/']}</h1>
           <p className="bts-page-lead">
             Preserve every Account ID, custom column, and duplicate row locally while resolving all{' '}
             <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks once per unique

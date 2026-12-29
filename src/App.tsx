@@ -1,4 +1,4 @@
-import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { applicationJson, canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -390,6 +390,16 @@ export default function App() {
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[property="og:title"], meta[name="twitter:title"]',
     )) tag.content = title;
+    const schema = applicationJson(route.path);
+    const existing = document.getElementById('application-schema');
+    if (schema === null) existing?.remove();
+    else {
+      const script = existing ?? document.createElement('script');
+      script.id = 'application-schema';
+      script.setAttribute('type', 'application/ld+json');
+      script.textContent = schema;
+      if (!existing) document.head.appendChild(script);
+    }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (route.path === '/404') link?.remove();
     else {

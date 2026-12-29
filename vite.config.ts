@@ -1,6 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
-import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
+import {
+  LANDING_HEADINGS, PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, applicationJson, canonicalUrl, isLandingPage,
+} from './src/pageMeta';
 
 function routeMetadata(): Plugin {
   return {
@@ -34,6 +36,22 @@ function routeMetadata(): Plugin {
             html = html.replace(pattern, () => '<meta ' + key + ' content="' + value + '" />');
           }
           if (!html.includes('href="' + canonicalUrl(path) + '"')) throw new Error('Missing canonical ' + path);
+          if (isLandingPage(path)) {
+            // createRoot replaces this readable first paint when the interactive app mounts.
+            const root = '<div id="root"></div>';
+            if (!html.includes(root)) throw new Error('Missing empty React root');
+            const heading = escape(LANDING_HEADINGS[path]);
+            html = html.replace('</head>', () =>
+              `<script id="application-schema" type="application/ld+json">${applicationJson(path)}</script>\n  </head>`);
+            html = html.replace(root, () => `<div id="root">
+      <main class="bts-page-head">
+        <div class="bts-container-wide">
+          <h1 class="bts-page-title">${heading}</h1>
+          <p class="bts-page-lead">${description}</p>
+        </div>
+      </main>
+    </div>`);
+          }
           if (path === '/') index.source = html;
           else this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
         }
