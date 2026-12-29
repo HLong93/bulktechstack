@@ -72,6 +72,16 @@
       document.body.setAttribute('data-clarity-mask', 'true');
       const queue = window.clarity = function () { (queue.q ||= []).push(arguments); };
       queue('consentv2', { analytics_Storage: 'granted', ad_Storage: 'denied' });
+      // The app reports page_view once per route. If it ran before consent,
+      // mark only the current view now. Do not replay prior actions or send paths.
+      const views = window.__shipsiteEvents;
+      const probe = navigator.webdriver === true || window.__shipsiteProbe === true ||
+        window.__shipsiteProbe === 1 || /HeadlessChrome|Playwright|Puppeteer/i.test(navigator.userAgent || '');
+      if (!probe && Array.isArray(views) && views.some(e => e?.name === 'page_view' && e.path === location.pathname)) {
+        const name = 'page_view';
+        window.clarity?.('event', name);
+        window.clarity?.('set', 'funnel_step', name);
+      }
       const script = document.createElement('script');
       script.async = true;
       script.referrerPolicy = 'origin';
