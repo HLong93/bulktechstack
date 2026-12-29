@@ -55,6 +55,19 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/404': 'The requested BulkTechStack observatory route does not exist.',
 };
 
-export function canonicalUrl(path: CanonicalPath): string {
+// The app, static alias shells and event ingestion must agree on every legacy URL.
+export const ENGLISH_ALIASES = new Map<string, CanonicalPath>([
+  ['/csv-studio/', '/csv-tech-stack-checker/'], ['/alternatives/', '/compare/'],
+  ['/vs-builtwith/', '/builtwith-alternative/'], ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
+  ['/runsonwhat-alternative/', '/vs-runsonwhat/'], ['/methodology/', '/about/'],
+  ['/support/', '/contact/'], ['/security/', '/privacy/'], ['/refund/', '/refunds/'],
+  ['/vendors/', '/'],
+]);
+
+export function englishPage(path: string): CanonicalPath {
+  return ENGLISH_ALIASES.get(path) ?? (Object.hasOwn(PAGE_TITLES, path) ? path as CanonicalPath : '/404');
+}
+
+export function canonicalUrl(path: CanonicalPath | '/es/' | '/de/'): string {
   return 'https://bulktechstack.com' + path;
 }

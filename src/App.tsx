@@ -1,4 +1,4 @@
-import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { canonicalUrl, englishPage, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -15,6 +15,8 @@ import {
 } from 'react';
 import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
 import { TopBar } from './components/TopBar';
+import { alternates } from './i18n/home';
+import { LanguageMenu, LocaleHint } from './i18n/Language';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
 import { PacketWaterfall } from './components/PacketWaterfall';
@@ -136,49 +138,8 @@ function normalizeRoutePath(rawPath: string): { path: CanonicalPath; hash: strin
 
   const clean = pathPart.toLowerCase().replace(/\/+$/, '') || '/';
 
-  if (clean === '/') {
-    return { path: '/', hash, search };
-  }
-  if (clean === '/csv-tech-stack-checker' || clean === '/csv-studio') {
-    return { path: '/csv-tech-stack-checker/', hash, search };
-  }
-  if (clean === '/compare' || clean === '/alternatives') {
-    return { path: '/compare/', hash, search };
-  }
-  if (clean === '/builtwith-alternative' || clean === '/vs-builtwith') {
-    return { path: '/builtwith-alternative/', hash, search };
-  }
-  if (clean === '/wappalyzer-alternative' || clean === '/vs-wappalyzer') {
-    return { path: '/wappalyzer-alternative/', hash, search };
-  }
-  if (clean === '/vs-runsonwhat' || clean === '/runsonwhat-alternative') {
-    return { path: '/vs-runsonwhat/', hash, search };
-  }
-  if (clean === '/pricing') {
-    return { path: '/pricing/', hash, search };
-  }
-  if (clean === '/about' || clean === '/methodology') {
-    return { path: '/about/', hash, search };
-  }
-  if (clean === '/contact' || clean === '/support') {
-    return { path: '/contact/', hash, search };
-  }
-  if (clean === '/privacy' || clean === '/security') {
-    return { path: '/privacy/', hash, search };
-  }
-  if (clean === '/terms') {
-    return { path: '/terms/', hash, search };
-  }
-  if (clean === '/refunds' || clean === '/refund') {
-    return { path: '/refunds/', hash, search };
-  }
-  if (clean === '/cookies') {
-    return { path: '/cookies/', hash, search };
-  }
-  if (clean === '/vendors') {
-    return { path: '/', hash: '#signals', search };
-  }
-  return { path: '/404', hash, search };
+  const path = englishPage(clean === '/' ? '/' : `${clean}/`);
+  return { path, hash: clean === '/vendors' ? '#signals' : hash, search };
 }
 
 function readInitialTheme(): ThemeMode {
@@ -379,6 +340,8 @@ export default function App() {
     pageView(route.path);
   }, [route.path]);
 
+  const isHome = route.path === '/' && window.location.pathname === '/';
+
   // Sync document title & meta description on route change
   useEffect(() => {
     const title = PAGE_TITLES[route.path];
@@ -390,6 +353,18 @@ export default function App() {
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[property="og:title"], meta[name="twitter:title"]',
     )) tag.content = title;
+    // SPA navigation must not advertise translations of English-only tools.
+    const translations = document.head.querySelectorAll('link[rel="alternate"][hreflang]');
+    if (!isHome) translations.forEach(tag => tag.remove());
+    else if (!translations.length) {
+      for (const { lang, href } of alternates) {
+        const tag = document.createElement('link');
+        tag.rel = 'alternate';
+        tag.hreflang = lang;
+        tag.href = href;
+        document.head.appendChild(tag);
+      }
+    }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
     if (route.path === '/404') link?.remove();
     else {
@@ -398,7 +373,7 @@ export default function App() {
       canonical.href = canonicalUrl(route.path);
       if (!link) document.head.appendChild(canonical);
     }
-  }, [route.path]);
+  }, [route.path, isHome]);
 
   // Cleanup any in-flight scan or timers on unmount
   useEffect(() => {
@@ -1449,6 +1424,7 @@ export default function App() {
         Skip to main content
       </a>
 
+      {isHome && <LocaleHint lang="en" />}
       <TopBar
         currentPath={route.path}
         onNavigate={navigate}
@@ -1760,7 +1736,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer onNavigate={navigate} />
+      <Footer onNavigate={navigate}>{isHome && <LanguageMenu lang="en" />}</Footer>
 
       {commandOpen && (
         <Suspense fallback={null}>

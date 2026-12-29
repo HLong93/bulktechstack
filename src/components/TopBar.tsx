@@ -288,6 +288,7 @@ export function TopBar({
         <div className="bts-container-wide bts-header-inner">
           <a
             href="/"
+            id="site-home"
             className="bts-brand"
             onClick={(e) => handleLinkClick(e, '/')}
             aria-label="BulkTechStack Observatory Home"

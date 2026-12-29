@@ -1,8 +1,8 @@
 import React from 'react';
-import { createRoot } from 'react-dom/client';
+import { createRoot, hydrateRoot } from 'react-dom/client';
 import './index.css';
-import App from './App';
-import { installMeasurement } from './analytics/measurement';
+import { homePaths, translationAt } from './i18n/home';
+import { installMeasurement, pageView } from './analytics/measurement';
 
 const rootEl = document.getElementById('root');
 if (!rootEl) {
@@ -11,8 +11,12 @@ if (!rootEl) {
 
 installMeasurement();
 
-createRoot(rootEl).render(
-  <React.StrictMode>
-    <App />
-  </React.StrictMode>
-);
+const lang = translationAt(window.location.pathname);
+if (lang) {
+  const { Landing } = await import('./i18n/Landing');
+  hydrateRoot(rootEl, <Landing lang={lang} />);
+  pageView(homePaths[lang]);
+} else {
+  const { default: App } = await import('./App');
+  createRoot(rootEl).render(<React.StrictMode><App /></React.StrictMode>);
+}

@@ -1,12 +1,41 @@
-import { defineConfig, type Plugin } from 'vite';
+import { defineConfig, type Plugin, type Connect } from 'vite';
 import react from '@vitejs/plugin-react';
-import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
+import { ENGLISH_ALIASES, PAGE_TITLES } from './src/pageMeta';
+import { homePaths, missingTranslation } from './src/i18n/home';
+import { renderPage } from './src/i18n/render';
+
+const pages = new Set([...Object.keys(PAGE_TITLES), ...ENGLISH_ALIASES.keys(), ...Object.values(homePaths)]);
+pages.delete('/404');
+
+const guardLocales: Connect.NextHandleFunction = (req, res, next) => {
+  const path = (req.url ?? '').split('?')[0];
+  if (!missingTranslation(path)) {
+    // Vite preview otherwise falls back to the English index for slashless URLs.
+    if (path !== '/' && pages.has(path + '/')) req.url = path + '/' + req.url!.slice(path.length);
+    return next();
+  }
+  res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
+  res.end('Not found');
+};
 
 function routeMetadata(): Plugin {
+  let dev = false;
   return {
     name: 'route-metadata',
-    apply: 'build',
     enforce: 'post',
+    configureServer(server) {
+      dev = true;
+      server.middlewares.use(guardLocales);
+    },
+    configurePreviewServer(server) {
+      server.middlewares.use(guardLocales);
+    },
+    transformIndexHtml(html, ctx) {
+      if (!dev) return html;
+      const path = (ctx.originalUrl ?? ctx.path).split('?')[0];
+      const route = path.endsWith('/') ? path : path + '/';
+      return pages.has(route) ? renderPage(html, route) : html;
+    },
     generateBundle: {
       order: 'post',
       handler(_, bundle) {
@@ -15,25 +44,8 @@ function routeMetadata(): Plugin {
           throw new Error('Expected Vite HTML output');
         }
         const shell = index.source;
-        const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
-          .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
-        for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
-          if (path === '/404') continue;
-          const title = escape(PAGE_TITLES[path]);
-          const description = escape(PAGE_DESCRIPTIONS[path]);
-          let html = shell.replace(/<title>[^<]+<\/title>/, () =>
-            '<title>' + title + '</title>\n    <link rel="canonical" href="' + canonicalUrl(path) + '" />');
-          for (const [name, value] of Object.entries({
-            description, 'og:title': title, 'og:description': description,
-            'twitter:title': title, 'twitter:description': description,
-          })) {
-            const attr = name.startsWith('og:') ? 'property' : 'name';
-            const key = attr + '="' + name + '"';
-            const pattern = new RegExp('<meta\\s+' + key + '[^>]*>', 'g');
-            if (html.match(pattern)?.length !== 1) throw new Error('Missing or duplicate ' + name);
-            html = html.replace(pattern, () => '<meta ' + key + ' content="' + value + '" />');
-          }
-          if (!html.includes('href="' + canonicalUrl(path) + '"')) throw new Error('Missing canonical ' + path);
+        for (const path of pages) {
+          const html = renderPage(shell, path);
           if (path === '/') index.source = html;
           else this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
         }

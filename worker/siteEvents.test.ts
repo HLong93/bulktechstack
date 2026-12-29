@@ -69,12 +69,39 @@ describe('event schema and Worker routing', () => {
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "single-page-application"',
-      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
+      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*", "/es/*", "/de/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
     expect(config.match(/\[\[d1_databases\]\]/g)).toHaveLength(1);
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
+  });
+
+  it.each(['/es/nonexistent', '/de/nonexistent', '/de/pricing/', '/es/nested/path?lang=en'])(
+    'returns HTTP 404 before the SPA for %s', async path => {
+      const env = makeEnv();
+      for (const method of ['GET', 'HEAD']) {
+        const response = await worker.fetch(new Request(production + path, {
+          method, headers: { 'Accept-Language': 'en', 'Sec-Fetch-Mode': 'navigate' },
+        }), env);
+        expect(response.status).toBe(404);
+        expect(response.headers.get('X-Robots-Tag')).toBe('noindex');
+        expect(response.headers.has('Location')).toBe(false);
+        if (method === 'HEAD') expect(await response.text()).toBe('');
+      }
+      expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+    },
+  );
+
+  it('serves only registered homes via assets and keeps all English aliases', async () => {
+    const env = makeEnv();
+    for (const path of ['/', '/es/', '/de/', '/csv-studio/', '/alternatives/', '/vs-builtwith/', '/vs-wappalyzer/',
+      '/runsonwhat-alternative/', '/methodology/', '/support/', '/security/', '/refund/', '/vendors/']) {
+      const request = new Request(production + path, { headers: { 'Accept-Language': 'de-AT' } });
+      const response = await worker.fetch(request, env);
+      expect(response.status).toBe(200);
+      expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
+    }
   });
 
   it('handles the analytics path before the SPA and suppresses traffic on opt-out', async () => {
@@ -98,6 +125,11 @@ describe('event schema and Worker routing', () => {
 });
 
 describe('anonymous event ingestion', () => {
+  it.each(['/es/', '/de/'])('retains localized page views without query data: %s', async path => {
+    expect((await post({ ...event, path: path + '?scan=private.example' })).status).toBe(204);
+    expect(rows()[0].path).toBe(path);
+  });
+
   it('writes a parameterized synthetic entrance with validated version and no identity', async () => {
     const site_version_id = 'ver_0123456789abcdef';
     const result = await post({ ...event, path: '/CSV-Studio?scan=private.example#fragment', sid: '0123456789abcdef', props: {
