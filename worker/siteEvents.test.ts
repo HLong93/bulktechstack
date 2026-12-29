@@ -84,6 +84,20 @@ describe('event schema and Worker routing', () => {
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
+  it('serves the decoder as an asset, keeps the payment API separate and drops inputs from events', async () => {
+    const env = makeEnv();
+    const path = '/dns-stack-decoder/';
+    expect(await (await worker.fetch(new Request(production + path), env)).text()).toBe('SPA fallback');
+    const plan = await worker.fetch(new Request(production + '/api/pay/plan'), env);
+    expect(await plan.json()).toMatchObject({ ready: false, credits: 0, products: [] });
+    expect((await worker.fetch(new Request(production + '/api/pay/checkout'), env)).status).toBe(405);
+    expect((await post({ ...event, path: path + '?d=private.example', props: {
+      domain: 'private.example', email: 'name@private.example', txt: 'secret',
+    } }, {}, production, env)).status).toBe(204);
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(1);
+    expect(rows()).toMatchObject([{ path, props: '{}' }]);
+  });
+
   it('delegates unrelated requests unchanged and never delegates the event route', async () => {
     const env = makeEnv();
     for (const path of ['/pricing/', '/assets/app.js', '/api/other', '/api/_site/events/extra']) {

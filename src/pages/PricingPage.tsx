@@ -193,6 +193,10 @@ function MatrixCell({ value }: { value: string | boolean }) {
 }
 
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
+  // The lazy chunk may arrive after the router's initial hash scroll.
+  React.useEffect(() => {
+    if (window.location.hash === '#csv-pack') document.getElementById('csv-pack')?.scrollIntoView();
+  }, []);
   const billing=useBilling();
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
@@ -393,7 +397,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               <div className="pricing-tiers-3">
                 <article className="pricing-tier-col">
                   <div>
-                    <h3>CSV Pack</h3>
+                    <h3 id="csv-pack">CSV Pack</h3>
                     {billing.products.includes('csv') && <button type="button" className="bts-btn" disabled={billing.opening || billing.returning}
                       onClick={() => {
                         if (billing.credits > 0 && !window.confirm('You have ' + billing.credits + ' credits left. Buy another 5 for $29?')) return;

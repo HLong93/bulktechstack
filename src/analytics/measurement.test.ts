@@ -165,6 +165,16 @@ describe('anonymous site measurement', () => {
     expect(requests[0].props).toEqual({ entrance: true });
   });
 
+  it('records decoder actions on the clean route without query data', async () => {
+    const { helper, requests, win } = await setup({ search: '?scan=secret.example&d=private' });
+    helper.pageView('/dns-stack-decoder/');
+    helper.beginScan(new AbortController().signal, 'another')('ok');
+    helper.recordExport();
+    expect(requests.map(r => r.name)).toEqual(['page_view', 'task_start', 'task_complete', 'tool_job', 'export']);
+    expect(requests.every(r => r.path === '/dns-stack-decoder/')).toBe(true);
+    expect(JSON.stringify([requests, win.gtag.mock.calls, win.plausible.mock.calls])).not.toMatch(/secret|private|scan=/);
+  });
+
   it('counts real starts, terminal outcomes and successful exports once per occurrence', async () => {
     const { helper, requests } = await setup();
     helper.pageView('/');

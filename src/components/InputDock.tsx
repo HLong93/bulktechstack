@@ -370,7 +370,7 @@ export function InputDock({
         <div className="obs-xray-bar" aria-label="Instant X-Ray single-domain quick probes">
           <div className="obs-xray-head">
             <span>INSTANT X-RAY</span>
-            <span className="bts-subtle">1-click live DoH</span>
+            <a href="/dns-stack-decoder/">Check one domain</a>
           </div>
           <div className="obs-xray-pills" role="group" aria-label="Quick-try enterprise domains">
             {XRAY_QUICK_DOMAINS.map((domain) => {

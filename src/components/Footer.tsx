@@ -13,6 +13,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
     heading: 'Observatory',
     links: [
       { label: 'Live Scanner', path: '/' },
+      { label: 'DNS Stack Decoder', path: '/dns-stack-decoder/' },
       { label: 'CSV Studio', path: '/csv-tech-stack-checker/' },
       { label: `${TOTAL_VENDOR_COUNT} Vendor Signals`, path: '/#signals' },
       { label: 'Pricing & Plans', path: '/pricing/' },
