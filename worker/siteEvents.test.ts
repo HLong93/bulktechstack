@@ -69,12 +69,19 @@ describe('event schema and Worker routing', () => {
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "single-page-application"',
-      'run_worker_first = ["/api/_site/events"]', 'binding = "DB"',
+      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
     expect(config.match(/\[\[d1_databases\]\]/g)).toHaveLength(1);
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
+  });
+
+  it('handles the analytics path before the SPA and suppresses traffic on opt-out', async () => {
+    const env = makeEnv();
+    const response = await worker.fetch(new Request(production + '/metrics/', { headers: { DNT: '1' } }), env);
+    expect(response.status).toBe(204);
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
   it('delegates unrelated requests unchanged and never delegates the event route', async () => {

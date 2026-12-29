@@ -1,29 +1,71 @@
-// Optional Microsoft Clarity on public pages only. Never load in preview builds.
+// Optional GA4 and Microsoft Clarity on public pages only. Never load in preview builds.
 (() => {
   const tag = document.currentScript;
-  const key = 'clarity-choice-v1';
+  const key = 'analytics-choice-v2';
   const blocked = () => location.hostname !== 'bulktechstack.com' || location.search || location.hash ||
     /\b(room|invite|report|checkout|profile|account|vault|payment|private|share)\b/i.test(location.pathname) ||
     navigator.globalPrivacyControl || [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(v => /^(1|yes)$/i.test(v)) ||
     window.__SHIPSITE_ANALYTICS_CONSENT__ === false || window.__shipsiteAnalyticsConsent === false;
   if (blocked() || window.clarity || !tag) return;
   let active = false;
+  const id = tag.dataset.ga4;
+  function enableGoogle() {
+    if (!/^G-[0-9A-Z]{10}$/.test(id) || window.gtag) return;
+    const layer = window.dataLayer ||= [];
+    function push() { layer.push(arguments); }
+    // Only forward known milestones. No form values, page titles, query strings or referrers.
+    const safe = {page_location: location.origin + '/', page_title: location.hostname, page_referrer: ''};
+    const events = new Set(['task_start', 'task_complete', 'task_error', 'export', 'tool_job']);
+    window.gtag = (command, name) => {
+      if (active && !blocked() && command === 'event' && events.has(name))
+        push('event', name, {...safe, send_to: id});
+    };
+    push('consent', 'default', {analytics_storage:'granted', ad_storage:'denied', ad_user_data:'denied', ad_personalization:'denied'});
+    push('js', new Date());
+    push('config', id, {...safe, allow_google_signals:false, allow_ad_personalization_signals:false, allow_enhanced_conversions:false, send_page_view:true});
+    // The gateway already sends the initial view. Do not send a second one.
+    loadTag(0);
+  }
+  function loadTag(attempt) {
+    if (!active || blocked()) return;
+    const loader = document.createElement('script');
+    loader.async = true;
+    loader.referrerPolicy = 'origin';
+    loader.src = '/metrics/';
+    if (attempt === 0) loader.onerror = () => window.setTimeout(() => loadTag(1), 1800);
+    document.head.append(loader);
+  }
   const panel = document.createElement('aside');
   panel.setAttribute('aria-label', 'Optional analytics');
-  panel.style.cssText = 'position:fixed;bottom:12px;left:12px;max-width:min(320px,calc(100vw - 24px));box-sizing:border-box;z-index:2147483646;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
+  panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
   function button(label, action) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid #ffffff50;border-radius:9px;padding:6px 10px;cursor:pointer';
+    el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid #ffffff50;border-radius:9px;min-height:44px;padding:6px 12px;cursor:pointer';
     el.textContent = label;
     el.onclick = action;
     panel.append(el);
   }
+  function clearAnalyticsCookies() {
+    try {
+      for (const part of document.cookie.split(';')) {
+        const name = part.split('=')[0].trim();
+        if (!/^(?:_ga(?:_[A-Z0-9]+)?|_gid|_gat(?:_[A-Za-z0-9_]+)?|_clck|_clsk)$/.test(name)) continue;
+        const expire = name + '=; Max-Age=0; Path=/; Secure; SameSite=Lax';
+        document.cookie = expire;
+        document.cookie = expire + '; Domain=' + location.hostname;
+      }
+    } catch { /* The browser may disable site storage. */ }
+  }
   function choose(allow) {
     try { localStorage.setItem(key, allow ? 'yes' : 'no'); } catch {}
     panel.replaceChildren();
+    panel.style.padding = '0';
+    document.body.append(panel);
+    if (!allow) clearAnalyticsCookies();
     if (allow && !blocked() && !active && !window.clarity) {
       active = true;
+      enableGoogle();
       document.body.setAttribute('data-clarity-mask', 'true');
       const queue = window.clarity = function () { (queue.q ||= []).push(arguments); };
       queue('consentv2', { analytics_Storage: 'granted', ad_Storage: 'denied' });
@@ -34,26 +76,41 @@
       document.head.append(script);
     } else if (!allow && active) {
       active = false;
+      window['ga-disable-' + id] = true;
       window.clarity('consentv2', { analytics_Storage: 'denied', ad_Storage: 'denied' });
       window.clarity('stop');
+      clearAnalyticsCookies();
       location.reload();
       return;
     }
-    button('Analytics settings', promptChoice);
+    button('Analytics settings', () => {
+      promptChoice();
+      panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      panel.querySelector('button')?.focus({ preventScroll: true });
+    });
   }
   function promptChoice() {
     const p = document.createElement('p');
-    p.style.cssText = 'margin:12px;color:inherit;font:inherit';
-    p.textContent = 'Allow Microsoft Clarity to use analytics cookies and record masked interactions for heatmaps and session replay? You can change this here anytime.';
+    panel.style.padding = '12px';
+    p.style.cssText = 'margin:0 0 10px;color:inherit;font:inherit';
+    p.textContent = 'Allow Google Analytics to count visits and tool use, and Microsoft Clarity to record masked interactions for heatmaps and replay? Both use analytics cookies. You can change this here anytime.';
     panel.replaceChildren(p);
     button('Allow', () => choose(true));
     button('Decline', () => choose(false));
+    panel.lastElementChild.style.marginLeft = '8px';
   }
-  document.body.append(panel);
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
   if (saved === 'yes' || saved === 'no') choose(saved === 'yes');
-  else promptChoice();
+  else if (localStorageSafeDecline()) choose(false);
+  else {
+    // Keep the first choice in the page flow and the settings link below the app.
+    document.body.prepend(panel);
+    promptChoice();
+  }
+  function localStorageSafeDecline() {
+    try { return localStorage.getItem('clarity-choice-v1') === 'no'; } catch { return false; }
+  }
   addEventListener('shipsite:analytics-consent', e => { if (e.detail === false) choose(false); });
   addEventListener('storage', e => { if (e.key === key && e.newValue !== 'yes' && active) choose(false); });
 })();

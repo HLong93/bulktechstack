@@ -1,3 +1,5 @@
+import {useBilling} from '../billing';
+import {PACK_ROWS} from '../credits';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -286,13 +288,15 @@ export function InputDock({
         ? 0.12
         : 0;
 
-  const scannableCount = Math.min(liveStats.uniqueCount, FREE_BATCH_LIMIT);
+  const plan = useBilling();
+  const displayLimit = plan.credits > 0 ? PACK_ROWS : FREE_BATCH_LIMIT;
+  const scannableCount = Math.min(liveStats.uniqueCount, displayLimit);
   const counterText =
     liveStats.uniqueCount === 0
-      ? `0/${FREE_BATCH_LIMIT}`
-      : liveStats.uniqueCount <= FREE_BATCH_LIMIT
-        ? `${liveStats.uniqueCount}/${FREE_BATCH_LIMIT}`
-        : `${liveStats.uniqueCount} hosts (${FREE_BATCH_LIMIT}/slice)`;
+      ? `0/${displayLimit}`
+      : liveStats.uniqueCount <= displayLimit
+        ? `${liveStats.uniqueCount}/${displayLimit}`
+        : `${liveStats.uniqueCount} hosts (${displayLimit}/slice)`;
 
   const primaryActionLabel =
     csvMode && hasValidCsvSheet

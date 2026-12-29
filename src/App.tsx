@@ -1,3 +1,7 @@
+import { CsvStudioPage } from './pages/CsvStudioPage';
+import { PricingPage } from './pages/PricingPage';
+import {readPlan, refreshBilling, useBilling} from './billing';
+import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
   lazy,
   startTransition,
@@ -82,14 +86,8 @@ import type {
   WatchlistState,
 } from './engine/types';
 
-const CsvStudioPage = lazy(() =>
-  import('./pages/CsvStudioPage').then((m) => ({ default: m.CsvStudioPage }))
-);
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
-);
-const PricingPage = lazy(() =>
-  import('./pages/PricingPage').then((m) => ({ default: m.PricingPage }))
 );
 const MethodologyPage = lazy(() =>
   import('./pages/MethodologyPage').then((m) => ({ default: m.MethodologyPage }))
@@ -126,7 +124,7 @@ type CanonicalPath =
   | '/cookies/'
   | '/404';
 
-const FREE_BATCH_LIMIT = 10;
+const FREE_BATCH_LIMIT = FREE_ROWS;
 
 const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/': 'BulkTechStack — Live DNS Tech Stack Observatory',
@@ -326,6 +324,26 @@ function RouteFallback() {
 }
 
 export default function App() {
+  const billing = useBilling();
+  const checkingCredit = useRef(false);
+  const payingCredit = useRef(false);
+  const [debit, setDebit] = useState<string | null>(null);
+  const [creditNote, setCreditNote] = useState('');
+  const settle = useCallback(async (action: string) => {
+    if (payingCredit.current) return;
+    payingCredit.current = true;
+    setCreditNote('Confirming one batch credit…');
+    try {
+      const result = await settleCredit(action);
+      setDebit(result === 'retry' ? action : null);
+      setCreditNote(result === 'settled' ? 'One batch credit used.'
+        : result === 'empty' ? 'This browser has no available credits. No additional credit was taken.'
+        : 'Balance confirmation is pending. Your results are available. Retry confirmation before starting another paid batch.');
+      refreshBilling();
+    } finally {
+      payingCredit.current = false;
+    }
+  }, []);
   const [route, setRoute] = useState<{ path: CanonicalPath; hash: string; search: string }>(() =>
     normalizeRoutePath(`${window.location.pathname}${window.location.search}${window.location.hash}`)
   );
@@ -593,6 +611,7 @@ export default function App() {
         diffBaseline?: SavedSnapshot | null;
         remainingDeferred?: string[];
         customNotice?: string | null;
+        creditAction?: string;
         measurementAction?: 'retry' | 'adjust' | 'another' | 'hydrate';
       }
     ) => {
@@ -688,6 +707,13 @@ export default function App() {
           else finishScan?.('error', completedHosts > 0 ? 'timeout' : 'provider_error');
           playCompleteChime();
 
+          if (options.creditAction) {
+            if (shouldSettle(hostsToRun.length, completedHosts, usableHosts, controller.signal.aborted)) {
+              void settle(options.creditAction);
+            } else {
+              setCreditNote('No credit used. The batch did not deliver more than the free allowance.');
+            }
+          }
           const finalResults = { ...pendingResultsRef.current };
           const resolvedHosts = Object.keys(finalResults);
           if (resolvedHosts.length > 0) {
@@ -720,6 +746,7 @@ export default function App() {
         if (!controller.signal.aborted) {
           flushStreamImmediately();
           finishScan?.('error', 'provider_error');
+          if (options.creditAction) setCreditNote('No credit used. The batch did not finish.');
           setError('Unable to reach public DoH resolvers. Retry in a moment.');
         }
       } finally {
@@ -729,7 +756,7 @@ export default function App() {
         }
       }
     },
-    [deepSubdomains, flushStreamImmediately, results, scheduleStreamFlush, traces]
+    [deepSubdomains, flushStreamImmediately, results, scheduleStreamFlush, traces, settle]
   );
 
   const executeScanForSheet = useCallback(
@@ -744,12 +771,42 @@ export default function App() {
         return;
       }
 
-      const hostsToRun = targetSheet.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
-      const remaining = targetSheet.uniqueHosts.slice(FREE_BATCH_LIMIT);
+      let limit: number = FREE_BATCH_LIMIT;
+      let creditAction: string | undefined;
+      if (checkingCredit.current) return;
+      if (measurementAction === 'another' && !forceRefresh && targetSheet.uniqueHosts.length > limit) {
+        if (payingCredit.current || debit) {
+          setError('Please confirm the previous batch credit first.');
+          return;
+        }
+        checkingCredit.current = true;
+        try {
+          const plan = await readPlan().catch(() => null);
+          if (!plan) {
+            setError('Could not check your balance. No credit was taken. Please retry.');
+            return;
+          }
+          if (plan.credits > 0) {
+            const size = Math.min(PACK_ROWS, targetSheet.uniqueHosts.length);
+            if (window.confirm('Use one of your ' + plan.credits + ' CSV Pack credits for ' + size +
+              ' unique domains? A stopped or failed batch costs no credit. Cancel to use the free first 10.')) {
+              creditAction = crypto.randomUUID();
+              limit = PACK_ROWS;
+              setCreditNote('One credit will be used only if the batch finishes with more than 10 usable results.');
+            } else {
+              setCreditNote('Free batch selected. No credit used.');
+            }
+          }
+        } finally {
+          checkingCredit.current = false;
+        }
+      }
+      const hostsToRun = targetSheet.uniqueHosts.slice(0, limit);
+      const remaining = targetSheet.uniqueHosts.slice(limit);
 
       let statusNote: string | null = null;
       if (remaining.length > 0) {
-        statusNote = `Free browser mode resolves ${FREE_BATCH_LIMIT} unique hosts per slice. Resolving 1–${hostsToRun.length} of ${targetSheet.uniqueHosts.length}; ${remaining.length} deferred for Scan Next ${Math.min(FREE_BATCH_LIMIT, remaining.length)}.`;
+        statusNote = `Resolving up to ${limit} unique hosts in this batch. Resolving 1–${hostsToRun.length} of ${targetSheet.uniqueHosts.length}; ${remaining.length} deferred for Scan Next ${Math.min(FREE_BATCH_LIMIT, remaining.length)}.`;
       } else if (targetSheet.duplicateRows > 0) {
         statusNote = `Deduplicated ${targetSheet.duplicateRows} repeated row${targetSheet.duplicateRows === 1 ? '' : 's'} into ${hostsToRun.length} live DoH lookup${hostsToRun.length === 1 ? '' : 's'}.`;
       }
@@ -761,10 +818,11 @@ export default function App() {
         sourceName: targetSheet.sourceName,
         measurementAction,
         remainingDeferred: remaining,
+        creditAction,
         customNotice: statusNote,
       });
     },
-    [runLiveHosts]
+    [runLiveHosts, debit]
   );
 
   // One-shot Shareable URL Hydration (?scan=stripe.com,linear.app&deep=1&playbook=...&view=...)
@@ -852,8 +910,9 @@ export default function App() {
     }
     flushStreamImmediately();
     setBusy(false);
+    if (!payingCredit.current && !debit) setCreditNote('Stopped before completion. No credit used.');
     setNotice('Scan stopped. Resolved hosts remain inspectable below.');
-  }, [flushStreamImmediately]);
+  }, [flushStreamImmediately, debit]);
 
   const handleRunScan = useCallback(() => {
     const targetSheet =
@@ -1449,6 +1508,33 @@ export default function App() {
       />
 
       <main id="main-content" className="bts-main">
+        {(route.path === '/' || route.path === '/csv-tech-stack-checker/' || route.path === '/pricing/') &&
+          (billing.grants.includes('csv') || billing.returning || debit || billing.receiptStatus === 'unknown' ||
+            billing.receiptStatus === 'refunded' || billing.phase === 'failed') && (
+          <aside className="bts-pack-balance bts-container-wide" role="status" aria-label="CSV Pack balance">
+            <div>
+              <strong>{billing.returning ? 'Waiting for payment confirmation. Please avoid paying again.'
+                : billing.receiptStatus === 'unknown' ? 'Use the original browser to confirm this purchase.'
+                : billing.receiptStatus === 'refunded' ? 'This CSV Pack was refunded.'
+                : billing.phase === 'failed' ? 'Unable to refresh your CSV Pack balance.'
+                : 'CSV Pack · ' + billing.credits + ' batch credit' + (billing.credits === 1 ? '' : 's') + ' remaining'}</strong>
+              {billing.grants.includes('csv') && <p>
+                {billing.credits > 0 ? 'Up to 250 unique domains per paid batch. The first 10 are free. You choose before each paid run.'
+                  : 'Your free 10-domain batches are still available.'}
+              </p>}
+              {creditNote && <p>{creditNote}</p>}
+            </div>
+            {debit && <button type="button" className="bts-btn bts-btn-secondary" onClick={() => void settle(debit)}>Retry confirmation</button>}
+            {(billing.returning || billing.phase === 'failed' || billing.receiptStatus === 'unknown') && <>
+              <button type="button" className="bts-btn bts-btn-secondary" onClick={refreshBilling}>Check again</button>
+              <a href="mailto:hello@bulktechstack.com">Receipt help</a>
+            </>}
+            {billing.grants.includes('csv') && route.path !== '/csv-tech-stack-checker/' && (
+              <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/csv-tech-stack-checker/')}>Open CSV Studio</button>)}
+            {billing.grants.includes('csv') && !billing.credits && route.path !== '/pricing/' &&
+              <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/pricing/')}>View packs</button>}
+          </aside>
+        )}
         {route.path === '/' && (
           <>
             {/* Act I — Full-Bleed Observatory Cockpit (340px Command Rail | 1fr Signal Topology Stage) */}

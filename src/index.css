@@ -214,6 +214,13 @@ a:hover { color: var(--bts-signal); }
 .bts-page-title { margin: 0; font: 600 clamp(1.9rem, 3vw, 2.75rem)/1.02 var(--bts-font-display); letter-spacing: -0.025em; }
 .bts-page-lead { margin: 8px 0 0; font-size: 0.9375rem; color: var(--bts-ink-secondary); max-width: 68ch; }
 
+body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true'])) > aside[aria-label='Optional analytics'] {
+  visibility: hidden;
+}
+@media print {
+  body > aside[aria-label='Optional analytics'] { display: none; }
+}
+
 .bts-header { position: sticky; top: 0; z-index: 40; height: var(--bts-header-h); background: var(--bts-bg-header); border-bottom: var(--bd); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
 .bts-header-inner { height: 100%; padding-inline: 20px; display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .bts-brand { display: inline-flex; align-items: center; gap: 9px; color: var(--bts-ink-primary); flex-shrink: 0; }
@@ -941,6 +948,16 @@ a:hover { color: var(--bts-signal); }
   .bts-toast-stack { right: 12px; left: 12px; bottom: 12px; max-width: none; }
 }
 
+@media (max-width: 389px) {
+  .bts-header-inner { gap: 6px; padding-inline: 8px; }
+  .bts-header-actions { gap: 0; }
+  .bts-brand { gap: 5px; }
+  .bts-brand-name { font-size: 0.875rem; }
+}
+@media (max-width: 349px) {
+  .bts-brand-mark { display: none; }
+}
+
 @media (pointer: coarse) {
   .bts-btn, .bts-btn-sm, .bts-chip, .bts-segmented-btn, .bts-popover-trigger, .bts-popover-item,
   .wb-inspect-btn, .atlas-item, .obs-preset-cell, .obs-preset-btn, .cmd-item,
@@ -965,3 +982,12 @@ a:hover { color: var(--bts-signal); }
   .wb-inspector-rail, .atlas-plate { position: static; max-height: none; border-left: 0; }
   * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
 }
+
+.bts-pack-balance {
+  display:flex; align-items:center; gap:12px; flex-wrap:wrap; padding-block:16px;
+  color:var(--bts-ink-primary); border-bottom:1px solid var(--bts-rule);
+  font-size:.9rem; line-height:1.5; overflow-wrap:anywhere;
+}
+.bts-pack-balance > div { flex:1 1 360px; }
+.bts-pack-balance p { color:var(--bts-ink-muted); margin:3px 0 0; }
+.bts-pack-balance strong, .bts-pack-balance a { color:var(--bts-signal-bright); }

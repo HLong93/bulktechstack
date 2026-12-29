@@ -1,3 +1,4 @@
+import {useBilling, checkout} from '../billing';
 import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
@@ -128,20 +129,20 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
 
 const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
-    q: 'When will paid plans open for checkout?',
-    a: 'Self-serve checkout is paused while launch billing, tax invoices, and webhook fulfillment finish QA. You can run the Free Observatory and CSV Studio right now with no account, and request a single launch notice on the contact page.',
+    q: 'How does CSV Pack billing work?',
+    a: 'The CSV Pack is a one-time $29 purchase for five batches. Use the same browser after payment and keep your receipt. Clearing cookies may remove automatic access. Subscription plans are not yet available.',
   },
   {
     q: 'Do CSV Pack credits expire?',
-    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date.',
+    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date. A confirmed paid batch uses one credit when it finishes with more than 10 usable results. Stopped or failed batches use no credit.',
   },
   {
     q: 'Can I receive a formal PDF invoice for procurement?',
-    a: 'Yes. Once checkout opens, every CSV Pack, Pro, and Agency receipt includes downloadable PDF invoices supporting company name, billing address, and tax or VAT ID fields.',
+    a: 'Keep the receipt from Waffo. For invoice questions, contact hello@bulktechstack.com with the order reference before purchasing.',
   },
   {
     q: 'How do monthly and yearly renewals and cancellations work?',
-    a: 'Pro and Agency renew at the end of each billing interval unless canceled inside the billing portal beforehand. Yearly billing applies 2 months free (10 months charged for 12 months of access).',
+    a: 'CSV Pack is a one-time purchase. Pro and Agency are planned and are not available for checkout.',
   },
   {
     q: 'What if a paid delivery fails or fails to activate?',
@@ -192,6 +193,7 @@ function MatrixCell({ value }: { value: string | boolean }) {
 }
 
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
+  const billing=useBilling();
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
   const monthlyRef = useRef<HTMLButtonElement>(null);
@@ -304,7 +306,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
           <div className="pricing-notice" role="status">
             <ShieldCheck size={16} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
             <span>
-              Paid checkout is paused during billing QA. Free Observatory and CSV Studio run live
+              {billing.products.includes('csv')?'CSV Pack is open. Subscriptions are planned.':billing.phase === 'loading'?'Checking checkout availability…':'Checkout is temporarily unavailable.'} Free Observatory and CSV Studio run live
               now with zero account required.{' '}
               <a href="/compare/#roi" onClick={(e) => go(e, '/compare/#roi')}>
                 Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
@@ -379,10 +381,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               </div>
             </article>
 
-            {/* Right Shell: UPCOMING TERRITORY TIERS (3 flush hairline columns + 1 unified waitlist bar) */}
+            {/* Right Shell: CSV PACK AND PLANNED SUBSCRIPTIONS (3 flush hairline columns + 1 unified waitlist bar) */}
             <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
               <div className="pricing-band-label">
-                <span>UPCOMING TERRITORY TIERS</span>
+                <span>CSV PACK AND PLANNED SUBSCRIPTIONS</span>
                 <span className="bts-num">
                   {cycle === 'yearly' ? 'Annual billing · 2 mo free' : 'Monthly billing'}
                 </span>
@@ -392,6 +394,14 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 <article className="pricing-tier-col">
                   <div>
                     <h3>CSV Pack</h3>
+                    {billing.products.includes('csv') && <button type="button" className="bts-btn" disabled={billing.opening || billing.returning}
+                      onClick={() => {
+                        if (billing.credits > 0 && !window.confirm('You have ' + billing.credits + ' credits left. Buy another 5 for $29?')) return;
+                        void checkout('csv');
+                      }}>
+                      {billing.opening ? 'Opening checkout…' : billing.returning ? 'Checking payment…' :
+                        (billing.credits ? 'Buy 5 more batches' : 'Buy 5 batches') + ' · $29 once via Waffo'}
+                    </button>}
                     <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
                       One-time enrichment credits for event lists and quarterly sweeps.
                     </p>
@@ -412,7 +422,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       '5 × 250-row enrichment packs',
                       'Duplicate-host lookup dedupe',
                       'Exact Account ID rejoin export',
-                      'PDF receipt for expense claims',
+                      'One-time payment with no renewal',
                     ].map((line) => (
                       <li key={line}>
                         <span className="pricing-dot-yes" aria-hidden="true">
@@ -498,10 +508,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               <div className="pricing-waitlist-bar">
                 <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
                   <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}>
-                    Paid billing finalizing QA
+                    Pro and Agency are planned
                   </span>
                   <span style={{ fontSize: '0.78rem', color: 'var(--bts-ink-muted)' }}>
-                    Receive a single notification when CSV Pack, Pro, and Agency checkout opens.
+                    Receive a single notification when subscriptions open.
                   </span>
                 </div>
                 <a
