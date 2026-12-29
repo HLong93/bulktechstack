@@ -3,6 +3,7 @@ export type CanonicalPath =
   | '/csv-tech-stack-checker/'
   | '/compare/'
   | '/builtwith-alternative/'
+  | '/vs-builtwith/'
   | '/wappalyzer-alternative/'
   | '/vs-runsonwhat/'
   | '/pricing/'
@@ -19,6 +20,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
+  '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
   '/wappalyzer-alternative/': 'Wappalyzer Alternative for Back-Office SaaS — BulkTechStack',
   '/vs-runsonwhat/': 'BulkTechStack vs RunsOnWhat — DNS Observatory Comparison',
   '/pricing/': 'Pricing — BulkTechStack',
@@ -39,6 +41,8 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
     'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
   '/builtwith-alternative/':
     'Transparent BuiltWith alternative for RevOps: live RFC 8484 DNS records, lossless CRM CSV rejoin, 134 B2B vendor fingerprints, and zero server storage.',
+  '/vs-builtwith/':
+    'Compare public DNS checks for your existing CSV with BuiltWith website technology reports. Try 10 domains free or get five batches for $29 with no monthly fee.',
   '/wappalyzer-alternative/':
     'See the back-office AI, IAM, and security stack browser extensions miss via live authoritative MX, TXT, NS, CAA, and DMARC lookups.',
   '/vs-runsonwhat/':

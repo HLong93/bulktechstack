@@ -1,5 +1,8 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { createElement } from 'react';
+import { renderToStaticMarkup } from 'react-dom/server';
+import { StaticPage } from './src/StaticPage';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 
 function routeMetadata(): Plugin {
@@ -15,6 +18,8 @@ function routeMetadata(): Plugin {
           throw new Error('Expected Vite HTML output');
         }
         const shell = index.source;
+        const root = '<div id="root"></div>';
+        if (!shell.includes(root)) throw new Error('Missing React mount point');
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
           .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
@@ -34,6 +39,8 @@ function routeMetadata(): Plugin {
             html = html.replace(pattern, () => '<meta ' + key + ' content="' + value + '" />');
           }
           if (!html.includes('href="' + canonicalUrl(path) + '"')) throw new Error('Missing canonical ' + path);
+          const content = renderToStaticMarkup(createElement(StaticPage, { path }));
+          html = html.replace(root, () => `<div id="root">${content}</div>`);
           if (path === '/') index.source = html;
           else this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
         }

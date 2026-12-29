@@ -6,7 +6,7 @@ main = "worker/index.ts"
 [assets]
 directory = "./dist"
 binding = "ASSETS"
-not_found_handling = "single-page-application"
+not_found_handling = "none"
 run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]
 
 [[d1_databases]]

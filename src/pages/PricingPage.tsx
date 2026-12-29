@@ -391,7 +391,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               </div>
 
               <div className="pricing-tiers-3">
-                <article className="pricing-tier-col">
+                <article id="csv-pack" className="pricing-tier-col">
                   <div>
                     <h3>CSV Pack</h3>
                     {billing.products.includes('csv') && <button type="button" className="bts-btn" disabled={billing.opening || billing.returning}
@@ -402,6 +402,13 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       {billing.opening ? 'Opening checkout…' : billing.returning ? 'Checking payment…' :
                         (billing.credits ? 'Buy 5 more batches' : 'Buy 5 batches') + ' · $29 once via Waffo'}
                     </button>}
+                    {!billing.products.includes('csv') && (
+                      <p className="bts-muted">
+                        {billing.phase === 'loading' ? 'Checking checkout availability…' : (
+                          <>Checkout is temporarily unavailable. <a href="/csv-tech-stack-checker/" onClick={(e) => go(e, '/csv-tech-stack-checker/')}>Try 10 domains free</a></>
+                        )}
+                      </p>
+                    )}
                     <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
                       One-time enrichment credits for event lists and quarterly sweeps.
                     </p>
@@ -419,7 +426,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   </div>
                   <ul className="pricing-features">
                     {[
-                      '5 × 250-row enrichment packs',
+                      '5 batches of up to 250 unique domains each',
                       'Duplicate-host lookup dedupe',
                       'Exact Account ID rejoin export',
                       'One-time payment with no renewal',

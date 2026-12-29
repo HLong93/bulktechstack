@@ -28,7 +28,7 @@ function makeEnv() {
         };
       },
     },
-    ASSETS: { fetch: vi.fn(async (_request: Request) => new Response('SPA fallback')) },
+    ASSETS: { fetch: vi.fn(async (_request: Request) => new Response('Static asset')) },
   };
 }
 
@@ -63,12 +63,12 @@ describe('event schema and Worker routing', () => {
     expect(migration).not.toMatch(/\b(?:DELETE|DROP|ALTER|UPDATE|INSERT|TRIGGER|site_settings)\b/i);
   });
 
-  it('keeps the deployment target, scoped Worker-first routing, SPA and dedicated DB', () => {
+  it('keeps the deployment target, scoped Worker-first routing, asset misses and dedicated DB', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     for (const line of [
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
-      'not_found_handling = "single-page-application"',
+      'not_found_handling = "none"',
       'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
@@ -77,7 +77,7 @@ describe('event schema and Worker routing', () => {
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
   });
 
-  it('handles the analytics path before the SPA and suppresses traffic on opt-out', async () => {
+  it('handles the analytics path before static files and suppresses traffic on opt-out', async () => {
     const env = makeEnv();
     const response = await worker.fetch(new Request(production + '/metrics/', { headers: { DNT: '1' } }), env);
     expect(response.status).toBe(204);
@@ -86,14 +86,38 @@ describe('event schema and Worker routing', () => {
 
   it('delegates unrelated requests unchanged and never delegates the event route', async () => {
     const env = makeEnv();
-    for (const path of ['/pricing/', '/assets/app.js', '/api/other', '/api/_site/events/extra']) {
+    for (const path of ['/pricing/', '/assets/app.js', '/vs-builtwith/', '/llms.txt']) {
       const request = new Request(production + path);
-      expect(await (await worker.fetch(request, env)).text()).toBe('SPA fallback');
+      expect(await (await worker.fetch(request, env)).text()).toBe('Static asset');
       expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
     }
     expect((await worker.fetch(new Request(production + endpoint), env)).status).toBe(405);
     expect((await post(event, { 'x-shipsite-probe': '1' }, production, env)).status).toBe(204);
     expect(env.ASSETS.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('preserves legacy query parameters and the vendor anchor, never redirecting unknown URLs', async () => {
+    const env = makeEnv();
+    for (const [from, to] of [['/VENDORS/', '/?a=1#signals'], ['/support', '/contact/?a=1'], ['/vs-builtwith', '/vs-builtwith/?a=1']]) {
+      const response = await worker.fetch(new Request(production + from + '?a=1'), env);
+      expect(response.status).toBe(308);
+      expect(response.headers.get('Location')).toBe(to);
+    }
+    for (const path of ['/api/other', '/api/_site/events/extra', '/api/pay/unknown/plan']) {
+      expect((await worker.fetch(new Request(production + path), env)).status).toBe(404);
+    }
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+    env.ASSETS.fetch.mockResolvedValue(new Response(null, { status: 404 }));
+    const miss = await worker.fetch(new Request(production + '/not-a-page/'), env);
+    expect(miss.status).toBe(404);
+    expect(miss.headers.get('X-Robots-Tag')).toContain('noindex');
+  });
+
+  it('records the two BuiltWith pages separately without query data', async () => {
+    for (const path of ['/vs-builtwith/', '/builtwith-alternative/']) {
+      expect((await post({ ...event, path: path + '?csv=private' })).status).toBe(204);
+    }
+    expect(rows().map(row => row.path)).toEqual(['/vs-builtwith/', '/builtwith-alternative/']);
   });
 });
 
