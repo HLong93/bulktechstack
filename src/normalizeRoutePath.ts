@@ -13,6 +13,13 @@ const aliases = new Map<string, CanonicalPath>([
   ['/vendors', '/'],
 ]);
 
+// Standalone static HTML routes built outside the main SPA shell.
+export const STATIC_DOCUMENT_PATHS = new Set<string>([
+  '/help/',
+  '/for-outbound-sdrs/',
+  '/invoice/',
+]);
+
 function isPage(path: string): path is CanonicalPath {
   return Object.hasOwn(PAGE_TITLES, path);
 }
@@ -29,4 +36,19 @@ export function normalizeRoutePath(rawPath: string) {
   const canonical = clean + '/';
   const path: CanonicalPath = aliases.get(clean) ?? (isPage(canonical) ? canonical : '/404');
   return { path, hash: clean === '/vendors' ? '#signals' : hash, search };
+}
+
+export function resolvePublicRoute(rawPath: string): { path: string; hash: string; search: string } {
+  const normalized = normalizeRoutePath(rawPath);
+  if (normalized.path !== '/404') return normalized;
+  const hashIdx = rawPath.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
+  const qIdx = withoutHash.indexOf('?');
+  const pathPart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
+  const clean = pathPart.toLowerCase().replace(/\/+$/, '');
+  const canonical = clean + '/';
+  if (STATIC_DOCUMENT_PATHS.has(canonical)) {
+    return { path: canonical, hash: normalized.hash, search: normalized.search };
+  }
+  return normalized;
 }

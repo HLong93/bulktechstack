@@ -1,6 +1,6 @@
 import { googleGateway } from '../analytics/gateway.mjs';
 import { payment } from '../billing/payment.mjs';
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
+import { resolvePublicRoute } from '../src/normalizeRoutePath';
 import { handleSiteEvent, type EventEnv } from './siteEvents';
 import { countCheckout, handleFunnel } from './funnel';
 
@@ -30,7 +30,7 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
 
   const { pathname } = url;
   const directory = pathname.replace(/\/index\.html$/, '/');
-  const route = normalizeRoutePath(directory);
+  const route = resolvePublicRoute(directory);
   // Only actual build directories have an index.html, not legacy aliases.
   const page = route.path !== '/404' && (directory === pathname || directory === route.path);
   if (page && route.path !== pathname) {

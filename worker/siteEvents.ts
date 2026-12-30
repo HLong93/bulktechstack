@@ -1,4 +1,4 @@
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
+import { resolvePublicRoute } from '../src/normalizeRoutePath';
 
 interface EventDatabase {
   prepare(sql: string): {
@@ -44,7 +44,7 @@ function safePath(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 1024 || !value.startsWith('/') || value.startsWith('//')) {
     return null;
   }
-  return normalizeRoutePath(value).path;
+  return resolvePublicRoute(value).path;
 }
 
 function flagged(value: unknown): boolean {

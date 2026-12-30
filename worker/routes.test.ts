@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
+import { normalizeRoutePath, STATIC_DOCUMENT_PATHS } from '../src/normalizeRoutePath';
 import { PAGE_TITLES } from '../src/pageMeta';
 import worker from './index';
 
@@ -36,8 +36,11 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(15);
-    expect(pages.slice().sort()).toEqual(Object.keys(PAGE_TITLES).filter(p => p !== '/404').sort());
+    expect(pages).toHaveLength(18);
+    expect(pages.slice().sort()).toEqual([
+      ...Object.keys(PAGE_TITLES).filter(p => p !== '/404'),
+      ...STATIC_DOCUMENT_PATHS,
+    ].sort());
     const { send } = fixture();
     for (const path of pages) {
       const res = await send(path);

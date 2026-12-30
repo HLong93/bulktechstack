@@ -7,7 +7,7 @@ export interface FooterProps {
 
 const FOOTER_COLUMNS: ReadonlyArray<{
   heading: string;
-  links: ReadonlyArray<{ label: string; path: string }>;
+  links: ReadonlyArray<{ label: string; path: string; standalone?: boolean }>;
 }> = [
   {
     heading: 'Observatory',
@@ -32,6 +32,9 @@ const FOOTER_COLUMNS: ReadonlyArray<{
   {
     heading: 'Resources',
     links: [
+      { label: 'Help Center', path: '/help/', standalone: true },
+      { label: 'For Outbound SDRs', path: '/for-outbound-sdrs/', standalone: true },
+      { label: 'Reimbursement attachment', path: '/invoice/', standalone: true },
       { label: 'Methodology', path: '/about/' },
       { label: 'Confidence Rubric', path: '/about/#confidence' },
       { label: 'DNS Blind Spots', path: '/about/#blind-spots' },
@@ -150,7 +153,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   key={`${column.heading}-${item.label}`}
                   href={item.path}
-                  onClick={(e) => handleLink(e, item.path)}
+                  onClick={item.standalone ? undefined : (e) => handleLink(e, item.path)}
                 >
                   {item.label}
                 </a>

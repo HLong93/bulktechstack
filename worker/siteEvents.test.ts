@@ -77,6 +77,17 @@ describe('event schema and Worker routing', () => {
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
   });
 
+  it('passes through missing document status without rewriting to the scanner', async () => {
+    const env = makeEnv();
+    const html = readFileSync(new URL('../public/404.html', import.meta.url), 'utf8');
+    const missing = new Response(html, { status: 404 });
+    env.ASSETS.fetch.mockResolvedValueOnce(missing);
+    const request = new Request(production + '/help/not-a-route/', { headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('noindex');
+  });
+
   it('handles analytics before assets and suppresses traffic on opt-out', async () => {
     const env = makeEnv();
     const response = await worker.fetch(new Request(production + '/metrics/', { headers: { DNT: '1' } }), env);
