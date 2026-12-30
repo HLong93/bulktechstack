@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { CheckCircle2, Clipboard, FileJson, Globe, Mail, Search, Server, ShieldCheck, X } from 'lucide-react';
+import { CheckCircle2, ChevronDown, Clipboard, FileJson, Globe, Mail, Search, Server, ShieldCheck, X } from 'lucide-react';
 import { beginScan, recordExport } from '../analytics/measurement';
 import { refreshBilling, useBilling } from '../billing';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
@@ -12,12 +12,19 @@ import { inspectRecord, restoreRecordFocus } from './decoderFocus';
 type Copy = (text: string) => Promise<boolean>;
 type Format = 'Markdown' | 'JSON';
 const icons = [Mail, ShieldCheck, Server, CheckCircle2];
+const groupCats = ['workspace', 'security', 'cloud', 'crm'] as const;
 const messages = {
   complete: 'Checks complete', partial: 'Partial results', failed: 'Couldn’t reach a resolver.',
   'not-found': 'Domain not found. Check the spelling.', empty: 'No records found for these checks.',
 };
 const utc = (timestamp: string | number) => new Date(timestamp).toUTCString();
 const countLabel = (count: number, label: string) => `${count} ${label}${count === 1 ? '' : 's'}`;
+
+function kindCat(kind: Evidence['kind']): 'workspace' | 'security' | 'cloud' | 'crm' {
+  if (kind === 'MX') return 'workspace';
+  if (kind === 'SPF' || kind === 'DMARC') return 'security';
+  return 'crm';
+}
 
 function CopyActions({ report, copy }: { report: Report; copy: Copy }) {
   const [full, setFull] = useState(false);
@@ -45,17 +52,17 @@ function CopyActions({ report, copy }: { report: Report; copy: Copy }) {
   }
   return <div className="dec-copy">
     <div className="dec-actions">
-      {(['Markdown', 'JSON'] as const).map(format => <button key={format} className="bts-btn" onClick={() => void write(format)}>
-        {format === 'Markdown' ? <Clipboard size={15} /> : <FileJson size={15} />}
+      {(['Markdown', 'JSON'] as const).map(format => <button key={format} type="button" className={`bts-btn bts-btn-secondary${copied === format ? ' is-copied' : ''}`} onClick={() => void write(format)}>
+        {format === 'Markdown' ? <Clipboard size={15} aria-hidden="true" /> : <FileJson size={15} aria-hidden="true" />}
         {copied === format ? 'Copied' : `Copy ${format}`}
       </button>)}
     </div>
-    <label><input type="checkbox" checked={full} onChange={e => {
+    <label className="dec-unredact"><input type="checkbox" checked={full} onChange={e => {
       copyRequest.current++;
       setFull(e.target.checked); setManual(''); setCopied(null);
-    }} /> Include unredacted records</label>
+    }} /> <span>Include unredacted records</span></label>
     {full && <div className="dec-warn">Copies tokens and reporting addresses. Review before sharing.</div>}
-    {manual && <label>Select and copy<textarea className="bts-textarea" readOnly value={manual} ref={selection} rows={6} /></label>}
+    {manual && <label className="dec-manual">Select and copy<textarea className="bts-textarea" readOnly value={manual} ref={selection} rows={6} /></label>}
   </div>;
 }
 
@@ -67,12 +74,27 @@ function RecordRow({ record }: { record: Evidence }) {
     setReveal(false);
     restoreRecordFocus(e.currentTarget);
   }}>
-    <summary><strong>{record.id}</strong> · {record.kind} · {record.owner} <span>{record.type} / Show raw record</span></summary>
-    <div>{record.resolver} · {utc(record.observedAt)}{record.ttl !== null && ` · TTL ${record.ttl}s`}</div>
-    <pre>{reveal ? record.raw : masked}</pre>
-    {masked !== record.raw && <button className="bts-btn" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>
-      {reveal ? 'Hide raw value' : 'Reveal locally'}
-    </button>}
+    <summary>
+      <span className="dec-raw-id bts-mono">{record.id}</span>
+      <span className="bts-badge bts-mono dec-raw-kind" data-cat={kindCat(record.kind)}>{record.kind}</span>
+      <span className="dec-raw-owner bts-mono">{record.owner}</span>
+      <span className="dec-raw-meta bts-mono">{record.type}</span>
+      <span className="dec-raw-action">
+        <span>Show raw record</span>
+        <ChevronDown size={15} aria-hidden="true" />
+      </span>
+    </summary>
+    <div className="dec-raw-body">
+      <div className="dec-raw-wire-meta bts-mono">
+        <span>{record.resolver}</span>
+        <span>{utc(record.observedAt)}</span>
+        {record.ttl !== null && <span>TTL {record.ttl}s</span>}
+      </div>
+      <pre>{reveal ? record.raw : masked}</pre>
+      {masked !== record.raw && <button type="button" className="bts-btn bts-btn-secondary bts-btn-sm" aria-pressed={reveal} onClick={() => setReveal(!reveal)}>
+        {reveal ? 'Hide raw value' : 'Reveal locally'}
+      </button>}
+    </div>
   </details>;
 }
 
@@ -81,40 +103,69 @@ function EvidenceGroups({ report }: { report: Report }) {
     <div className="dec-grid">
       {GROUPS.map((group, i) => {
         const Icon = icons[i];
+        const cat = groupCats[i];
         const rows = report.findings.filter(f => f.group === group);
         const findings = rows.map((f, j) => <div className="dec-finding" key={j}>
-          <div><strong>{f.rule}</strong> <code>{f.matchedText}</code><p>{f.meaning}</p></div>
-          {f.recordIds.map(id => <button className="bts-btn dec-ref" key={id} aria-label={`Show record ${id}`} aria-controls={id} onClick={e => {
-            const row = document.getElementById(id);
-            if (row instanceof HTMLDetailsElement) inspectRecord(row, e.currentTarget);
-          }}>{id}</button>)}
+          <div className="dec-finding-body">
+            <div className="dec-finding-head">
+              <strong>{f.rule}</strong>
+              <code>{f.matchedText}</code>
+            </div>
+            <p>{f.meaning}</p>
+          </div>
+          <div className="dec-finding-refs">
+            {f.recordIds.map(id => <button type="button" className="bts-btn dec-ref" key={id} aria-label={`Show record ${id}`} aria-controls={id} onClick={e => {
+              const row = document.getElementById(id);
+              if (row instanceof HTMLDetailsElement) inspectRecord(row, e.currentTarget);
+            }}>{id}</button>)}
+          </div>
         </div>);
-        return <section key={group} className="dec-group">
-          <h3><Icon size={17} />{group} <span>{rows.length}</span></h3>
-          {rows.length ? findings.slice(0, 2) : <p>Not evidenced by these records.</p>}
-          {rows.length > 2 && <details><summary>Show {rows.length - 2} more {rows.length === 3 ? 'finding' : 'findings'}</summary>{findings.slice(2)}</details>}
+        return <section key={group} className="dec-group" data-cat={cat}>
+          <div className="dec-group-head">
+            <h3><Icon size={16} aria-hidden="true" /><span>{group}</span></h3>
+            <span className="bts-badge bts-mono dec-group-count">{rows.length}</span>
+          </div>
+          {rows.length ? findings.slice(0, 2) : <p className="dec-group-empty">Not evidenced by these records.</p>}
+          {rows.length > 2 && <details className="dec-more">
+            <summary>
+              <span>Show {rows.length - 2} more {rows.length === 3 ? 'finding' : 'findings'}</span>
+              <ChevronDown size={15} aria-hidden="true" />
+            </summary>
+            {findings.slice(2)}
+          </details>}
         </section>;
       })}
     </div>
-    <h3>Raw records · {report.records.length}</h3>
-    <p>Each evidence ID refers to one answer, even if it appears in several groups. Sensitive values are hidden by default. Revealing a record here does not change your export.</p>
-    {report.records.map(record => <RecordRow key={record.id} record={record} />)}
+
+    <div className="dec-raw-section">
+      <div className="dec-raw-head">
+        <div>
+          <h3 className="bts-display">Raw DNS wire records</h3>
+          <p>Each evidence ID refers to one answer, even if it appears in several groups. Sensitive values are hidden by default. Revealing a record here does not change your export.</p>
+        </div>
+        <span className="bts-badge bts-mono">{countLabel(report.records.length, 'record')}</span>
+      </div>
+      <div className="dec-raw-ledger">
+        {report.records.map(record => <RecordRow key={record.id} record={record} />)}
+      </div>
+    </div>
   </>;
 }
 
 function BulkLinks() {
   const plan = useBilling();
   return <aside className="dec-bulk">
-    <div><h3>Checking 500 client domains?</h3>
-      Split them into two files of {PACK_ROWS}. Try {FREE_ROWS} domains free. The $29 CSV Pack includes five batches of up to {PACK_ROWS} unique domains each, paid once.
+    <div className="dec-bulk-copy">
+      <h3>Checking 500 client domains?</h3>
+      <p>Split them into two files of {PACK_ROWS}. Try {FREE_ROWS} domains free. The $29 CSV Pack includes five batches of up to {PACK_ROWS} unique domains each, paid once.</p>
     </div>
     <div className="dec-actions">
       <a href="/csv-tech-stack-checker/" className="bts-btn bts-btn-primary">Open CSV Studio</a>
-      {plan.returning || plan.receiptStatus === 'unknown' ? <span>Payment not confirmed. Don’t pay again.</span>
-        : plan.phase === 'failed' ? <button className="bts-btn" onClick={refreshBilling}>Recheck balance</button>
-        : plan.phase === 'loading' ? <span>Checking balance…</span>
-        : plan.credits > 0 ? <span>{plan.credits === 1 ? '1 batch' : `${plan.credits} batches`} available</span>
-        : <a href="/pricing/#csv-pack" className="bts-btn">{plan.products.includes('csv') ? 'View $29 CSV Pack' : 'Pack details · checkout unavailable'}</a>}
+      {plan.returning || plan.receiptStatus === 'unknown' ? <span className="dec-bulk-status">Payment not confirmed. Don’t pay again.</span>
+        : plan.phase === 'failed' ? <button type="button" className="bts-btn bts-btn-secondary" onClick={refreshBilling}>Recheck balance</button>
+        : plan.phase === 'loading' ? <span className="dec-bulk-status">Checking balance…</span>
+        : plan.credits > 0 ? <span className="bts-badge bts-badge-signal bts-mono">{plan.credits === 1 ? '1 batch' : `${plan.credits} batches`} available</span>
+        : <a href="/pricing/#csv-pack" className="bts-btn bts-btn-secondary">{plan.products.includes('csv') ? 'View $29 CSV Pack' : 'Pack details · checkout unavailable'}</a>}
     </div>
   </aside>;
 }
@@ -140,23 +191,46 @@ function Results({ report, copy, retry }: { report: Report; copy: Copy; retry: (
     return () => clearTimeout(timer);
   }, [retryAt, waiting]);
   const canCopy = report.status !== 'failed' && report.status !== 'not-found';
+  const statusTone = report.status === 'complete' ? 'is-ok' : report.status === 'partial' || report.status === 'empty' ? 'is-warn' : 'is-err';
   return <section className="dec-results">
     <div className="dec-summary">
-      <div><span className="dec-label">{report.sample ? 'Saved example · not live' : 'Live lookup'} · {utc(report.observedAt!)}</span>
-        <h2 tabIndex={-1} ref={headingRef}>{report.domain} · {messages[report.status]}</h2>
-        <p>{countLabel(report.records.length, 'record')}{failed.length > 0 && ` · ${countLabel(failed.length, 'check')} unavailable`} · {report.rulesVersion} · Registrable domain only</p>
+      <div className="dec-summary-main">
+        <div className="dec-summary-meta">
+          <span className={`bts-badge bts-mono ${report.sample ? 'bts-badge-signal' : 'bts-badge-ok'}`}>
+            <span className={`bts-status-dot ${statusTone}`} aria-hidden="true" />
+            {report.sample ? 'Saved example · not live' : 'Live lookup'}
+          </span>
+          <span className="bts-mono dec-timestamp">{utc(report.observedAt!)}</span>
+        </div>
+        <h2 tabIndex={-1} ref={headingRef}>
+          <span className="bts-mono">{report.domain}</span>
+          <span className="dec-summary-status">{messages[report.status]}</span>
+        </h2>
+        <p className="bts-mono dec-summary-specs">
+          {countLabel(report.records.length, 'record')}
+          {failed.length > 0 && ` · ${countLabel(failed.length, 'check')} unavailable`}
+          {' · '}{report.rulesVersion}{' · Registrable domain only'}
+        </p>
       </div>
       {canCopy && <CopyActions report={report} copy={copy} />}
     </div>
-    <div className="dec-checks">{report.checks.map(c => <div key={c.source}>
-      <strong>{c.source === 'TXT' ? 'TXT / SPF' : c.source}</strong>
-      {c.status === 'ok' ? countLabel(c.count!, 'answer') : c.status === 'unavailable' ? 'Unknown' : c.status === 'nodata' ? 'No answers' : 'Name not found'}
-    </div>)}</div>
-    {report.warnings.map(w => <div key={w} className="dec-warn">{w}</div>)}
-    {failed.length > 0 && <button className="bts-btn" disabled={waiting} onClick={retry}>
+    <div className="dec-checks">{report.checks.map(c => {
+      const dot = c.status === 'ok' ? 'is-ok' : c.status === 'nxdomain' ? 'is-err' : 'is-warn';
+      return <div key={c.source} className="dec-check-cell">
+        <span className="dec-check-name">
+          <span className={`bts-status-dot ${dot}`} aria-hidden="true" />
+          <strong>{c.source === 'TXT' ? 'TXT / SPF' : c.source}</strong>
+        </span>
+        <span className="dec-check-val bts-num">
+          {c.status === 'ok' ? countLabel(c.count!, 'answer') : c.status === 'unavailable' ? 'Unknown' : c.status === 'nodata' ? 'No answers' : 'Name not found'}
+        </span>
+      </div>;
+    })}</div>
+    {report.warnings.map(w => <div key={w} className="bts-alert bts-alert-warn dec-alert">{w}</div>)}
+    {failed.length > 0 && <div className="dec-retry-row"><button type="button" className="bts-btn bts-btn-secondary" disabled={waiting} onClick={retry}>
       {waiting ? `Retry after ${utc(retryAt)}` : 'Retry failed checks'}
-    </button>}
-    {canCopy && <p>{report.limits}</p>}
+    </button></div>}
+    {canCopy && <p className="dec-limits">{report.limits}</p>}
     {report.records.length > 0 && <EvidenceGroups report={report} />}
     {!report.sample && report.records.length > 0 && <BulkLinks />}
   </section>;
@@ -217,50 +291,102 @@ export default function DnsDecoderPage({ copy }: { copy: Copy }) {
       if (active.current === controller) { setPending(null); active.current = null; }
     }
   }
-  return <article className="decoder" data-clarity-mask="true">
+  return <article className="decoder-root" data-clarity-mask="true">
     <script type="application/ld+json">{schema}</script>
-    <span className="dec-label">Free tool / DNS stack decoder</span>
-    <h1 className="bts-page-title">{heading}</h1><p className="bts-page-lead">{intro}</p>
-    <form onSubmit={e => { e.preventDefault(); void run(); }}>
-      <label htmlFor="decoder-input">Domain, website URL or work email</label>
-      <div className="dec-input">
-        <div className="bts-input-wrap">
-          <Globe className="bts-input-icon" size={17} />
-          <input id="decoder-input" className="bts-input has-icon has-clear" placeholder="example.com" value={input}
-            spellCheck={false} autoComplete="off" autoCapitalize="none" aria-describedby="decoder-preview" aria-invalid={!!error}
-            ref={field} onBlur={() => setPreviewReady(true)}
-            onChange={e => edit(e.target.value, (e.nativeEvent as InputEvent).inputType === 'insertFromPaste')}
-            onPaste={e => {
-              // A single-line input silently strips CR/LF before onChange.
-              if (/[\r\n\t]/.test(e.clipboardData.getData('text'))) {
-                e.preventDefault(); edit(''); setError('Paste one domain without tabs or line breaks.');
-              }
-            }} />
-          {input && <button type="button" className="bts-input-clear" aria-label="Clear domain" onClick={() => { edit(''); field.current?.focus(); }}><X size={17} /></button>}
+    <header className="bts-page-head">
+      <div className="bts-container-wide dec-mast">
+        <div>
+          <h1 className="bts-page-title">{heading}</h1>
+          <p className="bts-page-lead">{intro}</p>
         </div>
-        <button className="bts-btn bts-btn-primary" disabled={!input.trim() || !!pending}><Search size={17} />{pending ? 'Checking…' : report && !report.sample ? 'Refresh records' : 'Decode domain'}</button>
+        <div className="dec-channel-strip" aria-label="Queried DNS record channels">
+          <span className="bts-badge bts-mono"><span className="bts-status-dot is-ok" aria-hidden="true" />DoH direct</span>
+          <span className="bts-badge bts-mono">MX</span>
+          <span className="bts-badge bts-mono">TXT / SPF</span>
+          <span className="bts-badge bts-mono">_dmarc</span>
+        </div>
       </div>
-      <div id="decoder-preview" aria-live="polite" className={error ? 'dec-warn' : ''}>{error || (preview
-        ? <>Will check <strong>{preview.domain}</strong>{preview.display !== preview.domain && ` (${preview.display})`}</>
-        : 'Only the registrable domain is checked. No mailbox lookup.')}</div>
-      <div className="dec-examples"><span>Saved examples</span>{EXAMPLES.map(item => <button key={item.host} type="button" data-shipsite-sample="" className="bts-btn" onClick={() => {
-        edit(item.host); setReport(decodeDns(item.host, exampleChecks(item), true));
-      }}>{item.host}</button>)}<span>{VERIFIED_SNAPSHOT_CAPTURED_UTC}</span></div>
-      <p>Live checks send DNS names to Google Public DNS or Cloudflare. Your email name and URL path stay in this browser. <a href="/privacy/">Privacy</a></p>
-    </form>
-    {pending && <section className="dec-progress">
-      <div role="status">{pending.length} of 3 checks finished{slow ? ' · Still waiting for DNS…' : ''}</div>
-      <div className="dec-checks">{SOURCES.map(s => <div key={s}><strong>{s}</strong>{pending.find(c => c.source === s)?.status ?? 'Checking…'}</div>)}</div>
-      <button className="bts-btn" onClick={() => { edit(input); field.current?.focus(); }}>Cancel</button>
-    </section>}
-    {report && <Results key={`${report.domain}-${report.observedAt}`} report={report} copy={copy} retry={() => void run(true)} />}
-    {!report && !pending && <section className="dec-guide">
-      <div><span className="dec-label">Example · TXT record</span>
-        <pre>v=spf1 <strong>include:_spf.salesforce.com</strong> -all</pre></div>
-      <div><h2>Read the DNS evidence</h2><p>This domain references Salesforce in its sending policy. That’s a lead to check, not proof of a paid account. <a href="/about/">How matching works</a></p></div>
-    </section>}
-    <section className="dec-faq"><h2>DNS stack decoder FAQ</h2>
-      {faq.map(([q, a]) => <details key={q}><summary>{q}</summary><p>{a}</p></details>)}
-    </section>
+    </header>
+
+    <div className="bts-container-wide decoder">
+      <form className="dec-console" onSubmit={e => { e.preventDefault(); void run(); }}>
+        <div className="dec-console-bar">
+          <label htmlFor="decoder-input">Domain, website URL or work email</label>
+          <span className="bts-mono dec-console-scope">Browser-local extraction</span>
+        </div>
+        <div className="dec-console-body">
+          <div className="dec-input">
+            <div className="bts-input-wrap">
+              <Globe className="bts-input-icon" size={16} aria-hidden="true" />
+              <input id="decoder-input" className="bts-input has-icon has-clear" placeholder="example.com" value={input}
+                spellCheck={false} autoComplete="off" autoCapitalize="none" aria-describedby="decoder-preview" aria-invalid={!!error}
+                ref={field} onBlur={() => setPreviewReady(true)}
+                onChange={e => edit(e.target.value, (e.nativeEvent as InputEvent).inputType === 'insertFromPaste')}
+                onPaste={e => {
+                  // A single-line input silently strips CR/LF before onChange.
+                  if (/[\r\n\t]/.test(e.clipboardData.getData('text'))) {
+                    e.preventDefault(); edit(''); setError('Paste one domain without tabs or line breaks.');
+                  }
+                }} />
+              {input && <button type="button" className="bts-input-clear" aria-label="Clear domain" onClick={() => { edit(''); field.current?.focus(); }}><X size={16} aria-hidden="true" /></button>}
+            </div>
+            <button className="bts-btn bts-btn-primary" disabled={!input.trim() || !!pending}><Search size={16} aria-hidden="true" />{pending ? 'Checking…' : report && !report.sample ? 'Refresh records' : 'Decode domain'}</button>
+          </div>
+          <div id="decoder-preview" aria-live="polite" className={error ? 'dec-warn' : 'dec-preview'}>{error || (preview
+            ? <>Will check <strong>{preview.domain}</strong>{preview.display !== preview.domain && ` (${preview.display})`}</>
+            : 'Only the registrable domain is checked. No mailbox lookup.')}</div>
+          <div className="dec-examples">
+            <span className="dec-examples-label">Saved examples</span>
+            <div className="dec-examples-pills">
+              {EXAMPLES.map(item => <button key={item.host} type="button" data-shipsite-sample=""
+                className={`dec-example-pill${report?.sample && report.domain === item.host ? ' is-active' : ''}`}
+                onClick={() => {
+                  edit(item.host); setReport(decodeDns(item.host, exampleChecks(item), true));
+                }}>{item.host}</button>)}
+            </div>
+            <span className="bts-mono dec-examples-date">{VERIFIED_SNAPSHOT_CAPTURED_UTC}</span>
+          </div>
+        </div>
+        <p className="dec-console-foot">Live checks send DNS names to Google Public DNS or Cloudflare. Your email name and URL path stay in this browser. <a href="/privacy/">Privacy</a></p>
+      </form>
+
+      {pending && <section className="dec-progress">
+        <div role="status" className="dec-progress-head">
+          <span className="bts-status-dot is-warn" aria-hidden="true" />
+          <span>{pending.length} of 3 checks finished{slow ? ' · Still waiting for DNS…' : ''}</span>
+        </div>
+        <div className="dec-checks">{SOURCES.map(s => <div key={s} className="dec-check-cell"><strong>{s}</strong><span>{pending.find(c => c.source === s)?.status ?? 'Checking…'}</span></div>)}</div>
+        <button type="button" className="bts-btn bts-btn-secondary" onClick={() => { edit(input); field.current?.focus(); }}>Cancel</button>
+      </section>}
+
+      {report && <Results key={`${report.domain}-${report.observedAt}`} report={report} copy={copy} retry={() => void run(true)} />}
+
+      {!report && !pending && <section className="dec-guide">
+        <div className="dec-guide-wire">
+          <div className="dec-guide-bar">
+            <span className="bts-badge bts-mono" data-cat="security">TXT / SPF</span>
+            <span className="bts-mono bts-subtle">Sample wire answer</span>
+          </div>
+          <pre>v=spf1 <strong>include:_spf.salesforce.com</strong> -all</pre>
+        </div>
+        <div className="dec-guide-note">
+          <h2>Read the DNS evidence</h2>
+          <p>This domain references Salesforce in its sending policy. That’s a lead to check, not proof of a paid account. <a href="/about/">How matching works</a></p>
+        </div>
+      </section>}
+
+      <section className="dec-faq">
+        <div className="dec-faq-head">
+          <h2>DNS stack decoder FAQ</h2>
+          <span className="bts-mono bts-subtle">{faq.length} notes</span>
+        </div>
+        <div className="dec-faq-list">
+          {faq.map(([q, a]) => <details key={q} className="dec-faq-item">
+            <summary><span>{q}</span><ChevronDown size={16} aria-hidden="true" /></summary>
+            <p>{a}</p>
+          </details>)}
+        </div>
+      </section>
+    </div>
   </article>;
 }
