@@ -475,7 +475,7 @@ export function TopBar({
                   onClick={onToggleAudio}
                   aria-pressed={audioEnabled}
                   aria-label={audioEnabled ? 'Mute DNS audio telemetry' : 'Enable subtle DNS audio telemetry'}
-                  style={{ minHeight: '36px', paddingInline: '10px', fontSize: '0.75rem', flexShrink: 0 }}
+                  style={{ minHeight: '44px', paddingInline: '10px', fontSize: '0.75rem', flexShrink: 0 }}
                 >
                   {audioEnabled ? (
                     <Volume2 size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
