@@ -23,7 +23,7 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
   {
     feature: 'Domains per browser batch',
     free: 'Up to 10',
-    pack: 'Up to 250 / file',
+    pack: 'Up to 250 unique / batch',
     pro: 'Up to 1,000 / run',
     agency: 'Up to 5,000 / run',
   },
@@ -419,7 +419,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   </div>
                   <ul className="pricing-features">
                     {[
-                      '5 × 250-row enrichment packs',
+                      '5 × 250 unique-domain enrichment batches',
                       'Duplicate-host lookup dedupe',
                       'Exact Account ID rejoin export',
                       'One-time payment with no renewal',

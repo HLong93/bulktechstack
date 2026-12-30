@@ -288,7 +288,7 @@ function resolveBtsPlan(monthlyAccounts: number, seats: number): {
   return {
     tierName: `CSV Pack (${packsNeededPerYear}× $29 once)`,
     annualUsd: packAnnual,
-    detailLine: `$29 one-time per 5×250-row pack · credits never expire (or Pro at $40.83/mo annual)`,
+    detailLine: `$29 one-time per 5×250 unique-domain pack · credits never expire (or Pro at $40.83/mo annual)`,
     isPreLaunch: true,
   };
 }

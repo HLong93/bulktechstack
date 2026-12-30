@@ -21,7 +21,8 @@ function Sample({ locale }: { locale: Locale }) {
         <g fill="currentColor" fontSize="15">
           <text x="6" y="61">0041</text><text x="6" y="101">0042</text><text x="6" y="146">0043</text>
           <text x="127" y="81">atlas.example</text><text x="127" y="146">nova.example</text>
-          <text x="286" y="81">reject</text><text x="286" y="146">none</text>
+          <text x="286" y="81" fill="var(--bts-signal-bright)" fontWeight="600">reject</text>
+          <text x="286" y="146" fill="var(--bts-ink-muted)">none</text>
         </g>
       </svg>
       <p>{t.caption}</p>
