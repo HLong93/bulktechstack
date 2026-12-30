@@ -17,20 +17,25 @@ export function renderResource(path: string) {
   return renderToStaticMarkup(<>
     <a href="#content" className="bts-skip-link">Skip to content</a>
     <header className="bts-header">
-      <div className="bts-container resource-header">
+      <div className="bts-container-wide resource-header">
         <a className="bts-brand" href="/"><img width="24" height="24" alt="" src="/favicon.svg" /><span className="bts-brand-name">BulkTechStack</span></a>
         <nav aria-label="Tools">
-          <a href="/csv-tech-stack-checker/">CSV Studio</a><a href="/pricing/">Pricing</a>
-          <button className="bts-btn bts-btn-icon bts-btn-ghost" id="resource-theme" aria-label="Toggle light and dark theme" hidden><SunMoon size={18} aria-hidden="true" /></button>
+          <a href="/">Observatory</a>
+          <a href="/csv-tech-stack-checker/">CSV Studio</a>
+          <a href="/pricing/">Pricing</a>
+          <button className="bts-btn bts-btn-icon bts-btn-ghost" id="resource-theme" aria-label="Toggle light and dark theme" hidden><SunMoon size={16} aria-hidden="true" /></button>
         </nav>
       </div>
     </header>
-    <main className="bts-container resource-main" id="content"><route.Page /></main>
+    <main className="resource-main" id="content"><route.Page /></main>
     <footer className="bts-footer">
-      <nav className="bts-container resource-footer" aria-label="Resources">
-        {resources.map(item => <a key={item.path} href={item.path} aria-current={path === item.path ? 'page' : undefined}>{item.label}</a>)}
-        <a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a>
-      </nav>
+      <div className="bts-container-wide resource-footer-inner">
+        <nav className="resource-footer" aria-label="Resources">
+          {resources.map(item => <a key={item.path} href={item.path} aria-current={path === item.path ? 'page' : undefined}>{item.label}</a>)}
+          <a href="/privacy/">Privacy</a><a href="/terms/">Terms</a><a href="/contact/">Contact</a>
+        </nav>
+        <span className="bts-mono resource-footer-meta">Browser-local DNS · Zero server storage</span>
+      </div>
     </footer>
   </>);
 }

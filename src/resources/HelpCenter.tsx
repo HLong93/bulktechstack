@@ -84,40 +84,65 @@ export function HelpCenter() {
   };
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replaceAll('<', '\\u003c') }} />
-    <h1 className="bts-page-title">Help Center</h1>
-    <p className="bts-page-lead">Get a CSV ready, read a DNS result or track down a receipt.</p>
-    <div className="resource-split help-layout">
-      <section aria-label="Help articles">
-        <div id="help-controls" hidden>
-          <label className="bts-input-wrap">
-            <Search aria-hidden="true" className="bts-input-icon" size={17} />
-            <input id="help-search" className="bts-input has-icon" type="search" maxLength={120} autoComplete="off"
-              aria-label="Search help articles" placeholder="Search for CSV, timeouts, refunds…" />
-          </label>
-          <div className="resource-actions" role="group" aria-label="Filter by category">
-            {['All', ...new Set(articles.map(a => a.category))].map(category =>
-              <button className="bts-chip" key={category} data-filter={category} aria-pressed={category === 'All'}>{category}</button>)}
-          </div>
-          <p id="help-count" role="status" className="bts-muted">{articles.length} articles</p>
-          <div id="help-empty" hidden>
-            <p>No matches. Try a shorter phrase or search all categories.</p>
-            <button className="bts-btn" id="help-reset">Clear search and filters</button>
-          </div>
+    <section className="bts-page-head">
+      <div className="bts-container-wide resource-mast">
+        <div>
+          <h1 className="bts-page-title">Help Center</h1>
+          <p className="bts-page-lead">Get a CSV ready, read a DNS result or track down a receipt.</p>
         </div>
-        {articles.map(a => <details className="resource-question" key={a.id} id={a.id} data-category={a.category}>
-          <summary>{a.question}<ChevronDown size={18} aria-hidden="true" /></summary>
-          <p>{a.answer}</p><p>{a.next}</p>
-          <a href={a.link}>{a.label}</a>
-        </details>)}
-      </section>
-      <aside className="help-contact">
-        <Mail aria-hidden="true" size={24} />
-        <h2>Still stuck?</h2>
-        <p>Choose a topic to open a draft to <a href="mailto:hello@bulktechstack.com">hello@bulktechstack.com</a>.</p>
-        {['Technical issue', 'Billing and invoices', 'Refund request', 'Privacy question'].map(topic =>
-          <a className="contact-topic" key={topic} href={`mailto:hello@bulktechstack.com?subject=${encodeURIComponent(`BulkTechStack: ${topic}`)}`}>{topic}</a>)}
-        <p className="bts-muted">Leave out prospect lists, private DNS records, passwords and card details.</p>
-      </aside>
+        <div className="resource-mast-badges">
+          <span className="bts-badge bts-mono">{articles.length} guides</span>
+          <span className="bts-badge bts-mono">CSV · DNS · Privacy · Billing</span>
+        </div>
+      </div>
+    </section>
+    <div className="bts-container-wide resource-body">
+      <div className="resource-split help-layout">
+        <section aria-label="Help articles" className="help-articles">
+          <div id="help-controls" className="help-toolbar" hidden>
+            <div className="help-search-row">
+              <label className="bts-input-wrap">
+                <Search aria-hidden="true" className="bts-input-icon" size={16} />
+                <input id="help-search" className="bts-input has-icon" type="search" maxLength={120} autoComplete="off"
+                  aria-label="Search help articles" placeholder="Search for CSV, timeouts, refunds…" />
+              </label>
+              <p id="help-count" role="status" className="bts-mono help-count">{articles.length} articles</p>
+            </div>
+            <div className="help-filters" role="group" aria-label="Filter by category">
+              {['All', ...new Set(articles.map(a => a.category))].map(category =>
+                <button className="bts-chip" key={category} data-filter={category} aria-pressed={category === 'All'}>{category}</button>)}
+            </div>
+            <div id="help-empty" className="help-empty" hidden>
+              <p>No matches. Try a shorter phrase or search all categories.</p>
+              <button className="bts-btn bts-btn-secondary bts-btn-sm" id="help-reset">Clear search and filters</button>
+            </div>
+          </div>
+          <div className="resource-ledger">
+            {articles.map(a => <details className="resource-question" key={a.id} id={a.id} data-category={a.category}>
+              <summary>{a.question}<ChevronDown size={17} aria-hidden="true" /></summary>
+              <div className="resource-answer">
+                <p>{a.answer}</p>
+                <p>{a.next}</p>
+                <a className="resource-answer-link" href={a.link}>{a.label}</a>
+              </div>
+            </details>)}
+          </div>
+        </section>
+        <aside className="help-contact">
+          <div className="help-contact-head">
+            <Mail aria-hidden="true" size={17} />
+            <h2>Still stuck?</h2>
+          </div>
+          <div className="help-contact-body">
+            <p>Choose a topic to open a draft to <a href="mailto:hello@bulktechstack.com">hello@bulktechstack.com</a>.</p>
+            <div className="help-topics">
+              {['Technical issue', 'Billing and invoices', 'Refund request', 'Privacy question'].map(topic =>
+                <a className="contact-topic" key={topic} href={`mailto:hello@bulktechstack.com?subject=${encodeURIComponent(`BulkTechStack: ${topic}`)}`}>{topic}</a>)}
+            </div>
+          </div>
+          <p className="help-contact-note">Leave out prospect lists, private DNS records, passwords and card details.</p>
+        </aside>
+      </div>
     </div>
   </>;
 }
