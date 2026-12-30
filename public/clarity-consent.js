@@ -3,10 +3,10 @@
   const tag = document.currentScript;
   // v2 did not disclose checkout counts. Keep prior refusals, never upgrade a yes.
   const key = 'analytics-choice-v3';
-  const publicPages = new Set(['/', '/es/', '/de/', '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/',
-    '/builtwith-alternative/', '/vs-builtwith/', '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/',
-    '/about/', '/methodology/', '/contact/', '/help/', '/for-outbound-sdrs/', '/privacy/', '/terms/',
-    '/refunds/', '/cookies/']);
+  const publicPages = new Set(['/', '/es/', '/de/', '/fr/', '/ja/', '/pt/', '/dns-stack-decoder/',
+    '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', '/vs-builtwith/',
+    '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/',
+    '/contact/', '/help/', '/for-outbound-sdrs/', '/privacy/', '/terms/', '/refunds/', '/cookies/']);
   const blocked = () => location.origin !== 'https://bulktechstack.com' || location.hostname !== 'bulktechstack.com' ||
     location.search || location.hash || !publicPages.has(location.pathname) ||
     navigator.globalPrivacyControl || [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(v => /^(1|yes)$/i.test(v)) ||
@@ -52,11 +52,24 @@
       label: 'Optionale Analyse', settings: 'Analyseeinstellungen', allow: 'Erlauben', decline: 'Ablehnen',
       prompt: 'Darf Google Analytics Besuche und die Nutzung der Tools zählen? Darf Microsoft Clarity Interaktionen mit maskierten Daten für Heatmaps und Sitzungswiedergaben aufzeichnen? Beide Dienste verwenden Analyse-Cookies. Sie können Ihre Auswahl hier jederzeit ändern.',
     },
+    fr: {
+      label: 'Analyse facultative', settings: 'Paramètres d’analyse', allow: 'Accepter', decline: 'Refuser',
+      prompt: 'Autorisez-vous Google Analytics à compter les visites et les utilisations de l’outil, et Microsoft Clarity à enregistrer les interactions masquées pour les cartes de chaleur et la relecture des sessions ? Ces deux services utilisent des cookies d’analyse. Vous pouvez modifier votre choix ici à tout moment.',
+    },
+    ja: {
+      label: '任意のアクセス解析', settings: 'アクセス解析の設定', allow: '許可する', decline: '拒否する',
+      prompt: 'Google Analyticsによる訪問数・ツール利用回数の集計と、Microsoft Clarityによるヒートマップ作成・セッション再生用の操作記録（入力内容はマスク）を許可しますか？ どちらも解析用Cookieを使用します。設定はここでいつでも変更できます。',
+    },
+    pt: {
+      label: 'Análise opcional', settings: 'Configurações de análise', allow: 'Aceitar', decline: 'Recusar',
+      prompt: 'Permite que o Google Analytics conte as visitas e o uso da ferramenta e que o Microsoft Clarity registre as interações com dados mascarados para mapas de calor e reprodução de sessões? Os dois usam cookies de análise. Você pode mudar sua escolha aqui a qualquer momento.',
+    },
   }[document.documentElement.lang] ?? {
     label: 'Optional analytics', settings: 'Analytics settings', allow: 'Allow', decline: 'Decline',
     prompt: 'Allow daily counts of sample use, pricing and checkout steps, Plausible for traffic, Google Analytics for visits and tool use, and Microsoft Clarity for masked heatmaps and replay? Google and Microsoft use analytics cookies. You can change this here anytime.',
   };
   const panel = document.createElement('aside');
+  panel.className = 'analytics-choice';
   panel.setAttribute('data-analytics-choice', '');
   panel.setAttribute('aria-label', copy.label);
   panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';

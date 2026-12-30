@@ -1,3 +1,7 @@
+import type { languages } from './landing/languages';
+
+export const SCANNER_HEADLINE = 'Catch the stack browser extensions miss.';
+
 export type CanonicalPath =
   | '/'
   | '/dns-stack-decoder/'
@@ -70,11 +74,16 @@ export const ENGLISH_ALIASES = new Map<string, CanonicalPath>([
   ['/support/', '/contact/'], ['/security/', '/privacy/'], ['/refund/', '/refunds/'],
   ['/vendors/', '/'],
 ]);
+export const aliases = ENGLISH_ALIASES;
 
-export function englishPage(path: string): CanonicalPath {
-  return ENGLISH_ALIASES.get(path) ?? (Object.hasOwn(PAGE_TITLES, path) ? path as CanonicalPath : '/404');
+export function isCanonicalPath(path: string): path is CanonicalPath {
+  return Object.hasOwn(PAGE_TITLES, path);
 }
 
-export function canonicalUrl(path: CanonicalPath | '/es/' | '/de/'): string {
+export function englishPage(path: string): CanonicalPath {
+  return ENGLISH_ALIASES.get(path) ?? (isCanonicalPath(path) ? path : '/404');
+}
+
+export function canonicalUrl(path: CanonicalPath | typeof languages[number]['path'] | '/es/' | '/de/'): string {
   return 'https://bulktechstack.com' + path;
 }

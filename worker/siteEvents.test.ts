@@ -212,6 +212,13 @@ describe('anonymous event ingestion', () => {
       utm_campaign: 'launch', utm_content: 'ss_home_hero' });
   });
 
+  it('records only the new language roots, not arbitrary subpaths or query strings', async () => {
+    for (const path of ['/fr/', '/ja/', '/pt/', '/fr/nonexistent']) {
+      expect((await post({ ...event, path: `${path}?scan=private.example` })).status).toBe(204);
+    }
+    expect(rows().map((row: { path: string }) => row.path)).toEqual(['/fr/', '/ja/', '/pt/', '/404']);
+  });
+
   it('discards invalid versions, unverified placements, URLs, query data and unknown paths', async () => {
     for (const site_version_id of ['https://example.org', 'ver_bad?token=secret', 'user_1234', 'ver_' + 'a'.repeat(100), {}, 42]) {
       const result = await post({ ...event, path: '/users/private-id?token=secret', props: {

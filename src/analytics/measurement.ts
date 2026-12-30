@@ -1,5 +1,4 @@
 /// <reference types="vite/client" />
-
 import { PAGE_TITLES } from '../pageMeta';
 import { STATIC_DOCUMENT_PATHS } from '../normalizeRoutePath';
 

@@ -1,11 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import { Check, ChevronUp, Globe, X } from 'lucide-react';
-import { homePaths, languages, type Language } from './home';
+import { allHomePaths, allLanguages, homePaths, languages, type AllLanguage, type Language } from './home';
 
-const labels = {
+const labels: Record<AllLanguage, { name: string; menu: string; question: string; action: string; close: string }> = {
   en: { name: 'English', menu: 'Language', question: 'Would you prefer this page in English?', action: 'Switch to English', close: 'Close' },
   es: { name: 'Español', menu: 'Idioma', question: '¿Prefieres ver esta página en español?', action: 'Cambiar a español', close: 'Cerrar' },
   de: { name: 'Deutsch', menu: 'Sprache', question: 'Möchten Sie diese Seite auf Deutsch lesen?', action: 'Zu Deutsch wechseln', close: 'Schließen' },
+  fr: { name: 'Français', menu: 'Langue', question: 'Préférez-vous cette page en français ?', action: 'Passer en français', close: 'Fermer' },
+  ja: { name: '日本語', menu: '言語', question: 'このページを日本語で表示しますか？', action: '日本語に切り替える', close: '閉じる' },
+  pt: { name: 'Português', menu: 'Idioma', question: 'Prefere ver esta página em português?', action: 'Mudar para português', close: 'Fechar' },
 };
 
 export function LocaleHint({ lang }: { lang: Language }) {
@@ -59,8 +62,8 @@ export function LanguageMenu({ lang }: { lang: Language }) {
 
   const links = (
     <nav aria-label={words.menu}>
-      {languages.map(code => (
-        <a key={code} lang={code} hrefLang={code} href={homePaths[code]} aria-current={code === lang ? 'page' : undefined}>
+      {allLanguages.map(code => (
+        <a key={code} lang={code} hrefLang={code} href={allHomePaths[code]} aria-current={code === lang ? 'page' : undefined}>
           {labels[code].name}{code === lang && <Check size={16} aria-hidden="true" />}
         </a>
       ))}

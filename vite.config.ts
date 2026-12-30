@@ -1,13 +1,16 @@
-import { defineConfig, type Connect, type Plugin } from 'vite';
-import react from '@vitejs/plugin-react';
-import { createElement } from 'react';
 import { readFileSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { createElement } from 'react';
+import { defineConfig, normalizePath, type Connect, type Plugin } from 'vite';
+import react from '@vitejs/plugin-react';
 import { buildSync } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { faq, heading, intro, schema } from './src/decoderContent';
 import { embedHtml, widgetPath } from './src/embed/contract';
 import { homePaths, missingTranslation } from './src/i18n/home';
 import { renderPage } from './src/i18n/render';
+import { renderDocument } from './src/landing/document';
+import { staticLandingLocales } from './src/landing/languages';
 import { StaticPage } from './src/StaticPage';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 import { renderResource, resources } from './src/resources/staticPages';
@@ -19,6 +22,14 @@ const aliases = new Map([
   ['/runsonwhat-alternative', '/vs-runsonwhat/'],
   ['/support', '/contact/'], ['/security', '/privacy/'], ['/refund', '/refunds/'], ['/vendors', '/#signals'],
 ]);
+
+// Dedicated static landing entries (/fr/, /ja/, /pt/) built with src/landing/client.ts only.
+const staticLandingEntries = new Map(
+  staticLandingLocales.map(locale => [
+    normalizePath(resolve(`./${locale}/index.html`)),
+    `/${locale}/`,
+  ]),
+);
 
 function knownRoutes(preview: boolean): Connect.NextHandleFunction {
   return (req, res, next) => {
@@ -37,8 +48,9 @@ function knownRoutes(preview: boolean): Connect.NextHandleFunction {
       return;
     }
     const canonical = `${path}/`;
-    if (resources.some(resource => resource.path === canonical)) req.url = canonical + 'index.html';
-    else if (path && (Object.hasOwn(PAGE_TITLES, canonical) || Object.values(homePaths).includes(canonical as never))) {
+    if (resources.some(resource => resource.path === canonical) || [...staticLandingEntries.values()].includes(canonical)) {
+      req.url = canonical + 'index.html';
+    } else if (path && (Object.hasOwn(PAGE_TITLES, canonical) || Object.values(homePaths).includes(canonical as never))) {
       req.url = preview ? canonical + 'index.html' : '/index.html';
     }
     next();
@@ -48,9 +60,18 @@ function knownRoutes(preview: boolean): Connect.NextHandleFunction {
 function staticRoutes(): Plugin {
   return {
     name: 'static-routes',
+    enforce: 'pre',
+    resolveId(id) {
+      if (staticLandingEntries.has(id)) return id;
+    },
+    load(id) {
+      if (staticLandingEntries.has(id)) return readFileSync('index.html', 'utf8');
+    },
     transformIndexHtml: {
       order: 'pre',
       handler(html, context) {
+        const landingPath = staticLandingEntries.get(normalizePath(context.filename));
+        if (landingPath) return renderDocument(html, landingPath);
         if (!html.includes('<!-- resource-page -->')) return html;
         const path = context.path.replace(/index\.html$/, '');
         return html.replace('<!-- resource-page -->', () => renderResource(path));
@@ -167,7 +188,11 @@ export default defineConfig({
     sourcemap: false,
     target: 'es2022',
     rollupOptions: {
-      input: ['index.html', ...resources.map(({ path }) => path.slice(1) + 'index.html')],
+      input: [
+        'index.html',
+        ...resources.map(({ path }) => path.slice(1) + 'index.html'),
+        ...staticLandingEntries.keys(),
+      ],
       output: {
         manualChunks(id) {
           if (id.includes('node_modules/react/') || id.includes('node_modules/react-dom/')) {

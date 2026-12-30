@@ -6,7 +6,8 @@ import { renderPage } from './render';
 
 const site = 'https://bulktechstack.com';
 const homes = { en: '/', es: '/es/', de: '/de/' } as const;
-const expected = Object.entries({ ...homes, 'x-default': '/' }).map(([lang, path]) => [lang, site + path]);
+const allHomes = { en: '/', es: '/es/', de: '/de/', fr: '/fr/', ja: '/ja/', pt: '/pt/' } as const;
+const expected = Object.entries({ ...allHomes, 'x-default': '/' }).map(([lang, path]) => [lang, site + path]);
 const urls = [...sitemap.matchAll(/<url>([\s\S]*?)<\/url>/g)].map(match => match[1]);
 
 function links(markup: string) {
@@ -26,7 +27,7 @@ describe('product home language cluster', () => {
     expect(entries).toHaveLength(1);
     expect(links(entries[0])).toEqual(expected);
     const anchors = html.match(/<a [^>]+>/gi) ?? [];
-    for (const [code, path] of Object.entries(homes)) {
+    for (const [code, path] of Object.entries(allHomes)) {
       expect(anchors.some(tag => tag.includes(`href="${path}"`) && tag.toLowerCase().includes(`hreflang="${code}"`))).toBe(true);
     }
     expect(html).not.toMatch(/http-equiv="refresh"|location\.(assign|replace)\(/i);
@@ -35,7 +36,7 @@ describe('product home language cluster', () => {
   it('preserves all canonical app pages and does not claim translations of English-only pages', () => {
     const paths = (Object.keys(PAGE_TITLES) as CanonicalPath[]).filter(path => path !== '/404');
     expect(paths).toHaveLength(15);
-    expect(urls).toHaveLength(21);
+    expect(urls).toHaveLength(24);
     for (const path of paths) {
       const entry = urls.find(url => url.includes(`<loc>${site + path}</loc>`));
       expect(entry).toBeDefined();

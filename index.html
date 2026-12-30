@@ -33,7 +33,8 @@
       (function () {
         try {
           var stored = window.localStorage.getItem('bts_theme');
-          var theme = stored === 'daylight' || stored === 'obsidian' ? stored : 'obsidian';
+          var preferLight = document.documentElement.lang !== 'en' && window.matchMedia('(prefers-color-scheme: light)').matches;
+          var theme = stored === 'daylight' || stored === 'obsidian' ? stored : (preferLight ? 'daylight' : 'obsidian');
           var isLight = theme === 'daylight';
           var root = document.documentElement;
           root.setAttribute('data-theme', theme);

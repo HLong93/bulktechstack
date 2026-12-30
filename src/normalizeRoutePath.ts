@@ -20,6 +20,9 @@ export const STATIC_DOCUMENT_PATHS = new Set<string>([
   '/methodology/',
   '/es/',
   '/de/',
+  '/fr/',
+  '/ja/',
+  '/pt/',
 ]);
 
 function isPage(path: string): path is CanonicalPath {

@@ -358,8 +358,18 @@ export default function App() {
       }
     }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (route.path === '/404') link?.remove();
-    else {
+    const noindex = document.querySelector('meta[data-route-404]');
+    if (route.path === '/404') {
+      link?.remove();
+      if (!noindex) {
+        const robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex';
+        robots.setAttribute('data-route-404', '');
+        document.head.appendChild(robots);
+      }
+    } else {
+      noindex?.remove();
       const canonical = link ?? document.createElement('link');
       canonical.rel = 'canonical';
       canonical.href = canonicalUrl(route.path);
@@ -407,7 +417,7 @@ export default function App() {
 
   const funnel = useFunnel(route.path);
   const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
-    if (/^\/(?:methodology|embed\/dns-check|help|for-outbound-sdrs|invoice|es|de)\/?(?:[?#]|$)/.test(rawPath)) {
+    if (/^\/(?:methodology|embed\/dns-check|help|for-outbound-sdrs|invoice|es|de|fr|ja|pt)\/?(?:[?#]|$)/.test(rawPath)) {
       window.location.assign(rawPath);
       return;
     }
