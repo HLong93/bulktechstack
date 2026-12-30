@@ -223,6 +223,27 @@ describe('cache isolation', () => {
     expect(env.DB.prepare).not.toHaveBeenCalled();
   });
 
+  it('serves /brand/logo.svg and /press/*.png with explicit image MIME and public cache, while missing press files return 404', async () => {
+    const fetch = vi.fn(async (req: Request) => {
+      const path = new URL(req.url).pathname;
+      if (path === '/brand/logo.svg') return new Response('<svg/>', { headers: { 'Content-Type': 'image/svg+xml' } });
+      if (path === '/press/bulktechstack-home.png') return new Response('png', { headers: { 'Content-Type': 'image/png' } });
+      if (path === '/404') return new Response(errorPage, { headers: { 'Content-Type': 'text/html', 'X-Frame-Options': 'DENY' } });
+      return new Response(errorPage, { status: 404, headers: { 'Content-Type': 'text/html', 'X-Frame-Options': 'DENY' } });
+    });
+    const env = { ASSETS: { fetch }, DB: { prepare: vi.fn() } };
+    const logo = await worker.fetch(new Request(origin + '/brand/logo.svg'), env);
+    expect(logo.status).toBe(200);
+    expect(logo.headers.get('Content-Type')).toMatch(/^image\/svg\+xml\b/i);
+    expect(logo.headers.get('Cache-Control')).toBe('public, max-age=86400');
+    const shot = await worker.fetch(new Request(origin + '/press/bulktechstack-home.png'), env);
+    expect(shot.status).toBe(200);
+    expect(shot.headers.get('Content-Type')).toBe('image/png');
+    expect(shot.headers.get('Cache-Control')).toBe('public, max-age=86400');
+    const miss = await worker.fetch(new Request(origin + '/press/missing.png'), env);
+    expect(miss.status).toBe(404);
+  });
+
   it('sends plan, checkout and webhook requests to billing, never to assets', async () => {
     const { send, fetch } = fixture();
     const plan = await send('/api/pay/plan');

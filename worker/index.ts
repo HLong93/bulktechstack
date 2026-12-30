@@ -13,7 +13,8 @@ interface Env extends EventEnv, DnsEnv {
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' };
-const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/clarity-consent.js']);
+const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/clarity-consent.js', '/brand/logo.svg']);
+const publicPress = /^\/press\/[a-z0-9-]+\.png$/;
 const fingerprinted = /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/;
 
 function canShare(request: Request, url: URL, headers: Headers): boolean {
@@ -77,6 +78,10 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
   } else if ((status === 200 || status === 304) && canShare(request, url, asset.headers)) {
     if (fingerprinted.test(pathname)) {
       headers.set('Cache-Control', 'public, max-age=31536000, immutable');
+    } else if (publicPress.test(pathname) || pathname === '/brand/logo.svg') {
+      headers.set('Content-Type', pathname.endsWith('.svg') ? 'image/svg+xml; charset=utf-8' : 'image/png');
+      headers.set('Cache-Control', 'public, max-age=86400');
+      headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=86400');
     } else if ((page && html) || publicFiles.has(pathname)) {
       headers.set('Cache-Control', 'public, max-age=0, must-revalidate');
       headers.set('Cloudflare-CDN-Cache-Control', 'public, max-age=300');
