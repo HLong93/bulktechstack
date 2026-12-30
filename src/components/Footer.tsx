@@ -2,6 +2,7 @@ import React from 'react';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
 export interface FooterProps {
+  children?: React.ReactNode;
   onNavigate: (path: string) => void;
 }
 
@@ -109,7 +110,7 @@ function ReticleMark() {
   );
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({ onNavigate, children }: FooterProps) {
   const handleLink = (event: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
@@ -173,6 +174,7 @@ export function Footer({ onNavigate }: FooterProps) {
             <a href="/contact/" onClick={(e) => handleLink(e, '/contact/')}>
               hello@bulktechstack.com
             </a>
+            {children}
           </div>
         </div>
       </div>

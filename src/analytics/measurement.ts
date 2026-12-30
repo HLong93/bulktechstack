@@ -1,6 +1,7 @@
 /// <reference types="vite/client" />
 
 import { PAGE_TITLES } from '../pageMeta';
+import { STATIC_DOCUMENT_PATHS } from '../normalizeRoutePath';
 
 const analyticsTags = {
   plausible: {
@@ -11,7 +12,7 @@ const analyticsTags = {
 
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
-const PAGES = new Set(Object.keys(PAGE_TITLES));
+const PAGES = new Set([...Object.keys(PAGE_TITLES), ...STATIC_DOCUMENT_PATHS]);
 
 type EventName = 'page_view' | 'task_start' | 'task_complete' | 'task_error' | 'export' | 'tool_job';
 type Props = Record<string, string | number | boolean>;

@@ -162,6 +162,12 @@ describe('anonymous site measurement', () => {
     expect(probe.win.gtag).not.toHaveBeenCalled();
   });
 
+  it('counts localized homes once, without admitting translated tool paths', async () => {
+    const { helper, requests } = await setup({ webdriver: true });
+    for (const path of ['/es/', '/es/', '/de/', '/de/pricing/', '/es/nonexistent']) helper.pageView(path);
+    expect(requests.map(request => request.path)).toEqual(['/es/', '/de/']);
+  });
+
   it('marks production automation and rejects arbitrary path and version values', async () => {
     const { helper, requests } = await setup({ webdriver: true, version: 'https://private.example/?id=123' });
     helper.pageView('/private@example.org');

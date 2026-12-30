@@ -18,6 +18,8 @@ export const STATIC_DOCUMENT_PATHS = new Set<string>([
   '/for-outbound-sdrs/',
   '/invoice/',
   '/methodology/',
+  '/es/',
+  '/de/',
 ]);
 
 function isPage(path: string): path is CanonicalPath {

@@ -41,7 +41,7 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(19);
+    expect(pages).toHaveLength(21);
     expect(pages.slice().sort()).toEqual([
       ...Object.keys(PAGE_TITLES).filter(p => p !== '/404'),
       ...STATIC_DOCUMENT_PATHS,

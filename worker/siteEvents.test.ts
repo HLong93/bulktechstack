@@ -89,6 +89,36 @@ describe('event schema and Worker routing', () => {
     expect(await response.text()).toContain('noindex');
   });
 
+  it.each(['/es/nonexistent', '/de/nonexistent', '/de/pricing/', '/es/nested/path?lang=en'])(
+    'returns HTTP 404 before the SPA for %s', async path => {
+      const env = makeEnv();
+      for (const method of ['GET', 'HEAD']) {
+        const response = await worker.fetch(new Request(production + path, {
+          method, headers: { 'Accept-Language': 'en', 'Sec-Fetch-Mode': 'navigate' },
+        }), env);
+        expect(response.status).toBe(404);
+        expect(response.headers.get('X-Robots-Tag')).toContain('noindex');
+        expect(response.headers.has('Location')).toBe(false);
+        if (method === 'HEAD') expect(await response.text()).toBe('');
+      }
+    },
+  );
+
+  it('serves registered localized homes and redirects legacy English aliases', async () => {
+    const env = makeEnv();
+    for (const path of ['/', '/es/', '/de/', '/vs-builtwith/', '/methodology/']) {
+      const request = new Request(production + path, { headers: { 'Accept-Language': 'de-AT' } });
+      const response = await worker.fetch(request, env);
+      expect(response.status).toBe(200);
+      expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
+    }
+    for (const alias of ['/csv-studio/', '/alternatives/', '/vs-wappalyzer/',
+      '/runsonwhat-alternative/', '/support/', '/security/', '/refund/', '/vendors/']) {
+      const response = await worker.fetch(new Request(production + alias, { headers: { 'Accept-Language': 'de-AT' } }), env);
+      expect(response.status).toBe(308);
+    }
+  });
+
   it('handles analytics before assets and suppresses traffic on opt-out', async () => {
     const env = makeEnv();
     const response = await worker.fetch(new Request(production + '/metrics/', { headers: { DNT: '1' } }), env);
@@ -157,6 +187,11 @@ describe('event schema and Worker routing', () => {
 });
 
 describe('anonymous event ingestion', () => {
+  it.each(['/es/', '/de/'])('retains localized page views without query data: %s', async path => {
+    expect((await post({ ...event, path: path + '?scan=private.example' })).status).toBe(204);
+    expect(rows()[0].path).toBe(path);
+  });
+
   it('writes a parameterized synthetic entrance with validated version and no identity', async () => {
     const site_version_id = 'ver_0123456789abcdef';
     const result = await post({ ...event, path: '/CSV-Studio?scan=private.example#fragment', sid: '0123456789abcdef', props: {

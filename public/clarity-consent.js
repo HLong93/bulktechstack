@@ -3,9 +3,10 @@
   const tag = document.currentScript;
   // v2 did not disclose checkout counts. Keep prior refusals, never upgrade a yes.
   const key = 'analytics-choice-v3';
-  const publicPages = new Set(['/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/',
-    '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/contact/', '/privacy/',
-    '/terms/', '/refunds/', '/cookies/']);
+  const publicPages = new Set(['/', '/es/', '/de/', '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/',
+    '/builtwith-alternative/', '/vs-builtwith/', '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/',
+    '/about/', '/methodology/', '/contact/', '/help/', '/for-outbound-sdrs/', '/privacy/', '/terms/',
+    '/refunds/', '/cookies/']);
   const blocked = () => location.origin !== 'https://bulktechstack.com' || location.hostname !== 'bulktechstack.com' ||
     location.search || location.hash || !publicPages.has(location.pathname) ||
     navigator.globalPrivacyControl || [navigator.doNotTrack, window.doNotTrack, navigator.msDoNotTrack].some(v => /^(1|yes)$/i.test(v)) ||
@@ -42,8 +43,22 @@
     if (attempt === 0) loader.onerror = () => window.setTimeout(() => loadTag(1), 1800);
     document.head.append(loader);
   }
+  const copy = {
+    es: {
+      label: 'Análisis opcional', settings: 'Configurar el análisis', allow: 'Permitir', decline: 'Rechazar',
+      prompt: '¿Permites que Google Analytics cuente las visitas y el uso de las herramientas y que Microsoft Clarity registre las interacciones con los datos enmascarados para crear mapas de calor y reproducir sesiones? Ambos usan cookies de análisis. Puedes cambiar tu elección aquí en cualquier momento.',
+    },
+    de: {
+      label: 'Optionale Analyse', settings: 'Analyseeinstellungen', allow: 'Erlauben', decline: 'Ablehnen',
+      prompt: 'Darf Google Analytics Besuche und die Nutzung der Tools zählen? Darf Microsoft Clarity Interaktionen mit maskierten Daten für Heatmaps und Sitzungswiedergaben aufzeichnen? Beide Dienste verwenden Analyse-Cookies. Sie können Ihre Auswahl hier jederzeit ändern.',
+    },
+  }[document.documentElement.lang] ?? {
+    label: 'Optional analytics', settings: 'Analytics settings', allow: 'Allow', decline: 'Decline',
+    prompt: 'Allow daily counts of sample use, pricing and checkout steps, Plausible for traffic, Google Analytics for visits and tool use, and Microsoft Clarity for masked heatmaps and replay? Google and Microsoft use analytics cookies. You can change this here anytime.',
+  };
   const panel = document.createElement('aside');
-  panel.setAttribute('aria-label', 'Optional analytics');
+  panel.setAttribute('data-analytics-choice', '');
+  panel.setAttribute('aria-label', copy.label);
   panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
   function button(label, action) {
     const el = document.createElement('button');
@@ -105,7 +120,7 @@
       location.reload();
       return;
     }
-    button('Analytics settings', () => {
+    button(copy.settings, () => {
       promptChoice();
       panel.scrollIntoView({ block: 'nearest', behavior: 'instant' });
       panel.querySelector('button')?.focus({ preventScroll: true });
@@ -115,10 +130,10 @@
     const p = document.createElement('p');
     panel.style.padding = '12px';
     p.style.cssText = 'margin:0 0 10px;color:inherit;font:inherit';
-    p.textContent = 'Allow daily counts of sample use, pricing and checkout steps, Plausible for traffic, Google Analytics for visits and tool use, and Microsoft Clarity for masked heatmaps and replay? Google and Microsoft use analytics cookies. You can change this here anytime.';
+    p.textContent = copy.prompt;
     panel.replaceChildren(p);
-    button('Allow', () => choose(true));
-    button('Decline', () => choose(false));
+    button(copy.allow, () => choose(true));
+    button(copy.decline, () => choose(false));
     panel.lastElementChild.style.marginLeft = '8px';
   }
   let saved;

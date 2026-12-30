@@ -6,12 +6,13 @@ import { buildSync } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { faq, heading, intro, schema } from './src/decoderContent';
 import { embedHtml, widgetPath } from './src/embed/contract';
+import { homePaths, missingTranslation } from './src/i18n/home';
+import { renderPage } from './src/i18n/render';
 import { StaticPage } from './src/StaticPage';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 import { renderResource, resources } from './src/resources/staticPages';
 
-// Preserve the SPA's legacy entry points (including the checkout return URL) without
-// serving index.html with status 200 for arbitrary, unknown navigation requests.
+// Preserve legacy entry points in Vite dev/preview (production redirects are owned by worker/index.ts).
 const aliases = new Map([
   ['/csv-studio', '/csv-tech-stack-checker/'], ['/alternatives', '/compare/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
@@ -19,10 +20,14 @@ const aliases = new Map([
   ['/support', '/contact/'], ['/security', '/privacy/'], ['/refund', '/refunds/'], ['/vendors', '/#signals'],
 ]);
 
-// Vite does not process Cloudflare's _redirects. Mirror the allowlist in dev and preview.
 function knownRoutes(preview: boolean): Connect.NextHandleFunction {
   return (req, res, next) => {
     const [pathname, ...query] = (req.url ?? '').split('?');
+    if (missingTranslation(pathname)) {
+      res.writeHead(404, { 'Content-Type': 'text/plain; charset=utf-8', 'X-Robots-Tag': 'noindex' });
+      res.end('Not found');
+      return;
+    }
     const path = pathname.replace(/\/$/, '');
     const alias = aliases.get(path);
     if (alias) {
@@ -33,7 +38,9 @@ function knownRoutes(preview: boolean): Connect.NextHandleFunction {
     }
     const canonical = `${path}/`;
     if (resources.some(resource => resource.path === canonical)) req.url = canonical + 'index.html';
-    else if (path && Object.hasOwn(PAGE_TITLES, canonical)) req.url = preview ? canonical + 'index.html' : '/index.html';
+    else if (path && (Object.hasOwn(PAGE_TITLES, canonical) || Object.values(homePaths).includes(canonical as never))) {
+      req.url = preview ? canonical + 'index.html' : '/index.html';
+    }
     next();
   };
 }
@@ -107,6 +114,10 @@ function routeMetadata(): Plugin {
           .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
           if (path === '/404') continue;
+          if (path === '/') {
+            index.source = renderPage(shell, '/');
+            continue;
+          }
           const title = escape(PAGE_TITLES[path]);
           const description = escape(PAGE_DESCRIPTIONS[path]);
           let html = shell.replace(/<title>[^<]+<\/title>/, () =>
@@ -134,8 +145,10 @@ function routeMetadata(): Plugin {
             const content = renderToStaticMarkup(createElement(StaticPage, { path }));
             html = html.replace(root, () => `<div id="root">${content}</div>`);
           }
-          if (path === '/') index.source = html;
-          else this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
+          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
+        }
+        for (const path of [homePaths.es, homePaths.de]) {
+          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: renderPage(shell, path) });
         }
       },
     },
