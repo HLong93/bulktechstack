@@ -22,138 +22,177 @@
   </script>
   <style>
     * { box-sizing:border-box }
-    body { margin:0; background:#f4f7f8; color:#142333; font:17px/1.68 system-ui,sans-serif }
-    main,nav,footer { width:min(1100px,91%); margin:auto }
-    nav,footer,.brand { display:flex; align-items:center; gap:10px 24px; flex-wrap:wrap }
-    nav,footer { padding:18px 0 }
-    nav { border-bottom:1px solid #c1d0d6 }
-    a { color:#00616e; text-underline-offset:4px }
-    nav a,footer a { display:inline-flex; align-items:center; min-height:44px; font-size:15px }
-    .brand { margin-right:auto; font-weight:760; font-size:19px; letter-spacing:-.04em; color:inherit; text-decoration:none; gap:9px }
-    header,#embed { display:grid; grid-template-columns:minmax(0,1fr) minmax(0,440px); align-items:center; gap:5%; padding:clamp(32px,5vw,76px) 0 }
-    h1,h2,h3 { line-height:1.1; text-wrap:balance; letter-spacing:-.035em; margin:0 0 .55em }
-    h1 { font-size:clamp(35px,4.3vw,62px); letter-spacing:-.055em }
-    h2 { font-size:clamp(26px,3.2vw,38px) }
-    h3 { font-size:23px }
-    p { max-width:70ch; margin:0 0 1em }
+    html { background:#090a0c; color-scheme:dark }
+    body { margin:0; background:#090a0c; color:#f3f2ee; font:15.5px/1.62 system-ui,-apple-system,sans-serif; -webkit-font-smoothing:antialiased }
+    .bar { position:sticky; top:0; z-index:20; background:rgba(11,13,17,.94); border-bottom:1px solid rgba(243,242,238,.16); backdrop-filter:blur(14px) }
+    .wrap { width:min(1240px,100% - 48px); margin:auto }
+    nav { display:flex; align-items:center; gap:6px 18px; min-height:52px; flex-wrap:wrap }
+    .brand { margin-right:auto; display:inline-flex; align-items:center; gap:9px; font-weight:600; font-size:17px; letter-spacing:-.02em; color:#f3f2ee; text-decoration:none }
+    a { color:#67dceb; text-underline-offset:3px }
+    a:hover { color:#2ec4d6 }
+    nav a:not(.brand) { display:inline-flex; align-items:center; min-height:44px; font-size:14px; font-weight:500; color:#a5a49d; text-decoration:none }
+    nav a:not(.brand):hover { color:#f3f2ee }
+    .hero-band { background:#0f1115; border-bottom:1px solid rgba(243,242,238,.16) }
+    header { display:grid; grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr); align-items:center; gap:clamp(24px,4vw,52px); padding:clamp(28px,4vw,48px) 0 }
+    h1,h2,h3 { margin:0 0 .5em; line-height:1.1; letter-spacing:-.025em; color:#f3f2ee; text-wrap:balance }
+    h1 { font-size:clamp(30px,3.3vw,46px); font-weight:600 }
+    h2 { font-size:clamp(22px,2.2vw,29px); font-weight:600 }
+    h3 { font-size:17.5px; font-weight:600; display:flex; align-items:center; gap:10px; flex-wrap:wrap }
+    p { max-width:68ch; margin:0 0 .95em; color:#c9c8c2 }
     p:last-child { margin-bottom:0 }
-    header p { font-size:19px; color:#415666 }
-    code,textarea { font-family:ui-monospace,Consolas,monospace; font-size:.92em; overflow-wrap:anywhere }
-    figure { background:#111a22; color:#f4f7f8; border-radius:16px; margin:0; padding:clamp(20px,3vw,36px) }
-    figcaption { color:#abd0da; font-size:15px }
-    figure code { display:block; line-height:1.45; font-size:clamp(17px,1.55vw,22px); padding:20px 0; border-bottom:1px solid #38505d; margin-bottom:20px }
-    figure b { color:#69e4e7 }
-    figure p { font-size:16px; color:#f4f7f8 }
-    article,section { border-top:1px solid #b6c8d0 }
-    article,.row { display:grid; grid-template-columns:1fr 2fr; gap:6%; padding:34px 0 }
-    .row { padding:26px 0; border-top:1px solid #cad8de }
-    section { padding-top:36px }
-    section > h2 { margin-bottom:32px }
-    .row code:first-child { color:#00616e }
-    #embed { border-bottom:1px solid #b6c8d0 }
-    .preview { width:min(100%,440px); justify-self:center }
-    .preview a { display:inline-block }
-    iframe { border-radius:16px; background:#0b1015 }
-    textarea { width:100%; display:block; padding:14px; font-size:14px; line-height:1.45; color:inherit; background:white; border:1px solid #69828f; border-radius:8px; resize:vertical }
-    button { font:600 16px system-ui,sans-serif; color:white; background:#00616e; padding:13px 18px; margin:14px 12px 0 0; border:none; border-radius:8px; cursor:pointer }
-    :focus-visible { outline:3px solid #226cc8; outline-offset:4px }
-    @media (max-width:850px) {
-      main,nav,footer { width:min(680px,90%) }
-      header,article,.row,#embed { grid-template-columns:minmax(0,1fr); gap:18px }
-      nav { gap:2px 18px }
-      .brand { width:100% }
-      h2,h3 { margin-bottom:0 }
-      #embed h2 { margin-bottom:18px }
+    header p { font-size:16px; color:#c9c8c2 }
+    code,textarea { font-family:ui-monospace,SFMono-Regular,Menlo,Consolas,monospace; font-size:.88em; overflow-wrap:anywhere }
+    p code { padding:1px 5px; border:1px solid rgba(243,242,238,.12); border-radius:2px; background:#07080a; color:#67dceb }
+    figure { position:relative; margin:0; background:#161920; border:1px solid rgba(46,196,214,.38) }
+    figure::before { content:''; position:absolute; top:0; left:0; right:0; height:2px; background:#2ec4d6 }
+    figcaption { display:flex; align-items:center; justify-content:space-between; gap:8px; padding:10px 16px; background:#090a0c; border-bottom:1px solid rgba(243,242,238,.12); color:#a5a49d; font:500 12px/1.3 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace }
+    figure code { display:block; padding:16px; background:#07080a; border-bottom:1px solid rgba(243,242,238,.10); color:#f3f2ee; font-size:15px; line-height:1.55 }
+    figure b { color:#67dceb }
+    .fig-notes { display:grid; grid-template-columns:1fr 1fr; border-top:0 }
+    .fig-notes p { margin:0; padding:14px 16px; font-size:13.5px; line-height:1.5; color:#c9c8c2 }
+    .fig-notes p + p { border-left:1px solid rgba(243,242,238,.10) }
+    .fig-notes b { display:block; margin-bottom:4px; font:600 12px/1.3 ui-monospace,monospace; color:#67dceb }
+    .fig-notes p + p b { color:#f0c065 }
+    article,section { border-top:1px solid rgba(243,242,238,.14) }
+    article { display:grid; grid-template-columns:minmax(0,.85fr) minmax(0,1.65fr); gap:clamp(18px,4vw,48px); padding:34px 0 }
+    section { padding:34px 0 }
+    section > h2 { margin-bottom:18px }
+    .rows { border:1px solid rgba(243,242,238,.16); background:#0f1115 }
+    .row { display:grid; grid-template-columns:minmax(200px,.85fr) minmax(0,1.65fr); gap:clamp(16px,4vw,40px); padding:18px 20px; border-bottom:1px solid rgba(243,242,238,.09) }
+    .row:last-child { border-bottom:0 }
+    .row h3 { margin:0; align-self:start }
+    .row code:first-child { display:inline-flex; align-items:center; justify-content:center; min-width:56px; padding:2px 7px; border:1px solid rgba(46,196,214,.38); border-radius:2px; background:rgba(46,196,214,.14); color:#67dceb; font-size:12px; font-weight:600 }
+    #embed { display:grid; grid-template-columns:minmax(0,1.05fr) minmax(0,440px); align-items:start; gap:clamp(24px,4vw,48px) }
+    .preview { width:min(100%,440px); justify-self:end }
+    .preview a { display:inline-block; margin-top:8px; font-size:13px }
+    iframe { width:100%; border:1px solid rgba(46,196,214,.38); background:#090a0c }
+    textarea { width:100%; display:block; margin-top:14px; padding:12px 14px; font-size:13px; line-height:1.5; color:#c9c8c2; background:#07080a; border:1px solid rgba(243,242,238,.18); border-radius:3px; resize:none }
+    textarea:focus { outline:none; border-color:#2ec4d6 }
+    .copy-row { display:flex; flex-wrap:wrap; align-items:center; gap:12px; margin-top:12px }
+    button { font:600 14px/1 system-ui,sans-serif; color:#090a0c; background:#f3f2ee; min-height:42px; padding:0 16px; border:1px solid #f3f2ee; border-radius:3px; cursor:pointer }
+    button:hover { background:#ffffff }
+    #feedback { font-size:13px; color:#5ee2a6 }
+    :focus-visible { outline:2px solid #2ec4d6; outline-offset:2px }
+    .foot-band { background:#0f1115; border-top:1px solid rgba(243,242,238,.16); margin-top:16px }
+    footer { display:flex; align-items:center; justify-content:space-between; flex-wrap:wrap; gap:10px 24px; padding:14px 0; font-size:13.5px }
+    .foot-links { display:flex; align-items:center; flex-wrap:wrap; gap:6px 20px }
+    footer a { display:inline-flex; align-items:center; min-height:44px; color:#a5a49d; text-decoration:none }
+    footer a:hover { color:#67dceb }
+    .foot-meta { font:400 12px/1.3 ui-monospace,monospace; color:#94938c }
+    @media (max-width:860px) {
+      .wrap { width:calc(100% - 32px) }
+      header,article,.row,#embed,.fig-notes { grid-template-columns:minmax(0,1fr); gap:14px }
+      .fig-notes p + p { border-left:0; border-top:1px solid rgba(243,242,238,.10) }
+      .preview { justify-self:stretch }
+      nav { gap:2px 14px }
+      .brand { width:100%; padding-top:8px }
     }
   </style>
 </head>
 <body>
-  <nav aria-label="Main">
-    <a class="brand" href="/"><img src="/favicon.svg" alt="" width="30" height="30">BulkTechStack</a>
-    <a href="/">Scanner</a><a href="/about/">About</a><a href="#embed">Embed a check</a>
-  </nav>
+  <div class="bar">
+    <nav class="wrap" aria-label="Main">
+      <a class="brand" href="/"><img src="/favicon.svg" alt="" width="24" height="24">BulkTechStack</a>
+      <a href="/">Scanner</a><a href="/about/">About</a><a href="#embed">Embed a check</a>
+    </nav>
+  </div>
   <main>
-    <header>
-      <div>
-        <h1>What a DNS record can tell you about a technology stack</h1>
-        <p>BulkTechStack looks for configuration a domain makes public. A match can tell you where mail is routed. It cannot tell you who pays the bill, how many people have access or whether anyone still uses the product.</p>
-      </div>
-      <figure>
-        <figcaption>Reading a fictional mail route</figcaption>
-        <code>example.org. &nbsp; <b>MX</b><br>10 &nbsp;mx.gateway.example.</code>
-        <p><b>What we see</b><br>The domain lists a mail gateway with preference 10.</p>
-        <p><b>What we don’t know</b><br>The inbox provider behind it. The number is a routing preference, not a mailbox count.</p>
-      </figure>
-    </header>
-    <article>
-      <h2>Start with the right name</h2>
-      <div>
-        <p>Suppose a CRM contains both <code>https://www.example.com/pricing</code> and <code>example.com</code>. The full scanner extracts a host, removes the leading <code>www</code> and groups matching names for lookup. The two original rows remain available for comparison, but they are not two independent observations.</p>
-        <p>Check the normalized name before assigning the result to an account. A subsidiary may share mail infrastructure with its parent. A product site and a corporate site may use different providers. Evidence for one name need not describe the whole organization.</p>
-      </div>
-    </article>
-    <section id="records">
-      <h2>How we read each signal</h2>
-      <div class="row">
-        <h3><code>MX</code> · Receiving mail</h3>
-        <p>Mail exchangers tell senders where to try delivering inbound mail, usually starting with the lowest preference number. A filtering gateway can be the only visible part of the chain. It says nothing about newsletter software or individual addresses. A missing MX record is different from a <a href="https://www.rfc-editor.org/rfc/rfc7505">Null MX</a>, which explicitly declares that a domain does not accept mail.</p>
-      </div>
-      <div class="row">
-        <h3><code>TXT</code> · Verification</h3>
-        <p>Text records can carry vendor verification tokens, policy statements or unrelated text. We join quoted pieces within a record and compare recognizable markers with vendor rules. A specific verification prefix is stronger evidence than a passing brand mention. Even an exact token can outlive a trial or an abandoned installation.</p>
-      </div>
-      <div class="row">
-        <h3><code>SPF</code> · Sending policy</h3>
+    <div class="hero-band">
+      <header class="wrap">
         <div>
-          <p>In a TXT record, <code>v=spf1 include:mailer.example -all</code> tells a receiver to evaluate another policy when checking sender authorization. It does not demonstrate that a message was sent, delivered or read.</p>
-          <p>Our count of direct DNS-querying terms is a screening aid. Nested policies add work, and evaluation depends on which mechanisms match. A short policy can still exceed the <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4">SPF lookup limit</a>.</p>
+          <h1>What a DNS record can tell you about a technology stack</h1>
+          <p>BulkTechStack looks for configuration a domain makes public. A match can tell you where mail is routed. It cannot tell you who pays the bill, how many people have access or whether anyone still uses the product.</p>
         </div>
-      </div>
-      <div class="row">
-        <h3><code>DMARC</code> · Alignment</h3>
-        <p>We look for a policy in TXT at <code>_dmarc</code>. The value <code>p=reject</code> asks receivers to reject messages that fail DMARC alignment checks. It is a published request, not a measurement of receiver behavior. It does not prove that every legitimate sender is configured correctly or that impersonation is impossible.</p>
-      </div>
-      <div class="row">
-        <h3><code>CNAME</code> · Aliases</h3>
-        <p>An alias connects one hostname to another. Optional checks cover <code>help</code>, <code>status</code>, <code>docs</code> and <code>careers</code>. A hosted status page tells you about that page, not the main website. Proxies and alias flattening can hide the original service. A missing careers host says nothing about the parent domain.</p>
-      </div>
-    </section>
-    <article id="blind-spots">
-      <h2>Why a JavaScript crawler may disagree</h2>
-      <div>
-        <p>A browser crawler can inspect scripts, tags and network requests on a rendered page. It may see a chat widget or a testing library with no recognizable DNS marker. Conversely, a page may never load the mail gateway or identity provider referenced by a DNS record.</p>
-        <p>We do not fetch or execute the inspected site’s JavaScript. Neither approach establishes what runs behind a login, what an individual employee uses or what a company has purchased. A blank cell means we found no matching evidence within the checks we ran.</p>
-      </div>
-    </article>
-    <article id="privacy">
-      <h2>What leaves your browser</h2>
-      <div>
-        <p>The Observatory and CSV Studio send names and record types directly to Google Public DNS or Cloudflare over HTTPS. A second resolver may receive a question if the first is slow. Encryption protects the connection, but the resolver sees the name. Never submit confidential internal names.</p>
-        <p>The smaller widget below accepts a single public root domain you manage, such as <code>example.org</code>, not a URL or subdomain. It currently supports ASCII names only. It sends that name to our Worker only after you press Check DNS. It asks Cloudflare only for nameserver (NS) and mail exchanger (MX) records. We compare complete host suffixes against a short provider list. Mixed or unfamiliar answers stay unknown. We reuse successful results from memory for at most five minutes and limit repeated requests.</p>
-        <p>Resolvers may return cached records. During a migration, two answers can differ until older records expire. A timeout is not an empty response, and neither is the same as a resolver reporting that a name does not exist.</p>
-      </div>
-    </article>
-    <article id="confidence">
-      <h2>How to verify a match</h2>
-      <div>
-        <p>Keep the queried name, record type, observation time and relevant target together. Recheck after the cache interval and compare with the organization’s own documentation. <a href="/about/#confidence">Confidence</a> describes the fit between a rule and a record, not the likelihood of a purchase.</p>
-        <p>To <a href="/contact/">report a mismatch</a>, include a public example with verification tokens removed. For the underlying standards, see <a href="https://www.rfc-editor.org/rfc/rfc1035">DNS records</a> and <a href="https://www.rfc-editor.org/rfc/rfc8484">DNS over HTTPS</a>.</p>
-      </div>
-    </article>
-    <section id="embed">
-      <div>
-        <h2>Embed a DNS check</h2>
-        <p>Paste this HTML into a tutorial to let readers check one public domain. The frame fits a 320px column and expands to 440px. No account, tracking scripts or cookies are needed.</p>
-        <p>Loading the frame connects to BulkTechStack. If your site requires consent, wait for it before loading. Browsers without credentialless support may send existing site cookies on navigation; the widget ignores them.</p>
-        <p>The second line adds a credit below the frame. You can remove it without changing the check. If your editor blocks frames, link to the <a href="/embed/dns-check/">standalone checker</a> instead.</p>
-        <textarea readonly aria-label="Embed HTML" rows="5">{{EMBED_HTML}}</textarea>
-        <button type="button" id="copy">Copy embed HTML</button><span role="status" id="feedback"></span>
-        <noscript>Select and copy the HTML above.</noscript>
-      </div>
-      <div class="preview">{{PREVIEW}}</div>
-    </section>
+        <figure>
+          <figcaption><span>Reading a fictional mail route</span><span>MX</span></figcaption>
+          <code>example.org. &nbsp; <b>MX</b><br>10 &nbsp;mx.gateway.example.</code>
+          <div class="fig-notes">
+            <p><b>What we see</b>The domain lists a mail gateway with preference 10.</p>
+            <p><b>What we don’t know</b>The inbox provider behind it. The number is a routing preference, not a mailbox count.</p>
+          </div>
+        </figure>
+      </header>
+    </div>
+    <div class="wrap">
+      <article style="border-top:0">
+        <h2>Start with the right name</h2>
+        <div>
+          <p>Suppose a CRM contains both <code>https://www.example.com/pricing</code> and <code>example.com</code>. The full scanner extracts a host, removes the leading <code>www</code> and groups matching names for lookup. The two original rows remain available for comparison, but they are not two independent observations.</p>
+          <p>Check the normalized name before assigning the result to an account. A subsidiary may share mail infrastructure with its parent. A product site and a corporate site may use different providers. Evidence for one name need not describe the whole organization.</p>
+        </div>
+      </article>
+      <section id="records">
+        <h2>How we read each signal</h2>
+        <div class="rows">
+          <div class="row">
+            <h3><code>MX</code> Receiving mail</h3>
+            <p>Mail exchangers tell senders where to try delivering inbound mail, usually starting with the lowest preference number. A filtering gateway can be the only visible part of the chain. It says nothing about newsletter software or individual addresses. A missing MX record is different from a <a href="https://www.rfc-editor.org/rfc/rfc7505">Null MX</a>, which explicitly declares that a domain does not accept mail.</p>
+          </div>
+          <div class="row">
+            <h3><code>TXT</code> Verification</h3>
+            <p>Text records can carry vendor verification tokens, policy statements or unrelated text. We join quoted pieces within a record and compare recognizable markers with vendor rules. A specific verification prefix is stronger evidence than a passing brand mention. Even an exact token can outlive a trial or an abandoned installation.</p>
+          </div>
+          <div class="row">
+            <h3><code>SPF</code> Sending policy</h3>
+            <div>
+              <p>In a TXT record, <code>v=spf1 include:mailer.example -all</code> tells a receiver to evaluate another policy when checking sender authorization. It does not demonstrate that a message was sent, delivered or read.</p>
+              <p>Our count of direct DNS-querying terms is a screening aid. Nested policies add work, and evaluation depends on which mechanisms match. A short policy can still exceed the <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4">SPF lookup limit</a>.</p>
+            </div>
+          </div>
+          <div class="row">
+            <h3><code>DMARC</code> Alignment</h3>
+            <p>We look for a policy in TXT at <code>_dmarc</code>. The value <code>p=reject</code> asks receivers to reject messages that fail DMARC alignment checks. It is a published request, not a measurement of receiver behavior. It does not prove that every legitimate sender is configured correctly or that impersonation is impossible.</p>
+          </div>
+          <div class="row">
+            <h3><code>CNAME</code> Aliases</h3>
+            <p>An alias connects one hostname to another. Optional checks cover <code>help</code>, <code>status</code>, <code>docs</code> and <code>careers</code>. A hosted status page tells you about that page, not the main website. Proxies and alias flattening can hide the original service. A missing careers host says nothing about the parent domain.</p>
+          </div>
+        </div>
+      </section>
+      <article id="blind-spots">
+        <h2>Why a JavaScript crawler may disagree</h2>
+        <div>
+          <p>A browser crawler can inspect scripts, tags and network requests on a rendered page. It may see a chat widget or a testing library with no recognizable DNS marker. Conversely, a page may never load the mail gateway or identity provider referenced by a DNS record.</p>
+          <p>We do not fetch or execute the inspected site’s JavaScript. Neither approach establishes what runs behind a login, what an individual employee uses or what a company has purchased. A blank cell means we found no matching evidence within the checks we ran.</p>
+        </div>
+      </article>
+      <article id="privacy">
+        <h2>What leaves your browser</h2>
+        <div>
+          <p>The Observatory and CSV Studio send names and record types directly to Google Public DNS or Cloudflare over HTTPS. A second resolver may receive a question if the first is slow. Encryption protects the connection, but the resolver sees the name. Never submit confidential internal names.</p>
+          <p>The smaller widget below accepts a single public root domain you manage, such as <code>example.org</code>, not a URL or subdomain. It currently supports ASCII names only. It sends that name to our Worker only after you press Check DNS. It asks Cloudflare only for nameserver (NS) and mail exchanger (MX) records. We compare complete host suffixes against a short provider list. Mixed or unfamiliar answers stay unknown. We reuse successful results from memory for at most five minutes and limit repeated requests.</p>
+          <p>Resolvers may return cached records. During a migration, two answers can differ until older records expire. A timeout is not an empty response, and neither is the same as a resolver reporting that a name does not exist.</p>
+        </div>
+      </article>
+      <article id="confidence">
+        <h2>How to verify a match</h2>
+        <div>
+          <p>Keep the queried name, record type, observation time and relevant target together. Recheck after the cache interval and compare with the organization’s own documentation. <a href="/about/#confidence">Confidence</a> describes the fit between a rule and a record, not the likelihood of a purchase.</p>
+          <p>To <a href="/contact/">report a mismatch</a>, include a public example with verification tokens removed. For the underlying standards, see <a href="https://www.rfc-editor.org/rfc/rfc1035">DNS records</a> and <a href="https://www.rfc-editor.org/rfc/rfc8484">DNS over HTTPS</a>.</p>
+        </div>
+      </article>
+      <section id="embed">
+        <div>
+          <h2>Embed a DNS check</h2>
+          <p>Paste this HTML into a tutorial to let readers check one public domain. The frame fits a 320px column and expands to 440px. No account, tracking scripts or cookies are needed.</p>
+          <p>Loading the frame connects to BulkTechStack. If your site requires consent, wait for it before loading. Browsers without credentialless support may send existing site cookies on navigation; the widget ignores them.</p>
+          <p>The second line adds a credit below the frame. You can remove it without changing the check. If your editor blocks frames, link to the <a href="/embed/dns-check/">standalone checker</a> instead.</p>
+          <textarea readonly aria-label="Embed HTML" rows="5">{{EMBED_HTML}}</textarea>
+          <div class="copy-row">
+            <button type="button" id="copy">Copy embed HTML</button><span role="status" id="feedback"></span>
+          </div>
+          <noscript>Select and copy the HTML above.</noscript>
+        </div>
+        <div class="preview">{{PREVIEW}}</div>
+      </section>
+    </div>
   </main>
-  <footer><a href="/">Open the full scanner</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a></footer>
+  <div class="foot-band">
+    <footer class="wrap">
+      <div class="foot-links"><a href="/">Open the full scanner</a><a href="/privacy/">Privacy</a><a href="/contact/">Contact</a></div>
+      <span class="foot-meta">RFC 1035 · RFC 8484 DoH · Zero server domain storage</span>
+    </footer>
+  </div>
   <script>{{SCRIPT}}</script>
 </body>
 </html>
