@@ -2,6 +2,7 @@ import { googleGateway } from '../analytics/gateway.mjs';
 import { payment } from '../billing/payment.mjs';
 import { normalizeRoutePath } from '../src/normalizeRoutePath';
 import { handleSiteEvent, type EventEnv } from './siteEvents';
+import { countCheckout, handleFunnel } from './funnel';
 
 interface Env extends EventEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
@@ -75,11 +76,16 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
 }
 
 export default {
-  async fetch(request: Request, env: Env): Promise<Response> {
+  async fetch(request: Request, env: Env, ctx?: { waitUntil(task: Promise<void>): void }): Promise<Response> {
     const url = new URL(request.url);
     const { pathname } = url;
     if (pathname.startsWith('/metrics/')) return googleGateway(request);
-    if (/^\/api\/pay\/[^/]+\/*$/.test(pathname)) return payment(request, env);
+    if (/^\/api\/pay\/[^/]+\/*$/.test(pathname)) {
+      return payment(request, env, (ref: string, issued303: boolean) => {
+        ctx?.waitUntil(countCheckout(request, env, ref, issued303));
+      });
+    }
+    if (pathname === '/_funnel') return handleFunnel(request, env);
     if (pathname === '/api/_site/events') {
       if (request.method !== 'POST') {
         return new Response(null, { status: 405, headers: { ...noStore, Allow: 'POST' } });

@@ -15,6 +15,7 @@ import {
 } from 'react';
 import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
 import { normalizeRoutePath } from './normalizeRoutePath';
+import { useFunnel } from './analytics/funnel';
 import { TopBar } from './components/TopBar';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
@@ -252,7 +253,10 @@ export default function App() {
   const [traces, setTraces] = useState<DohPacketTrace[]>(() =>
     flattenResultTraces(VERIFIED_SNAPSHOT_RESULTS)
   );
-  const [isSnapshot, setIsSnapshot] = useState<boolean>(true);
+  const [snapshotKind, setSnapshotKind] = useState<'sample' | 'saved' | null>('sample');
+  const isSnapshot = snapshotKind !== null;
+  const isSample = snapshotKind === 'sample';
+  const [sampleVersion, setSampleVersion] = useState(0);
   const [snapshotDateLabel, setSnapshotDateLabel] = useState<string>(
     VERIFIED_SNAPSHOT_CAPTURED_UTC
   );
@@ -383,8 +387,10 @@ export default function App() {
     return () => window.clearTimeout(timer);
   }, [route.path, route.hash]);
 
-  const navigate = useCallback((rawPath: string) => {
+  const funnel = useFunnel(route.path);
+  const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
     const next = normalizeRoutePath(rawPath);
+    if (next.path === '/pricing/' && route.path !== next.path) funnel.pricing(source);
     const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (fullUrl !== currentUrl) {
@@ -398,7 +404,7 @@ export default function App() {
     } else {
       window.scrollTo({ top: 0, behavior: getScrollBehavior() });
     }
-  }, []);
+  }, [funnel, route.path]);
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'obsidian' ? 'daylight' : 'obsidian'));
@@ -420,12 +426,12 @@ export default function App() {
   // Active sheet passed into IntelligenceWorkbench & CSV Studio
   const activeSheet = useMemo<ParsedSheet>(() => {
     if (sheet && !sheet.error) return sheet;
-    if (isSnapshot && domainsText.trim() === VERIFIED_SNAPSHOT_HOSTS.join('\n')) {
+    if (isSample && domainsText.trim() === VERIFIED_SNAPSHOT_HOSTS.join('\n')) {
       return VERIFIED_SNAPSHOT_SHEET;
     }
     if (domainsText.trim()) return parseDomainListText(domainsText, 'manual-list');
     return emptySheet();
-  }, [sheet, isSnapshot, domainsText]);
+  }, [sheet, isSample, domainsText]);
 
   const scanResultsList = useMemo<DomainScanResult[]>(() => Object.values(results), [results]);
 
@@ -531,7 +537,7 @@ export default function App() {
       setBusy(true);
       setError(null);
       setProgress(null);
-      setIsSnapshot(false);
+      setSnapshotKind(null);
       if (options.customNotice !== undefined) {
         setNotice(options.customNotice);
       }
@@ -936,11 +942,9 @@ export default function App() {
     if (activePlaybook && !activePlaybook.isCustom && activePlaybook.id !== BUILTIN_ICP_PLAYBOOKS[0].id) {
       url.searchParams.set('playbook', activePlaybook.id);
     }
-    const shareString = url.toString();
-    if (route.path === '/' || route.path === '/csv-tech-stack-checker/') {
-      window.history.replaceState({}, '', `${route.path}${url.search}${route.hash}`);
-    }
-    const ok = await copyTextSafe(shareString);
+    // Keep user-selected hosts in the explicit copy, not in browser history
+    // where an already loaded analytics SDK can observe a URL change.
+    const ok = await copyTextSafe(url.toString());
     if (ok) {
       setShareUrlCopied(true);
       setNotice(`Shareable scan URL copied (${hosts.length} host${hosts.length === 1 ? '' : 's'}).`);
@@ -949,7 +953,7 @@ export default function App() {
       }
       shareTimerRef.current = window.setTimeout(() => setShareUrlCopied(false), 2000);
     }
-  }, [activePlaybook, activeSheet.uniqueHosts, deepSubdomains, results, route.hash, route.path]);
+  }, [activePlaybook, activeSheet.uniqueHosts, deepSubdomains, results]);
 
   // Persistent Watchlist Handlers
   const handleToggleWatchHost = useCallback(
@@ -998,10 +1002,10 @@ export default function App() {
     const json = buildBatchClayJson(activeSheet, results, activePlaybook);
     const ok = await copyTextSafe(json);
     if (ok) {
-      recordExport();
+      if (!isSample) recordExport();
       setNotice('Copied Clay-ready JSON payload to clipboard.');
     }
-  }, [activePlaybook, activeSheet, results]);
+  }, [activePlaybook, activeSheet, results, isSample]);
 
   const handleCopyLlmPrompt = useCallback(async () => {
     const target =
@@ -1015,10 +1019,10 @@ export default function App() {
     });
     const ok = await copyTextSafe(built.promptText);
     if (ok) {
-      recordExport();
+      if (!isSample) recordExport();
       setNotice(`Copied zero-hallucination LLM prompt for ${target.normalizedHost} (${built.factCount} DNS facts).`);
     }
-  }, [activePlaybook, inspectedHost, results, scanResultsList]);
+  }, [activePlaybook, inspectedHost, results, scanResultsList, isSample]);
 
   const handleSelectPlaybookById = useCallback((playbookId: string | null) => {
     if (!playbookId) {
@@ -1073,7 +1077,7 @@ export default function App() {
     setDomainsText(parsed.uniqueHosts.join('\n'));
     setResults({});
     setTraces([]);
-    setIsSnapshot(false);
+    setSnapshotKind(null);
     setDeferredHosts(parsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
     setActiveSnapshotDiff(null);
     setInspectedHost(null);
@@ -1101,7 +1105,7 @@ export default function App() {
           setDomainsText(reparsed.uniqueHosts.join('\n'));
           setResults({});
           setTraces([]);
-          setIsSnapshot(false);
+          setSnapshotKind(null);
           setDeferredHosts(reparsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
           setNotice(
             `Mapped domain column to "${column}" (${reparsed.uniqueHosts.length} unique host${reparsed.uniqueHosts.length === 1 ? '' : 's'}).`
@@ -1178,7 +1182,7 @@ export default function App() {
     setActivePresetId(null);
     setResults({});
     setTraces([]);
-    setIsSnapshot(false);
+    setSnapshotKind(null);
     setDeferredHosts([]);
     setInspectedHost(null);
     setComparePair(null);
@@ -1186,6 +1190,27 @@ export default function App() {
     setError(null);
     setNotice(null);
   }, []);
+
+  const handleSample = () => {
+    if (busy || checkingCredit.current || payingCredit.current) return;
+    const sample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
+    if ((sheet || (domainsText.trim() && domainsText.trim() !== sample)) &&
+        !window.confirm('Replace the current batch with the five-domain sample?')) return;
+    funnel.sample();
+    handleReset();
+    // Clear workbench-only filters even when the same snapshot is loaded twice.
+    setSampleVersion(version => version + 1);
+    setDomainsText(sample);
+    setSnapshotKind('sample');
+    setSnapshotDateLabel(VERIFIED_SNAPSHOT_CAPTURED_UTC);
+    setResults({ ...VERIFIED_SNAPSHOT_RESULTS });
+    pendingResultsRef.current = { ...VERIFIED_SNAPSHOT_RESULTS };
+    setTraces(flattenResultTraces(VERIFIED_SNAPSHOT_RESULTS));
+    setViewMode('table');
+    setActiveCategory('all');
+    setNotice(`Sample: public DNS snapshot from ${VERIFIED_SNAPSHOT_CAPTURED_UTC}. Resolve live DNS to refresh.`);
+    window.requestAnimationFrame(() => scrollToId('workbench'));
+  };
 
   const handleOpenBrief = useCallback(
     (target?: DomainScanResult, comparison?: StackComparison) => {
@@ -1227,9 +1252,9 @@ export default function App() {
       const csv = buildExportCsv(exportSheet, resultMap, { includeBom: true });
       const baseName = activeSheet.sourceName.replace(/\.csv$/i, '') || 'bulktechstack';
       triggerCsvDownload(csv, `${baseName}-enriched.csv`);
-      if (rowsToExport.some((row) => row.host && results[row.host])) recordExport();
+      if (!isSample && rowsToExport.some((row) => row.host && results[row.host])) recordExport();
     },
-    [activeSheet, results]
+    [activeSheet, results, isSample]
   );
 
   const handleInspectHost = useCallback(
@@ -1264,7 +1289,7 @@ export default function App() {
     setDomainsText(snapshot.hosts.join('\n'));
     setResults({ ...snapshot.results });
     setTraces(flattenResultTraces(snapshot.results));
-    setIsSnapshot(true);
+    setSnapshotKind(snapshot.isSample === true ? 'sample' : 'saved');
     setSnapshotDateLabel(snapshot.savedDateLabel);
     setDeferredHosts([]);
     setActiveSnapshotDiff(null);
@@ -1449,6 +1474,8 @@ export default function App() {
                 selectedColumn={selectedColumn}
                 onSelectColumn={handleSelectColumn}
                 onLoadPreset={handleLoadPreset}
+                onSample={handleSample}
+                onViewPack={() => navigate('/pricing/', 'limit')}
                 onRunScan={handleRunScan}
                 onStopScan={handleStopScan}
                 onQuickProbe={handleQuickProbe}
@@ -1506,6 +1533,8 @@ export default function App() {
             {/* Act II — Continuous RevOps Workbench & Docked Forensic Inspector */}
             <section id="workbench" aria-label="RevOps Intelligence Workbench">
               <IntelligenceWorkbench
+                key={sampleVersion}
+                isSample={isSample}
                 rows={activeSheet.rows}
                 results={results}
                 sheet={activeSheet}
@@ -1567,6 +1596,8 @@ export default function App() {
         {route.path === '/csv-tech-stack-checker/' && (
           <Suspense fallback={<RouteFallback />}>
             <CsvStudioPage
+              sampleVersion={sampleVersion}
+              isSample={isSample}
               domainsText={domainsText}
               onDomainsTextChange={handleDomainsTextChange}
               sheet={sheet}
@@ -1579,6 +1610,8 @@ export default function App() {
               selectedColumn={selectedColumn}
               onSelectColumn={handleSelectColumn}
               onLoadPreset={handleLoadPreset}
+              onSample={handleSample}
+              onViewPack={() => navigate('/pricing/', 'limit')}
               onRunScan={handleRunScan}
               onStopScan={handleStopScan}
               onQuickProbe={handleQuickProbe}
@@ -1750,6 +1783,7 @@ export default function App() {
         <Suspense fallback={null}>
           <BriefExportModal
             open={briefModal.open}
+            isSample={isSample}
             result={briefModal.target}
             results={scanResultsList}
             comparison={briefModal.comparison}

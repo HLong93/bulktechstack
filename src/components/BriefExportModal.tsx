@@ -42,6 +42,7 @@ import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 export interface BriefExportModalProps {
   /** Controls visibility of the Swiss Technical Intelligence Plate exporter modal. */
   open: boolean;
+  isSample?: boolean;
   /** Primary scanned account to render into the plate. */
   result: DomainScanResult | null;
   /** Optional full list of scanned accounts allowing in-modal switching via GlassSelect. */
@@ -67,6 +68,7 @@ const FOCUSABLE_SELECTOR =
 
 export function BriefExportModal({
   open,
+  isSample = false,
   result,
   results,
   comparison = null,
@@ -314,7 +316,7 @@ export function BriefExportModal({
     });
     try {
       await navigator.clipboard.writeText(built.promptText);
-      recordExport();
+      if (!isSample) recordExport();
       setPromptCopied(true);
       window.setTimeout(() => setPromptCopied(false), 2200);
     } catch {
@@ -339,7 +341,7 @@ export function BriefExportModal({
     if (!jsonText) return;
     try {
       await navigator.clipboard.writeText(jsonText);
-      recordExport();
+      if (!isSample) recordExport();
       setClayCopied(true);
       window.setTimeout(() => setClayCopied(false), 2200);
     } catch {
@@ -357,7 +359,7 @@ export function BriefExportModal({
         return;
       }
       const ok = await copyBriefCanvasToClipboard(canvas);
-      if (ok) recordExport();
+      if (ok && !isSample) recordExport();
       setCopyState(ok ? 'copied' : 'unavailable');
       window.setTimeout(() => setCopyState('idle'), 2600);
     } catch {
@@ -384,7 +386,7 @@ export function BriefExportModal({
       a.style.display = 'none';
       document.body.appendChild(a);
       a.click();
-      recordExport();
+      if (!isSample) recordExport();
       document.body.removeChild(a);
       window.setTimeout(() => URL.revokeObjectURL(url), 1000);
       setDownloaded(true);

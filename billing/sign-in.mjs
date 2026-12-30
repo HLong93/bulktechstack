@@ -541,6 +541,7 @@ ${privacy?`<main class="stage-privacy"><article class="privacy-sheet"><p class="
 <p>${app} provides Google sign-in for paid purchases on ${app==='LoopBatch'?site:'ArcanaPair, MapYourStars, BulkTechStack and CouchLobby'}. Free tools require no account.</p>
 <p>Google receives a sign-in request when you visit the account page. We verify your Google ID token and use a separate identifier for each site to associate orders and restore paid access. We do not store the token, your full email or profile picture. A secure first-party cookie and a masked account label identify your session for up to 30 days. Sign out to end it.</p>
 <p>We keep order references, the site-specific account identifier and payment status for access, refunds and accounting. Waffo processes payment separately. We do not send Google credentials to Waffo or use them for ads. Files and chart details stay on your device.</p>
+<p>If you allow optional analytics on BulkTechStack, we count checkout steps once per order. References stay in the private order ledger, not in daily totals. You can change your choice in Analytics settings on the main site.</p>
 <p>Contact <a href="mailto:qq1411919280@gmail.com">purchase support</a> for access or deletion requests. Records required for accounting or disputes may be retained.</p>
 <a class="back-link" href="/api/pay/account">Back to account</a>
 <footer><a href="${landing}">Return to site</a> <a href="/api/pay/privacy">Privacy</a></footer></article></main>`:`<div class="stage">
@@ -600,7 +601,15 @@ async function start(){
     el('pay').disabled=true
     try{
       sessionStorage.removeItem('checkout.ref.v1')
-      const {redirect,ref}=await call('checkout',{sku,confirmation:p.account.confirmation})
+      const headers={}
+      try {
+        if(location.origin==='https://bulktechstack.com' && localStorage.getItem('analytics-choice-v3')==='yes' &&
+          window.__shipsiteAnalyticsConsent!==false && window.__SHIPSITE_ANALYTICS_CONSENT__!==false &&
+          !navigator.globalPrivacyControl && !navigator.webdriver && !window.__shipsiteProbe &&
+          ![navigator.doNotTrack,navigator.msDoNotTrack,window.doNotTrack].some(v=>/^(1|yes)$/i.test(v)))
+          headers['X-Shipsite-Analytics-Consent']='1'
+      } catch {}
+      const {redirect,ref}=await call('checkout',{sku,confirmation:p.account.confirmation},headers)
       const target=new URL(redirect)
       if(target.origin!=='https://pancake.waffo.ai'||target.username||target.password||!/^[a-f0-9-]{36}$/.test(ref))throw Error()
       if((await call('plan',null,{'X-Checkout-Ref':ref})).receiptStatus!=='pending')throw Error()

@@ -1,5 +1,6 @@
 import {useBilling} from '../billing';
 import {PACK_ROWS} from '../credits';
+import { useOffer } from '../analytics/funnel';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -32,6 +33,8 @@ export interface InputDockProps {
   onSelectColumn: (column: string) => void;
   onLoadPreset: (presetId: PresetBatch['id']) => void;
   onRunScan: () => void;
+  onSample: () => void;
+  onViewPack: () => void;
   onStopScan?: () => void;
   onQuickProbe?: (domain: string) => void;
   /** Alias for onQuickProbe (supported for CSV Studio & Observatory callers). */
@@ -86,6 +89,8 @@ export function InputDock({
   onSelectColumn,
   onLoadPreset,
   onRunScan,
+  onSample,
+  onViewPack,
   onStopScan,
   onQuickProbe,
   onProbeDomain,
@@ -267,11 +272,6 @@ export function InputDock({
     url.searchParams.set('scan', hosts.join(','));
     if (isDeepEnabled) url.searchParams.set('deep', '1');
     try {
-      window.history.replaceState({}, '', `${url.pathname}${url.search}`);
-    } catch {
-      // ignore history update errors in sandboxed iframes
-    }
-    try {
       await navigator.clipboard.writeText(url.toString());
       setLocalShareCopied(true);
       if (shareTimerRef.current !== null) window.clearTimeout(shareTimerRef.current);
@@ -289,6 +289,13 @@ export function InputDock({
         : 0;
 
   const plan = useBilling();
+  const overLimit = liveStats.uniqueCount > FREE_BATCH_LIMIT;
+  // A new upload or crossing the limit starts a new offer. Edits within a
+  // batch, billing refreshes and Scan Next must not duplicate impressions.
+  const limitInstance = useMemo(() => Symbol(), [sheet, overLimit]);
+  const showPack = !busy && overLimit && plan.phase === 'loaded' && plan.ready &&
+    plan.products.includes('csv') && !plan.credits && !plan.opening && !plan.returning;
+  const { offer, action } = useOffer('limit', showPack, limitInstance);
   const displayLimit = plan.credits > 0 ? PACK_ROWS : FREE_BATCH_LIMIT;
   const scannableCount = Math.min(liveStats.uniqueCount, displayLimit);
   const counterText =
@@ -320,6 +327,20 @@ export function InputDock({
         aria-label="Upload account CSV file"
         onChange={(e) => handleFiles(e.target.files)}
       />
+
+      <button
+        type="button"
+        className="bts-btn bts-btn-signal pack-sample"
+        data-shipsite-sample=""
+        disabled={busy}
+        onClick={onSample}
+      >
+        <span className="pack-sample-label">
+          <FileSpreadsheet size={14} aria-hidden="true" />
+          <span>Try 5-Domain Sample</span>
+        </span>
+        <span className="bts-mono pack-sample-meta">Instant</span>
+      </button>
 
       {/* Quick Single-Domain Probe Bar */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
@@ -503,6 +524,29 @@ export function InputDock({
           onChange={(e) => onDomainsTextChange(e.target.value)}
           placeholder={'stripe.com\nlinear.app\nfigma.com\nvercel.com\nhubspot.com'}
         />
+      )}
+
+      {showPack && (
+        <div className="pack-limit" ref={offer}>
+          <div className="pack-limit-head">
+            <span className="bts-mono">Territory batch limit</span>
+            <span className="bts-mono bts-num">
+              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free slice
+            </span>
+          </div>
+          <p className="pack-limit-copy">
+            Scan {FREE_BATCH_LIMIT} at a time for free, or run 5 batches of up to {PACK_ROWS} unique
+            domains each.
+          </p>
+          <button
+            ref={action}
+            type="button"
+            className="bts-btn bts-btn-signal pack-limit-cta"
+            onClick={onViewPack}
+          >
+            View CSV Pack · $29 once
+          </button>
+        </div>
       )}
 
       {/* Compact CSV Drop Strip on Observatory */}

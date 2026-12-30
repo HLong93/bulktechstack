@@ -25,6 +25,8 @@ type MeasurementWindow = Window & {
   __shipsiteEvents?: Array<{ name: EventName; path: string; at: string }>;
   __SHIPSITE_EVENT_VERSION__?: string;
   __shipsiteAnalyticsConsent?: boolean;
+  __SHIPSITE_ANALYTICS_CONSENT__?: boolean;
+  __btsAnalyticsChoice?: boolean;
   __shipsiteProbe?: boolean | number;
   gtag?: (...args: unknown[]) => void;
   plausible?: (name: string, options: { props: Props; u: string }) => void;
@@ -37,6 +39,7 @@ let currentPath: string | null = null;
 let lastView: string | null = null;
 let firstNavigation = true;
 let startedBefore = false;
+let consentEpoch = 0;
 let pendingJob: { path: string; props: Props } | null = null;
 
 function runtime(): MeasurementWindow {
@@ -54,13 +57,21 @@ function isProduction(): boolean {
     window.location.hostname === analyticsTags.plausible.domain;
 }
 
+export function eligibleForFunnel(): boolean {
+  return eligible() && isProduction() && !isProbe();
+}
+
 function eligible(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
   const legacy = (window as Window & { doNotTrack?: string }).doNotTrack;
-  if (!allowed || runtime().__shipsiteAnalyticsConsent === false || nav.globalPrivacyControl ||
-      [nav.doNotTrack, nav.msDoNotTrack, legacy].some((v) => v === '1' || v === 'yes')) return false;
-  if (isProduction()) return true;
+  const win = runtime();
+  if (!allowed || win.__shipsiteAnalyticsConsent === false || win.__SHIPSITE_ANALYTICS_CONSENT__ === false ||
+      win.__btsAnalyticsChoice === false || nav.globalPrivacyControl ||
+      [nav.doNotTrack, nav.msDoNotTrack, legacy].some((v) => /^(1|yes)$/i.test(String(v)))) return false;
+  if (isProduction()) {
+    try { return localStorage.getItem('analytics-choice-v3') === 'yes'; } catch { return false; }
+  }
   // Only an explicitly provisioned, exact HTTPS preview origin is eligible.
   const preview = import.meta.env.VITE_SHIPSITE_PREVIEW_ORIGIN;
   return typeof preview === 'string' && preview.startsWith('https://') &&
@@ -75,8 +86,15 @@ function versionId(): string | undefined {
     ? value : undefined;
 }
 
+// An automatic SDK pageview could include a shared scan URL even if its script
+// request omits the referrer. Never load or call it on arbitrary locations.
+function publicLocation(): boolean {
+  const { pathname, search, hash } = window.location;
+  return !search && !hash && PAGES.has(pathname);
+}
+
 function loadPlausible(): void {
-  if (!eligible() || !isProduction()) return;
+  if (!eligible() || !isProduction() || !publicLocation() || isProbe()) return;
   const { src, domain } = analyticsTags.plausible;
   if (document.querySelector(`script[src="${src}"]`) ||
       document.querySelector(`script[data-domain="${domain}"][src*="plausible"]`)) return;
@@ -121,7 +139,7 @@ function entranceProps(): Props {
 }
 
 function sendToVendors(name: EventName, path: string, props: Props): void {
-  if (!isProduction() || isProbe()) return;
+  if (!isProduction() || isProbe() || !publicLocation()) return;
   const w = runtime();
   const url = PRODUCTION_ORIGIN + path;
   // The standard Plausible script owns its automatic pageviews. Do not add a second one.
@@ -169,10 +187,17 @@ function track(name: EventName, props: Props = {}, path = currentPath, leaving =
   } catch { /* unavailable browser APIs must not interrupt a scan */ }
 }
 
+function discardActivity(): void {
+  // A scan may finish after consent is withdrawn and granted again.
+  consentEpoch++;
+  pendingJob = null;
+  startedBefore = false;
+}
+
 export function allowMeasurement(value: boolean): void {
   allowed = value === true;
   if (!allowed) {
-    pendingJob = null;
+    discardActivity();
     return;
   }
   if (currentPath) pageView(currentPath);
@@ -184,6 +209,16 @@ export function installMeasurement(): void {
   window.addEventListener('shipsite:analytics-consent', (event) => {
     const detail: unknown = (event as CustomEvent).detail;
     if (typeof detail === 'boolean') allowMeasurement(detail);
+  });
+  // The site choice must not override a separate platform opt-out, or flush
+  // pending actions from before consent. Only the current page may be counted.
+  const choiceChanged = () => {
+    if (!eligible()) discardActivity();
+    else if (currentPath) pageView(currentPath);
+  };
+  window.addEventListener('bts:analytics-choice', choiceChanged);
+  window.addEventListener('storage', (event) => {
+    if (event.key === null || event.key === 'analytics-choice-v3') choiceChanged();
   });
   window.addEventListener('pagehide', () => jobNext('leave'));
   document.addEventListener('visibilitychange', () => {
@@ -217,6 +252,7 @@ export function beginScan(signal: AbortSignal, next: 'retry' | 'adjust' | 'anoth
   jobNext(next);
   const path = currentPath;
   const measured = Boolean(path && eligible());
+  const epoch = consentEpoch;
   const started = Date.now();
   let finished = false;
   if (measured) {
@@ -228,7 +264,7 @@ export function beginScan(signal: AbortSignal, next: 'retry' | 'adjust' | 'anoth
     if (finished) return;
     finished = true;
     signal.removeEventListener('abort', stop);
-    if (!measured || !path || !eligible()) return;
+    if (!measured || epoch !== consentEpoch || !path || !eligible()) return;
     if (outcome === 'ok') track('task_complete', {}, path);
     if (outcome === 'error') track('task_error', { reason }, path);
     pendingJob = {
