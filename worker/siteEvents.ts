@@ -1,3 +1,5 @@
+import { normalizeRoutePath } from '../src/normalizeRoutePath';
+
 interface EventDatabase {
   prepare(sql: string): {
     bind(...values: string[]): {
@@ -23,18 +25,6 @@ const maxBytes = 4096;
 const eventNames = new Set([
   'page_view', 'task_start', 'task_complete', 'task_error', 'export', 'tool_job',
 ]);
-const routes = new Set([
-  '/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/',
-  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/',
-  '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/404',
-]);
-const aliases = new Map([
-  ['/csv-studio/', '/csv-tech-stack-checker/'], ['/alternatives/', '/compare/'],
-  ['/vs-builtwith/', '/builtwith-alternative/'], ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
-  ['/runsonwhat-alternative/', '/vs-runsonwhat/'], ['/methodology/', '/about/'],
-  ['/support/', '/contact/'], ['/security/', '/privacy/'], ['/refund/', '/refunds/'],
-  ['/vendors/', '/'],
-]);
 const reasons = new Set([
   'invalid_input', 'invalid_domain', 'no_valid_domains', 'unsupported_format',
   'too_large', 'timeout', 'network_error', 'provider_error', 'resolver_error',
@@ -54,18 +44,14 @@ function safePath(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 1024 || !value.startsWith('/') || value.startsWith('//')) {
     return null;
   }
-  const path = value.split(/[?#]/, 1)[0].toLowerCase().replace(/\/+$/, '');
-  if (!path) return '/';
-  if (path === '/404') return '/404';
-  const normalized = `${path}/`;
-  return aliases.get(normalized) ?? (routes.has(normalized) ? normalized : '/404');
+  return normalizeRoutePath(value).path;
 }
 
 function flagged(value: unknown): boolean {
   return value === true || value === 1 || value === '1' || value === 'true';
 }
 
-function isProbe(headers: Headers, body: ObjectValue, props: ObjectValue): boolean {
+export function isProbe(headers: Headers, body: ObjectValue, props: ObjectValue): boolean {
   if (headers.has('x-shipsite-probe') || headers.has('x-shipsite-qa-visit')) return true;
   if (/HeadlessChrome|Playwright|Puppeteer|Selenium|WebDriver|PhantomJS|Lighthouse|curl\/|wget\//i.test(headers.get('user-agent') ?? '')) return true;
   return ['probe', 'automation', 'automated', 'webdriver', 'is_automated', 'isAutomation', 'headless'].some(
@@ -135,16 +121,16 @@ function cleanProps(name: string, input: ObjectValue, probe: boolean, env: Event
   return props;
 }
 
-async function readBody(request: Request): Promise<unknown> {
+export async function readBody(request: Request, limit = maxBytes): Promise<unknown> {
   const reader = request.body?.getReader();
   if (!reader) return null;
-  const bytes = new Uint8Array(maxBytes);
+  const bytes = new Uint8Array(limit);
   let size = 0;
   try {
     while (true) {
       const { done, value } = await reader.read();
       if (done) break;
-      if (size + value.byteLength > maxBytes) {
+      if (size + value.byteLength > limit) {
         await reader.cancel();
         return undefined;
       }
@@ -161,7 +147,7 @@ async function readBody(request: Request): Promise<unknown> {
 const counters = new Map<string, number>();
 let minute = -1;
 let salt = '';
-async function withinLimit(headers: Headers): Promise<boolean> {
+export async function withinLimit(headers: Headers): Promise<boolean> {
   const now = Math.floor(Date.now() / 60000);
   if (minute !== now) {
     minute = now;

@@ -418,6 +418,9 @@ describe('domainSignals (Resilient Hedged Streaming DoH Engine)', () => {
 
     const result = await scanDomain('acme.io');
     expect(fetchMock).toHaveBeenCalled();
+    for (const [, init] of fetchMock.mock.calls) {
+      expect(init).toMatchObject({ cache: 'no-store', credentials: 'omit' });
+    }
     expect(seenTypes.has('CNAME')).toBe(false);
     expect(result.status).toBe('Match');
     expect(result.resolverUsed).toBe('cloudflare-dns.com');

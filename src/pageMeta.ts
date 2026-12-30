@@ -1,5 +1,6 @@
 export type CanonicalPath =
   | '/'
+  | '/dns-stack-decoder/'
   | '/csv-tech-stack-checker/'
   | '/compare/'
   | '/builtwith-alternative/'
@@ -16,6 +17,7 @@ export type CanonicalPath =
 
 export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/': 'BulkTechStack — Live DNS Tech Stack Observatory',
+  '/dns-stack-decoder/': 'DNS Stack Decoder: SPF, DMARC, MX & TXT | BulkTechStack',
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
@@ -33,6 +35,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
 
 export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/': 'Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser. Fingerprint 134 B2B vendors with zero server storage.',
+  '/dns-stack-decoder/': 'Decode one domain’s SPF, DMARC, MX and TXT records for free. Trace mail routes and vendor signals to public DNS evidence, then copy Markdown or JSON.',
   '/csv-tech-stack-checker/':
     'Enrich CRM CSV exports locally in your browser via RFC 8484 DoH with lossless Account ID preservation and duplicate host deduplication.',
   '/compare/':
@@ -44,7 +47,7 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/vs-runsonwhat/':
     'Compare BulkTechStack vs RunsOnWhat: bulk CRM CSV enrichment, 134 MIT-clean rules, RFC 7208 SPF audits, ICP scoring, and Clay/Claude export.',
   '/pricing/':
-    'Free live DNS Observatory in your browser today with transparent planned territory tiers and zero server storage.',
+    'Scan up to 10 unique domains per batch for free, or pay $29 once for five CSV Pack batches of up to 250 each. No subscription or auto-renewal.',
   '/about/':
     'RFC 8484 hedged DoH transport, CAA PKI resolution, opt-in subdomain CNAME probes, RFC 7208 SPF audits, and 2-check anti-flake watchlist.',
   '/contact/': 'Reach the BulkTechStack team for DNS signal reports, CSV workflow questions, or launch notices.',

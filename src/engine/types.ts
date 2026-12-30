@@ -666,6 +666,8 @@ export interface StackComparison {
 }
 
 export interface SavedSnapshot {
+  /** A saved copy of the bundled demo is still a demo, not a live scan. */
+  isSample?: boolean;
   id: string;
   label: string;
   sourceName: string;

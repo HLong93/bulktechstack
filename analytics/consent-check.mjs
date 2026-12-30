@@ -7,7 +7,7 @@ import { site } from '../billing/catalog.mjs'
 
 const code = readFileSync(new URL('../public/clarity-consent.js', import.meta.url), 'utf8')
 const here = { name: 'page_view', path: '/' }
-function start({ events = [here], change = {}, privacy = {}, saved = null } = {}) {
+function start({ events = [here], change = {}, privacy = {}, saved = null, previous = null } = {}) {
   const buttons = []
   const element = () => ({
     style: {}, lastElementChild: {style: {}}, append() {}, prepend() {}, replaceChildren() {},
@@ -24,7 +24,10 @@ function start({ events = [here], change = {}, privacy = {}, saved = null } = {}
   }
   const c = {
     document, location: {hostname: site, pathname: '/', origin: 'https://' + site, ...change},
-    navigator: privacy, localStorage: {getItem() {return saved}, setItem() {}}, addEventListener() {},
+    navigator: privacy, localStorage: {
+      getItem(key) {return key === 'analytics-choice-v3' ? saved : key === 'analytics-choice-v2' ? previous : null},
+      setItem(key, value) {if (key === 'analytics-choice-v3') saved = value},
+    }, addEventListener() {},
     __shipsiteEvents: events, URL
   }
   c.window = c
@@ -56,13 +59,25 @@ test('when the app has not reported this page yet, leave the first view to the a
 test('skip declined or private views, previews and privacy signals', () => {
   for (const options of [
     {}, {change:{search:'?private=1'}}, {change:{hash:'#invite=private'}}, {change:{pathname:'/account'}},
-    {change:{hostname:'preview.example'}}, {privacy:{globalPrivacyControl:true}}, {privacy:{doNotTrack:'1'}},
+    {change:{hostname:'preview.example'}}, {change:{pathname:'/unlisted/'}},
+    {privacy:{globalPrivacyControl:true}}, {privacy:{doNotTrack:'1'}},
   ]) {
     const b=start(options)
     b.click(Object.keys(options).length ? 'Allow' : 'Decline')
     assert.equal(b.context.clarity, undefined)
     assert.equal(b.context.gtag, undefined)
   }
+})
+
+test('does not upgrade the old analytics choice into consent for checkout measurement', () => {
+  const oldYes = start({previous:'yes'})
+  assert.equal(oldYes.context.localStorage.getItem('analytics-choice-v3'), null)
+  assert.equal(oldYes.context.clarity, undefined)
+  oldYes.click('Allow')
+  assert.equal(oldYes.context.localStorage.getItem('analytics-choice-v3'), 'yes')
+  const oldNo = start({previous:'no'})
+  assert.equal(oldNo.context.localStorage.getItem('analytics-choice-v3'), 'no')
+  assert.equal(oldNo.context.clarity, undefined)
 })
 
 test('keep automated visits out of Clarity funnel steps', () => {

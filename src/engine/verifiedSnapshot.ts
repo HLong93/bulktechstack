@@ -44,7 +44,7 @@ interface RawCapturedHost {
  * Unmodified public DNS records captured live via RFC 8484 DoH (`dns.google`)
  * on Dec 26, 2026 UTC. Zero synthetic or fabricated tokens.
  */
-const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
+export const CAPTURED_PUBLIC_DNS: readonly RawCapturedHost[] = [
   {
     host: 'stripe.com',
     latencyMs: 293,

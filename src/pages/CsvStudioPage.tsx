@@ -31,6 +31,7 @@ export interface CsvStudioPageProps {
   activeSheet: ParsedSheet;
   results: Record<string, DomainScanResult>;
   isSnapshot: boolean;
+  isSample: boolean;
   activePresetId: PresetBatch['id'] | null;
   onFileUpload: (file: File) => void | Promise<void>;
   onClearFile: () => void;
@@ -38,6 +39,9 @@ export interface CsvStudioPageProps {
   onSelectColumn: (column: string) => void;
   onLoadPreset: (presetId: PresetBatch['id']) => void;
   onRunScan: () => void;
+  onSample: () => void;
+  sampleVersion: number;
+  onViewPack: () => void;
   onStopScan: () => void;
   onQuickProbe: (domain: string) => void;
   onOpenCommandPalette: () => void;
@@ -156,10 +160,12 @@ function renderStatusBadge(status: DynamicPreviewRow['status']) {
 export function CsvStudioPage({
   domainsText,
   onDomainsTextChange,
-  sheet,
+  sheet: upload,
   activeSheet,
+  sampleVersion,
   results,
   isSnapshot,
+  isSample,
   activePresetId,
   onFileUpload,
   onClearFile,
@@ -167,6 +173,8 @@ export function CsvStudioPage({
   onSelectColumn,
   onLoadPreset,
   onRunScan,
+  onSample,
+  onViewPack,
   onStopScan,
   onQuickProbe,
   onOpenCommandPalette,
@@ -211,9 +219,10 @@ export function CsvStudioPage({
   onAcknowledgeDrift,
   onProbeSubdomains,
 }: CsvStudioPageProps) {
-  const hasCustomCsvLoaded = Boolean(
-    sheet && !sheet.error && sheet.headers.length > 1 && sheet.rows.length > 0
-  );
+  // The five-domain snapshot has no CRM columns. Never show the unrelated
+  // four-row example next to a populated domain list or uploaded file.
+  const sheet = activeSheet;
+  const hasCustomCsvLoaded = !sheet.error && sheet.rows.length > 0;
   const hasResults = Object.keys(results).length > 0;
   const deferredSet = useMemo(() => new Set(deferredHosts), [deferredHosts]);
 
@@ -327,13 +336,15 @@ export function CsvStudioPage({
           <InputDock
             domainsText={domainsText}
             onDomainsTextChange={onDomainsTextChange}
-            sheet={sheet}
+            sheet={upload}
             onFileUpload={onFileUpload}
             onClearFile={onClearFile}
             selectedColumn={selectedColumn}
             onSelectColumn={onSelectColumn}
             onLoadPreset={onLoadPreset}
             onRunScan={onRunScan}
+            onSample={onSample}
+            onViewPack={onViewPack}
             onStopScan={onStopScan}
             onQuickProbe={onQuickProbe}
             onProbeDomain={onQuickProbe}
@@ -525,10 +536,12 @@ export function CsvStudioPage({
       {/* Single continuous RevOps Workbench below workspace */}
       <section id="workbench" aria-label="CSV Intelligence Workbench">
         <IntelligenceWorkbench
+          key={sampleVersion}
           rows={activeSheet.rows}
           results={results}
           sheet={activeSheet}
           isSnapshot={isSnapshot}
+          isSample={isSample}
           isScanning={busy}
           deferredHosts={deferredHosts}
           viewMode={viewMode}

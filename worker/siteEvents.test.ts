@@ -28,7 +28,7 @@ function makeEnv() {
         };
       },
     },
-    ASSETS: { fetch: vi.fn(async (_request: Request) => new Response('SPA fallback')) },
+    ASSETS: { fetch: vi.fn(async (_request: Request) => new Response('Static asset')) },
   };
 }
 
@@ -63,13 +63,13 @@ describe('event schema and Worker routing', () => {
     expect(migration).not.toMatch(/\b(?:DELETE|DROP|ALTER|UPDATE|INSERT|TRIGGER|site_settings)\b/i);
   });
 
-  it('keeps the deployment target, scoped Worker-first routing, SPA and dedicated DB', () => {
+  it('keeps the deployment target and dedicated DB, routing through the Worker without SPA fallback', () => {
     const config = readFileSync(new URL('../wrangler.toml', import.meta.url), 'utf8');
     for (const line of [
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
-      'not_found_handling = "single-page-application"',
-      'run_worker_first = ["/api/_site/events", "/api/pay/*", "/metrics/*"]', 'binding = "DB"',
+      'not_found_handling = "404-page"',
+      'run_worker_first = true', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
@@ -77,23 +77,46 @@ describe('event schema and Worker routing', () => {
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
   });
 
-  it('handles the analytics path before the SPA and suppresses traffic on opt-out', async () => {
+  it('handles analytics before assets and suppresses traffic on opt-out', async () => {
     const env = makeEnv();
     const response = await worker.fetch(new Request(production + '/metrics/', { headers: { DNT: '1' } }), env);
     expect(response.status).toBe(204);
+    expect(response.headers.get('Cache-Control')).toContain('no-store');
     expect(env.ASSETS.fetch).not.toHaveBeenCalled();
   });
 
-  it('delegates unrelated requests unchanged and never delegates the event route', async () => {
+  it('serves the decoder as an asset, keeps the payment API separate and drops inputs from events', async () => {
     const env = makeEnv();
-    for (const path of ['/pricing/', '/assets/app.js', '/api/other', '/api/_site/events/extra']) {
+    const path = '/dns-stack-decoder/';
+    expect(await (await worker.fetch(new Request(production + path), env)).text()).toBe('Static asset');
+    const plan = await worker.fetch(new Request(production + '/api/pay/plan'), env);
+    expect(await plan.json()).toMatchObject({ ready: false, credits: 0, products: [] });
+    expect((await worker.fetch(new Request(production + '/api/pay/checkout'), env)).status).toBe(405);
+    expect((await post({ ...event, path: path + '?d=private.example', props: {
+      domain: 'private.example', email: 'name@private.example', txt: 'secret',
+    } }, {}, production, env)).status).toBe(204);
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(1);
+    expect(rows()).toMatchObject([{ path, props: '{}' }]);
+  });
+
+  it('delegates static requests but never events or unknown APIs', async () => {
+    const env = makeEnv();
+    for (const path of ['/pricing/', '/assets/app.js']) {
       const request = new Request(production + path);
-      expect(await (await worker.fetch(request, env)).text()).toBe('SPA fallback');
+      expect(await (await worker.fetch(request, env)).text()).toBe('Static asset');
       expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
     }
+    for (const path of ['/api', '/api/other', '/api/_site/events/extra', '/api/pay/extra/status']) {
+      const response = await worker.fetch(new Request(production + path), env);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('Cache-Control')).toContain('no-store');
+      expect(await response.json()).toEqual({ error: 'NOT_FOUND' });
+    }
     expect((await worker.fetch(new Request(production + endpoint), env)).status).toBe(405);
-    expect((await post(event, { 'x-shipsite-probe': '1' }, production, env)).status).toBe(204);
-    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(4);
+    const accepted = await post(event, { 'x-shipsite-probe': '1' }, production, env);
+    expect(accepted.status).toBe(204);
+    expect(accepted.headers.get('Cache-Control')).toContain('no-store');
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(2);
   });
 });
 

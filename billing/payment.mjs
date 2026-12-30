@@ -50,7 +50,7 @@ async function handleNotice(req,db,scope,config){
   return reply({received:true})
 }
 
-export async function payment(req,env){
+export async function payment(req,env,onSession){
  try{
   const url=new URL(req.url), route=url.pathname.replace(/\/+$/,'').split('/').pop()
   const db=env.DB, config=JSON.parse(env.WAFFO_CHECKOUT||'{}')
@@ -120,6 +120,9 @@ export async function payment(req,env){
     orderMerchantExternalId:ref,metadata:{site,sku,product}})
   const target=new URL(response.checkoutUrl)
   if(target.origin!=='https://pancake.waffo.ai'||target.username||target.password)return error('invalid_checkout',502)
-  return reply({redirect:target.href,ref})
+  const result=reply({redirect:target.href,ref})
+  // Optional server audit only. Do not count JSON issuance as provider navigation.
+  try { onSession?.(ref,result.status===303 && result.headers.get('Location')===target.href) } catch {}
+  return result
  }catch{return error('temporarily_unavailable',503)}
 }

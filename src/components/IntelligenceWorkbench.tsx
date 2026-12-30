@@ -131,7 +131,7 @@ export interface IntelligenceWorkbenchProps {
   sheet: ParsedSheet;
   /** True when showing the bundled verified snapshot on initial boot. */
   isSnapshot?: boolean;
-  /** Backwards-compatible alias for isSnapshot. */
+  /** Bundled demonstration only; saved user snapshots are not samples. */
   isSample?: boolean;
   /** True while a live browser DoH batch scan is running. */
   isScanning?: boolean;
@@ -491,7 +491,7 @@ export function IntelligenceWorkbench({
   const triggerCopy = useCallback(async (key: string, text: string) => {
     const ok = await copyTextReliable(text);
     if (ok) {
-      if (key === 'batch-clay-json') recordExport();
+      if (!isSample && key === 'batch-clay-json') recordExport();
       setCopiedKey(key);
       if (copyTimerRef.current !== null) {
         window.clearTimeout(copyTimerRef.current);
@@ -500,7 +500,7 @@ export function IntelligenceWorkbench({
         setCopiedKey((curr) => (curr === key ? null : curr));
       }, 1800);
     }
-  }, []);
+  }, [isSample]);
 
   // Derive deferred hosts strictly separated from scanned hosts
   const deferredSet = useMemo(() => {
@@ -969,8 +969,8 @@ export function IntelligenceWorkbench({
       .replace(/[^a-z0-9-_]+/gi, '-')
       .toLowerCase();
     triggerCsvDownload(csvText, `${baseName || 'bulktechstack'}-enriched.csv`);
-    if (filteredRows.some((row) => row.host && results[row.host])) recordExport();
-  }, [onExportCsv, filteredRows, sheet, results]);
+    if (!isSample && filteredRows.some((row) => row.host && results[row.host])) recordExport();
+  }, [onExportCsv, filteredRows, sheet, results, isSample]);
 
   const handleCopyBatchClayJson = useCallback(async () => {
     const { buildBatchClayJson } = await import('../engine/aiBridge');
@@ -1030,12 +1030,13 @@ export function IntelligenceWorkbench({
       subset[res.normalizedHost || res.host] = res;
     }
     saveSnapshot({
+      isSample,
       sourceName: sheet.sourceName,
       hosts: Object.keys(subset),
       results: subset,
     });
     setLocalSnapshots(listSavedSnapshots());
-  }, [scannedResults, sheet.sourceName]);
+  }, [scannedResults, sheet.sourceName, isSample]);
 
   const handleDiffLocalSnapshot = useCallback(
     (snap: SavedSnapshot) => {
@@ -1082,7 +1083,6 @@ export function IntelligenceWorkbench({
 
   return (
     <section
-      id="workbench"
       className="wb-root"
       aria-label="RevOps DNS Intelligence Workbench"
     >
@@ -1571,10 +1571,10 @@ export function IntelligenceWorkbench({
 
             {historyOpen && (
               <div
-                className="bts-popover-menu is-right"
+                className="bts-popover-menu is-right wb-history-menu"
                 style={{
-                  minWidth: '310px',
-                  maxWidth: 'min(360px, calc(100vw - 24px))',
+                  minWidth: 'min(310px, calc(100vw - 28px))',
+                  maxWidth: 'min(360px, calc(100vw - 28px))',
                 }}
                 role="dialog"
                 aria-label="Browser-local scan snapshots"
