@@ -347,7 +347,7 @@ export function TopBar({
 
             <button
               type="button"
-              className="bts-btn bts-btn-ghost bts-btn-icon"
+              className="bts-btn bts-btn-ghost bts-btn-icon bts-audio-toggle"
               onClick={onToggleAudio}
               aria-pressed={audioEnabled}
               aria-label={audioEnabled ? 'Mute DNS audio telemetry' : 'Enable subtle DNS audio telemetry'}
@@ -469,9 +469,21 @@ export function TopBar({
                   <span className={`bts-status-dot ${dotToneClass}`} aria-hidden="true" />
                   <span>{isScanning ? 'DoH Scanning' : resolverLabel}</span>
                 </span>
-                <span className="bts-mono bts-subtle">
-                  {theme === 'obsidian' ? 'Carbon' : 'Daylight'} · {audioEnabled ? 'Audio' : 'Muted'}
-                </span>
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-secondary bts-btn-sm bts-mono"
+                  onClick={onToggleAudio}
+                  aria-pressed={audioEnabled}
+                  aria-label={audioEnabled ? 'Mute DNS audio telemetry' : 'Enable subtle DNS audio telemetry'}
+                  style={{ minHeight: '36px', paddingInline: '10px', fontSize: '0.75rem', flexShrink: 0 }}
+                >
+                  {audioEnabled ? (
+                    <Volume2 size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
+                  ) : (
+                    <VolumeX size={13} style={{ flexShrink: 0 }} aria-hidden="true" />
+                  )}
+                  <span>{audioEnabled ? 'Audio on' : 'Muted'}</span>
+                </button>
               </div>
 
               {onOpenCommandPalette && (

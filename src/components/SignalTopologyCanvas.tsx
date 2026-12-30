@@ -154,7 +154,7 @@ const ORBIT_RADII: Array<{ cat: Category; r: number }> = [
 
 const MAX_BEAMS = 48;
 const MAX_RIPPLES = 24;
-const MIN_ZOOM = 0.45;
+const MIN_ZOOM = 0.35;
 const MAX_ZOOM = 2.5;
 const FONT_MONO = '"IBM Plex Mono", ui-monospace, monospace';
 const FONT_SANS = '"IBM Plex Sans", system-ui, sans-serif';
@@ -171,11 +171,11 @@ function computeHoverLensRect(
   anchorY: number,
   nodeScreenR: number,
   stageW: number,
-  stageH: number
+  stageH: number,
+  topSafe = 58,
+  bottomSafe = 66
 ): { left: number; top: number; width: number; height: number } {
   const padX = 12;
-  const topSafe = 58;
-  const bottomSafe = 66;
   const preferRight = anchorX + nodeScreenR + 14 + HOVER_LENS_W <= stageW - padX;
   const rawLeft = preferRight
     ? anchorX + nodeScreenR + 14
@@ -219,7 +219,9 @@ function paintStaticLayer(
   width: number,
   height: number,
   dpr: number,
-  palette: CanvasPalette
+  palette: CanvasPalette,
+  topInset = 0,
+  bottomInset = 0
 ): void {
   staticCanvas.width = Math.max(1, Math.round(width * dpr));
   staticCanvas.height = Math.max(1, Math.round(height * dpr));
@@ -260,12 +262,13 @@ function paintStaticLayer(
   }
   ctx.stroke();
 
-  // Subtle central axes
-  const axisTopY = Math.max(88, Math.round(height * 0.12));
+  // Subtle central axes bounded inside actual HUD safe area
+  const axisTopY = Math.max(20, topInset > 0 ? topInset + 16 : 20);
+  const axisBottomY = Math.max(axisTopY + 24, height - (bottomInset > 0 ? bottomInset + 16 : 20));
   ctx.strokeStyle = palette.axis;
   ctx.beginPath();
   ctx.moveTo(cx, axisTopY);
-  ctx.lineTo(cx, height - 66);
+  ctx.lineTo(cx, axisBottomY);
   ctx.moveTo(16, cy);
   ctx.lineTo(width - 16, cy);
   ctx.stroke();
@@ -344,6 +347,11 @@ export function SignalTopologyCanvas({
   const [compareAnchorHost, setCompareAnchorHost] = useState<string | null>(null);
   const [zoomPct, setZoomPct] = useState<number>(100);
   const [stageWidth, setStageWidth] = useState<number>(960);
+  const [hudInsets, setHudInsets] = useState<{
+    docked: boolean;
+    topInset: number;
+    bottomInset: number;
+  }>({ docked: false, topInset: 0, bottomInset: 0 });
 
   const activeCategory = selectedCategory ?? internalCat;
   const setCategoryFilter = useCallback(
@@ -367,6 +375,8 @@ export function SignalTopologyCanvas({
 
   // Refs for zero-churn 60fps canvas rendering
   const stageRef = useRef<HTMLDivElement | null>(null);
+  const hudTopRef = useRef<HTMLDivElement | null>(null);
+  const hudBottomRef = useRef<HTMLDivElement | null>(null);
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const staticCanvasRef = useRef<HTMLCanvasElement | null>(null);
   const modelRef = useRef<TopologyGraphModel>(buildTopologyGraph(results, { layoutMode }));
@@ -375,6 +385,12 @@ export function SignalTopologyCanvas({
     height: 520,
     dpr: 1,
   });
+  const hudInsetsRef = useRef<{ docked: boolean; topInset: number; bottomInset: number }>({
+    docked: false,
+    topInset: 0,
+    bottomInset: 0,
+  });
+  const userCameraDirtyRef = useRef<boolean>(false);
   const cameraRef = useRef<{ zoom: number; panX: number; panY: number }>({
     zoom: 1,
     panX: 0,
@@ -585,9 +601,72 @@ export function SignalTopologyCanvas({
     ];
   }, []);
 
+  const measureHudInsets = useCallback((): {
+    docked: boolean;
+    topInset: number;
+    bottomInset: number;
+    changed: boolean;
+    dockedChanged: boolean;
+  } => {
+    const container = stageRef.current;
+    if (!container) {
+      return { ...hudInsetsRef.current, changed: false, dockedChanged: false };
+    }
+    const stageRect = container.getBoundingClientRect();
+    const topEl = hudTopRef.current;
+    const bottomEl = hudBottomRef.current;
+
+    let topDocked = false;
+    let bottomDocked = false;
+    let topInset = 0;
+    let bottomInset = 0;
+
+    if (topEl) {
+      const pos = window.getComputedStyle(topEl).position;
+      if (pos === 'static') {
+        topDocked = true;
+      } else {
+        const r = topEl.getBoundingClientRect();
+        if (r.height > 0 && r.bottom > stageRect.top) {
+          topInset = Math.max(0, Math.ceil(r.bottom - stageRect.top));
+        }
+      }
+    }
+
+    if (bottomEl) {
+      const pos = window.getComputedStyle(bottomEl).position;
+      if (pos === 'static') {
+        bottomDocked = true;
+      } else {
+        const r = bottomEl.getBoundingClientRect();
+        if (r.height > 0 && r.top < stageRect.bottom) {
+          bottomInset = Math.max(0, Math.ceil(stageRect.bottom - r.top));
+        }
+      }
+    }
+
+    const docked = topDocked || bottomDocked || (topInset === 0 && bottomInset === 0);
+    const prev = hudInsetsRef.current;
+    const dockedChanged = prev.docked !== docked;
+    const changed =
+      dockedChanged ||
+      Math.abs(prev.topInset - topInset) >= 1 ||
+      Math.abs(prev.bottomInset - bottomInset) >= 1;
+
+    if (changed) {
+      const next = { docked, topInset, bottomInset };
+      hudInsetsRef.current = next;
+      setHudInsets(next);
+    }
+
+    return { docked, topInset, bottomInset, changed, dockedChanged };
+  }, []);
+
   const fitCameraToGraph = useCallback(() => {
     const { width, height } = sizeRef.current;
+    const { docked, topInset, bottomInset } = hudInsetsRef.current;
     const nodes = modelRef.current.nodes;
+    userCameraDirtyRef.current = false;
     if (nodes.length === 0 || width <= 0 || height <= 0) {
       cameraRef.current = { zoom: 1, panX: 0, panY: 0 };
       setZoomPct(100);
@@ -598,24 +677,28 @@ export function SignalTopologyCanvas({
     let minY = Infinity;
     let maxY = -Infinity;
     for (const node of nodes) {
-      const pad = node.kind === 'account' ? 54 : 36;
-      if (node.x - pad < minX) minX = node.x - pad;
-      if (node.x + pad > maxX) maxX = node.x + pad;
-      if (node.y - pad < minY) minY = node.y - pad;
-      if (node.y + pad > maxY) maxY = node.y + pad;
+      const padX = node.kind === 'account' ? 54 : 36;
+      const padTop = node.kind === 'account' ? 42 : 36;
+      const padBottom = node.kind === 'account' ? 58 : 36;
+      if (node.x - padX < minX) minX = node.x - padX;
+      if (node.x + padX > maxX) maxX = node.x + padX;
+      if (node.y - padTop < minY) minY = node.y - padTop;
+      if (node.y + padBottom > maxY) maxY = node.y + padBottom;
     }
     const spanX = Math.max(220, maxX - minX);
     const spanY = Math.max(180, maxY - minY);
-    const isDockedHud = width <= 768;
-    const availW = Math.max(200, width - (isDockedHud ? 36 : 104));
-    const availH = Math.max(180, height - (isDockedHud ? 44 : 176));
+    const safeTop = topInset > 0 ? topInset + 46 : 42;
+    const safeBottom = bottomInset > 0 ? bottomInset + 48 : 46;
+    const availW = Math.max(200, width - (docked ? 36 : 104));
+    const availH = Math.max(140, height - safeTop - safeBottom);
     const nextZoom = clamp(Math.min(availW / spanX, availH / spanY, 1.15), MIN_ZOOM, MAX_ZOOM);
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
+    const safeCenterY = (safeTop + (height - safeBottom)) / 2;
     cameraRef.current = {
       zoom: nextZoom,
       panX: -midX * nextZoom,
-      panY: -midY * nextZoom,
+      panY: (safeCenterY - height / 2) - midY * nextZoom,
     };
     setZoomPct(Math.round(nextZoom * 100));
   }, []);
@@ -645,13 +728,13 @@ export function SignalTopologyCanvas({
     // 2. Switch to CSS pixel coordinate space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Resolver station coordinates strictly inside HUD safe tracks (zero overlap on desktop or docked mobile HUD)
-    const isDockedHud = width <= 768;
-    const stationTopY = isDockedHud ? 20 : Math.max(96, Math.round(height * 0.14));
-    const stationInsetX = isDockedHud ? 46 : 66;
+    // Resolver station coordinates strictly inside measured HUD safe tracks
+    const { docked, topInset, bottomInset } = hudInsetsRef.current;
+    const stationTopY = topInset > 0 ? topInset + 18 : 20;
+    const stationInsetX = docked ? 46 : 66;
     const googlePos: [number, number] = [stationInsetX, stationTopY];
     const cfPos: [number, number] = [width - stationInsetX, stationTopY];
-    const localPos: [number, number] = [width / 2, height - (isDockedHud ? 26 : 76)];
+    const localPos: [number, number] = [width / 2, height - (bottomInset > 0 ? bottomInset + 30 : 26)];
 
     const hasActiveBeams = beamsRef.current.length > 0 || isScanningRef.current;
 
@@ -1138,20 +1221,29 @@ export function SignalTopologyCanvas({
         height >= 240 &&
         nodeById.has(hoveredIdRef.current)
     );
-    const hudSafeY = isDockedHud ? 12 : 64;
+    const topHudSafe = topInset > 0 ? topInset + 10 : 10;
+    const bottomHudSafe = bottomInset > 0 ? bottomInset + 10 : 10;
     const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [
-      // Reserve HUD zones & resolver station zones so labels never bleed under HUD chrome
-      { x1: 0, y1: 0, x2: width, y2: hudSafeY },
-      { x1: 0, y1: height - hudSafeY, x2: width, y2: height },
-      { x1: googlePos[0] - 40, y1: googlePos[1] - 12, x2: googlePos[0] + 40, y2: googlePos[1] + 24 },
-      { x1: cfPos[0] - 36, y1: cfPos[1] - 12, x2: cfPos[0] + 36, y2: cfPos[1] + 24 },
-      { x1: localPos[0] - 32, y1: localPos[1] - 12, x2: localPos[0] + 32, y2: localPos[1] + 24 },
+      // Reserve measured HUD zones & resolver station zones so labels never bleed under HUD chrome
+      { x1: 0, y1: 0, x2: width, y2: topHudSafe },
+      { x1: 0, y1: height - bottomHudSafe, x2: width, y2: height },
+      { x1: googlePos[0] - 42, y1: googlePos[1] - 10, x2: googlePos[0] + 42, y2: googlePos[1] + 24 },
+      { x1: cfPos[0] - 36, y1: cfPos[1] - 10, x2: cfPos[0] + 36, y2: cfPos[1] + 24 },
+      { x1: localPos[0] - 34, y1: localPos[1] - 10, x2: localPos[0] + 34, y2: localPos[1] + 24 },
     ];
     if (hoverLensActive && hoveredIdRef.current) {
       const hoveredNode = nodeById.get(hoveredIdRef.current);
       if (hoveredNode) {
         const [hx, hy] = worldToScreen(hoveredNode.x, hoveredNode.y);
-        const rect = computeHoverLensRect(hx, hy, hoveredNode.radius * zoom, width, height);
+        const rect = computeHoverLensRect(
+          hx,
+          hy,
+          hoveredNode.radius * zoom,
+          width,
+          height,
+          Math.max(12, topHudSafe),
+          Math.max(12, bottomHudSafe)
+        );
         placedBoxes.push({
           x1: rect.left - 8,
           y1: rect.top - 8,
@@ -1204,7 +1296,6 @@ export function SignalTopologyCanvas({
       return false;
     };
 
-    const labelBoundY = isDockedHud ? 10 : 62;
     const canPlaceLabel = (
       x1: number,
       y1: number,
@@ -1213,7 +1304,7 @@ export function SignalTopologyCanvas({
       force: boolean,
       ownerNodeId?: string
     ): boolean => {
-      if (x1 < 8 || x2 > width - 8 || y1 < labelBoundY || y2 > height - labelBoundY) {
+      if (x1 < 8 || x2 > width - 8 || y1 < topHudSafe || y2 > height - bottomHudSafe) {
         if (!force) return false;
       }
       if (force) {
@@ -1579,15 +1670,17 @@ export function SignalTopologyCanvas({
     }
   }, [traces, isSnapshot, isScanning, wakeLoop]);
 
-  // Repaint static offscreen layer ONLY on theme change or ResizeObserver resize
+  // Repaint static offscreen layer ONLY on theme change, ResizeObserver resize, or HUD safe-area change
   const rebuildStaticLayer = useCallback(() => {
     const canvas = canvasRef.current;
     const container = stageRef.current;
     if (!canvas || !container) return;
 
+    measureHudInsets();
+
     const rect = container.getBoundingClientRect();
     const width = Math.max(260, Math.floor(rect.width));
-    const height = Math.max(280, Math.floor(rect.height));
+    const height = Math.max(240, Math.floor(rect.height));
     const dpr = Math.min(window.devicePixelRatio || 1, 2);
 
     sizeRef.current = { width, height, dpr };
@@ -1599,9 +1692,10 @@ export function SignalTopologyCanvas({
       staticCanvasRef.current = document.createElement('canvas');
     }
     const palette = themeRef.current === 'daylight' ? DAYLIGHT_CANVAS : OBSIDIAN_CANVAS;
-    paintStaticLayer(staticCanvasRef.current, width, height, dpr, palette);
+    const { topInset, bottomInset } = hudInsetsRef.current;
+    paintStaticLayer(staticCanvasRef.current, width, height, dpr, palette, topInset, bottomInset);
     renderFrame(performance.now());
-  }, [renderFrame]);
+  }, [measureHudInsets, renderFrame]);
 
   useEffect(() => {
     rebuildStaticLayer();
@@ -1643,6 +1737,7 @@ export function SignalTopologyCanvas({
       wakeLoop();
     }
 
+    let mounted = true;
     const resizeObserver =
       typeof ResizeObserver !== 'undefined'
         ? new ResizeObserver(() => {
@@ -1652,6 +1747,35 @@ export function SignalTopologyCanvas({
           })
         : null;
     resizeObserver?.observe(container);
+
+    const hudResizeObserver =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            const measured = measureHudInsets();
+            if (!measured.changed) return;
+            rebuildStaticLayer();
+            if (measured.dockedChanged || !userCameraDirtyRef.current) {
+              fitCameraToGraph();
+            }
+            renderFrame(performance.now());
+          })
+        : null;
+    if (hudTopRef.current) hudResizeObserver?.observe(hudTopRef.current);
+    if (hudBottomRef.current) hudResizeObserver?.observe(hudBottomRef.current);
+
+    if (typeof document !== 'undefined' && document.fonts?.ready) {
+      void document.fonts.ready.then(() => {
+        if (!mounted) return;
+        const measured = measureHudInsets();
+        if (measured.changed) {
+          rebuildStaticLayer();
+          if (measured.dockedChanged || !userCameraDirtyRef.current) {
+            fitCameraToGraph();
+          }
+          renderFrame(performance.now());
+        }
+      });
+    }
 
     const intersectionObserver =
       typeof IntersectionObserver !== 'undefined'
@@ -1684,6 +1808,7 @@ export function SignalTopologyCanvas({
     // Non-passive wheel zoom centered on cursor
     const onWheel = (event: WheelEvent) => {
       event.preventDefault();
+      userCameraDirtyRef.current = true;
       const rect = canvas.getBoundingClientRect();
       const sx = event.clientX - rect.left;
       const sy = event.clientY - rect.top;
@@ -1714,8 +1839,10 @@ export function SignalTopologyCanvas({
 
     // Deterministic GPU teardown on unmount
     return () => {
+      mounted = false;
       stopLoop();
       resizeObserver?.disconnect();
+      hudResizeObserver?.disconnect();
       intersectionObserver?.disconnect();
       document.removeEventListener('visibilitychange', onVisibilityChange);
       mql?.removeEventListener?.('change', onMotionChange);
@@ -1731,7 +1858,7 @@ export function SignalTopologyCanvas({
         staticCanvasRef.current = null;
       }
     };
-  }, [fitCameraToGraph, rebuildStaticLayer, renderFrame, screenToWorld, stopLoop, wakeLoop]);
+  }, [fitCameraToGraph, measureHudInsets, rebuildStaticLayer, renderFrame, screenToWorld, stopLoop, wakeLoop]);
 
   // Spatial hit-test for pointer events
   const hitTestNode = useCallback(
@@ -1826,6 +1953,7 @@ export function SignalTopologyCanvas({
       const dy = sy - drag.startY;
       if (Math.hypot(dx, dy) > 4) {
         drag.moved = true;
+        userCameraDirtyRef.current = true;
         setIsDraggingCanvas(true);
       }
       cameraRef.current.panX = drag.panStartX + dx;
@@ -1911,6 +2039,7 @@ export function SignalTopologyCanvas({
   };
 
   const adjustZoom = (delta: number) => {
+    userCameraDirtyRef.current = true;
     const nextZoom = clamp(cameraRef.current.zoom * delta, MIN_ZOOM, MAX_ZOOM);
     cameraRef.current.zoom = nextZoom;
     setZoomPct(Math.round(nextZoom * 100));
@@ -1978,7 +2107,9 @@ export function SignalTopologyCanvas({
       anchorY,
       node.radius * cameraRef.current.zoom,
       width,
-      height
+      height,
+      Math.max(12, hudInsets.topInset + 10),
+      Math.max(12, hudInsets.bottomInset + 10)
     );
 
     if (node.kind === 'vendor') {
@@ -2049,6 +2180,7 @@ export function SignalTopologyCanvas({
     isDraggingCanvas,
     zoomPct,
     stageWidth,
+    hudInsets,
     results,
     activeLensMode,
     effectivePlaybook,
@@ -2072,7 +2204,11 @@ export function SignalTopologyCanvas({
   const extraVerifyCount = Math.max(0, graphSummary.vendorCount - graphSummary.batchCoreCount);
 
   return (
-    <div className="obs-stage" aria-label="Interactive DNS Signal Topology Observatory">
+    <div
+      className="obs-stage"
+      data-hud-mode={hudInsets.docked ? 'docked' : 'floating'}
+      aria-label="Interactive DNS Signal Topology Observatory"
+    >
       {/* Stage Extension Blind-Spot % Telemetry Strip */}
       {blindSpotSummary.total > 0 && (
         <div className="obs-xray-strip" aria-label="Extension blind-spot telemetry readout">
@@ -2215,8 +2351,8 @@ export function SignalTopologyCanvas({
           )}
         </div>
 
-        {/* Top Floating HUD (Single-Row Guaranteed at 1280px & 1440px) */}
-        <div className="obs-hud-top">
+        {/* Top HUD (Docked at <= 860px stage width; Floating single-row with measured safe area above) */}
+        <div ref={hudTopRef} className="obs-hud-top">
           <div className="obs-hud-group">
             <div
               className="obs-hud-pill bts-mono"
@@ -2334,8 +2470,8 @@ export function SignalTopologyCanvas({
           </div>
         </div>
 
-        {/* Bottom Floating Wire HUD */}
-        <div className="obs-hud-bottom">
+        {/* Bottom Wire / Filter HUD (Docked at <= 860px stage width; Floating with measured safe area above) */}
+        <div ref={hudBottomRef} className="obs-hud-bottom">
           {wireHudInfo ? (
             <div
               className="obs-hud-pill"

@@ -1493,7 +1493,7 @@ export default function App() {
             {billing.grants.includes('csv') && route.path !== '/csv-tech-stack-checker/' && (
               <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/csv-tech-stack-checker/')}>Open CSV Studio</button>)}
             {billing.grants.includes('csv') && !billing.credits && route.path !== '/pricing/' &&
-              <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/pricing/')}>View packs</button>}
+              <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/pricing/#csv-pack')}>View packs</button>}
           </aside>
         )}
         {route.path === '/' && (
@@ -1510,7 +1510,7 @@ export default function App() {
                 onSelectColumn={handleSelectColumn}
                 onLoadPreset={handleLoadPreset}
                 onSample={handleSample}
-                onViewPack={() => navigate('/pricing/', 'limit')}
+                onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
                 onRunScan={handleRunScan}
                 onStopScan={handleStopScan}
                 onQuickProbe={handleQuickProbe}
@@ -1651,7 +1651,7 @@ export default function App() {
               onSelectColumn={handleSelectColumn}
               onLoadPreset={handleLoadPreset}
               onSample={handleSample}
-              onViewPack={() => navigate('/pricing/', 'limit')}
+              onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
               onRunScan={handleRunScan}
               onStopScan={handleStopScan}
               onQuickProbe={handleQuickProbe}

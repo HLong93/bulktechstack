@@ -180,6 +180,12 @@ dialog.purchase-panel::backdrop{
 
 @media(max-width:1190px){.bts-header .bts-resolver-pill{display:none}}
 @media(max-width:480px){.bts-header .bts-header-actions{gap:2px}.bts-header .bts-header-inner{gap:4px;padding-inline:8px}.bts-header .bts-header-actions .bts-btn-icon{min-width:36px;width:36px;padding:0}}
+@media(max-width:359px){
+  .bts-header .bts-audio-toggle{display:none}
+  header .purchase-nav,header .purchase-nav:hover{min-height:38px;padding:0 9px;font-size:12px}
+  .bts-header .bts-header-actions .bts-btn-icon{min-width:36px;width:36px;min-height:40px;height:40px}
+  .bts-header .bts-header-actions .bts-mobile-toggle{min-width:40px;width:40px;min-height:40px;height:40px}
+}
 
 @media(max-width:1080px){.bts-header .bts-nav{display:none}.bts-header .bts-mobile-toggle{display:inline-flex}} @media(max-width:1370px){.bts-header .bts-resolver-pill{display:none}}
 
