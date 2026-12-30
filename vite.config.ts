@@ -1,5 +1,6 @@
 import { defineConfig, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
+import { faq, heading, intro, schema } from './src/decoderContent';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 
 function routeMetadata(): Plugin {
@@ -34,6 +35,17 @@ function routeMetadata(): Plugin {
             html = html.replace(pattern, () => '<meta ' + key + ' content="' + value + '" />');
           }
           if (!html.includes('href="' + canonicalUrl(path) + '"')) throw new Error('Missing canonical ' + path);
+          if (path === '/dns-stack-decoder/') {
+            // createRoot replaces this entire fallback, including structured data, on SPA mount.
+            const root = '<div id="root"></div>';
+            if (!html.includes(root)) throw new Error('Decoder needs the app root');
+            html = html.replace(root, () => `<div id="root"><main class="decoder">
+              <h1 class="bts-page-title">${escape(heading)}</h1><p>${escape(intro)}</p>
+              <p>Enable JavaScript for live DNS queries and saved examples. <a href="/about/">Read the methodology</a></p>
+              <h2>DNS stack decoder FAQ</h2>
+              ${faq.map(([q, a]) => `<h3>${escape(q)}</h3><p>${escape(a)}</p>`).join('\n')}
+              <script type="application/ld+json">${schema}</script></main></div>`);
+          }
           if (path === '/') index.source = html;
           else this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
         }

@@ -10,7 +10,7 @@ const analyticsTags = {
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
 const PAGES = new Set([
-  '/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/',
+  '/', '/csv-tech-stack-checker/', '/dns-stack-decoder/', '/compare/', '/builtwith-alternative/',
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/',
   '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/404',
 ]);

@@ -205,6 +205,7 @@ export interface ResolverHealth {
   ewmaMs: number;
   consecutiveFailures: number;
   openUntilMs: number;
+  rateLimitedUntilMs?: number;
 }
 
 interface CacheEntry {
@@ -221,6 +222,7 @@ interface SingleAttemptResult {
   missing: boolean;
   records: string[];
   resolver: DohResolverName;
+  recordTtls?: (number | null)[];
   httpStatus?: number;
   dnsStatus?: number;
   minTtlSec?: number;
@@ -511,7 +513,8 @@ function recordResolverSuccess(resolver: DohResolverName, durationMs: number): v
   const h = resolverHealth[resolver];
   h.ewmaMs = Math.round(h.ewmaMs * 0.7 + durationMs * 0.3);
   h.consecutiveFailures = 0;
-  h.openUntilMs = 0;
+  // A response already in flight must not cancel a concurrent 429.
+  h.openUntilMs = Math.max(0, h.rateLimitedUntilMs ?? 0);
 }
 
 function recordResolverFailure(
@@ -524,13 +527,10 @@ function recordResolverFailure(
   h.consecutiveFailures += 1;
   const now = wallNowMs();
   if (errorKind === 'http_429') {
-    h.openUntilMs = now + Math.max(CIRCUIT_OPEN_MS, retryAfterMs ?? CIRCUIT_OPEN_MS);
-  } else if (errorKind === 'http_5xx') {
-    h.openUntilMs = now + CIRCUIT_OPEN_MS;
-  } else if (errorKind === 'timeout' && h.consecutiveFailures >= 2) {
-    h.openUntilMs = now + CIRCUIT_OPEN_MS;
-  } else if (h.consecutiveFailures >= 3) {
-    h.openUntilMs = now + CIRCUIT_OPEN_MS;
+    h.rateLimitedUntilMs = Math.max(h.rateLimitedUntilMs ?? 0, now + Math.max(CIRCUIT_OPEN_MS, retryAfterMs ?? 0));
+    h.openUntilMs = h.rateLimitedUntilMs;
+  } else if (errorKind === 'http_5xx' || (errorKind === 'timeout' && h.consecutiveFailures >= 2) || h.consecutiveFailures >= 3) {
+    h.openUntilMs = Math.max(h.openUntilMs, now + CIRCUIT_OPEN_MS);
   }
 }
 
@@ -628,10 +628,9 @@ const stripTrailingDot = (name: string): string => name.toLowerCase().replace(/\
 function parseRetryAfterMs(header: string | null): number | undefined {
   if (!header) return undefined;
   const secs = Number(header.trim());
-  if (Number.isFinite(secs) && secs > 0) {
-    return Math.min(120_000, Math.round(secs * 1000));
-  }
-  return undefined;
+  if (Number.isFinite(secs) && secs >= 0) return Math.min(8e15, Math.ceil(secs * 1000));
+  const date = Date.parse(header);
+  return Number.isFinite(date) ? Math.max(0, date - Date.now()) : undefined;
 }
 
 async function executeSingleDohAttempt(
@@ -639,7 +638,8 @@ async function executeSingleDohAttempt(
   qname: string,
   qtype: QueryRecordType,
   timeoutMs: number,
-  parentSignal?: AbortSignal
+  parentSignal?: AbortSignal,
+  _fresh = false
 ): Promise<SingleAttemptResult> {
   const started = nowMs();
   if (parentSignal?.aborted) {
@@ -793,6 +793,7 @@ async function executeSingleDohAttempt(
       ok: true,
       missing: false,
       records,
+      recordTtls: matchingAnswers.map(({ TTL }) => typeof TTL === 'number' && TTL >= 0 ? TTL : null),
       resolver: endpoint.label,
       httpStatus: response.status,
       dnsStatus: 0,
@@ -824,6 +825,22 @@ async function executeSingleDohAttempt(
     combined.cleanup();
     release?.();
   }
+}
+
+/** Decoder: only the three requested RRsets, no scan cache, subdomain fan-out or target HTTP. */
+export async function queryMailRecord(domain: string, source: 'MX' | 'TXT' | '_dmarc TXT', signal: AbortSignal) {
+  if (!isValidDomain(domain)) throw new Error('Invalid domain');
+  const name = source === '_dmarc TXT' ? `_dmarc.${domain}` : domain;
+  const type = source === 'MX' ? 'MX' : 'TXT';
+  let result: SingleAttemptResult | undefined;
+  for (const endpoint of chooseOrderedEndpoints()) {
+    if (signal.aborted || resolverHealth[endpoint.label].openUntilMs > wallNowMs()) continue;
+    result = await executeSingleDohAttempt(endpoint, name, type, 4800, signal, true);
+    if (result.ok || result.errorKind === 'http_429') break;
+  }
+  const retryAt = result?.errorKind === 'http_429' ? resolverHealth[result.resolver].openUntilMs
+    : Math.min(...DOH_ENDPOINTS.map(({ label }) => resolverHealth[label].openUntilMs));
+  return { result, retryAt: retryAt > wallNowMs() ? retryAt : null };
 }
 
 async function runHedgedPass(
@@ -1154,7 +1171,8 @@ export function identifySignalsInRecord(
   host: string,
   type: QueryRecordType | 'SUB',
   data: string,
-  subdomainPrefix?: SubdomainProbePrefix
+  subdomainPrefix?: SubdomainProbePrefix,
+  evidence?: 'exchange' | 'include' | 'verification'
 ): RawSignal[] {
   const text = data.replace(/"\s*"/g, '').replace(/^"|"$/g, '');
   const isSpf = type === 'TXT' && /^v=spf1(?:\s|$)/i.test(text);
@@ -1186,6 +1204,11 @@ export function identifySignalsInRecord(
     const match = rule.marker.exec(text);
     if (!match) continue;
     const index = match.index;
+    // The single-domain report attributes a specific token, not a whole free-form TXT value.
+    if (evidence === 'exchange' && (index + match[0].length !== text.length ||
+      (index > 0 && match[0][0] !== '.' && text[index - 1] !== '.'))) continue;
+    if (evidence === 'include' && (index !== 0 || !/^include:/i.test(match[0]) || match[0].length !== text.length)) continue;
+    if (evidence === 'verification' && (index !== 0 || !/[=:]|^fastly-domain-delegation-/i.test(match[0]))) continue;
     const token = text.slice(index).trimStart().split(/\s/)[0] ?? '';
     const explicit =
       type === 'TXT' &&

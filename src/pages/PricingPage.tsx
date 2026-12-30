@@ -194,6 +194,10 @@ function MatrixCell({ value }: { value: string | boolean }) {
 }
 
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
+  // The lazy chunk may arrive after the router's initial hash scroll.
+  React.useEffect(() => {
+    if (window.location.hash === '#csv-pack') document.getElementById('csv-pack')?.scrollIntoView();
+  }, []);
   const billing = useBilling();
   const available = billing.phase === 'loaded' && billing.ready && billing.products.includes('csv');
   const pending = billing.returning || billing.opening;

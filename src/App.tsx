@@ -89,6 +89,7 @@ import type {
   WatchlistState,
 } from './engine/types';
 
+const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
@@ -736,6 +737,8 @@ export default function App() {
   useEffect(() => {
     if (didHydrateUrlRef.current) return;
     didHydrateUrlRef.current = true;
+    // Shared batch URLs must never start a background scan on the single-domain tool.
+    if (normalizeRoutePath(window.location.pathname).path === '/dns-stack-decoder/') return;
 
     const search = window.location.search;
     if (!search) return;
@@ -1429,8 +1432,8 @@ export default function App() {
         onRunQuickScan={handleRunQuickScan}
         onOpenCommandPalette={() => setCommandOpen(true)}
         isScanning={busy}
-        resolverLabel={resolverTelemetry.label}
-        resolverStatus={resolverTelemetry.status}
+        resolverLabel={route.path === '/dns-stack-decoder/' ? 'DNS over HTTPS' : resolverTelemetry.label}
+        resolverStatus={route.path === '/dns-stack-decoder/' ? 'neutral' : resolverTelemetry.status}
       />
 
       <main id="main-content" className="bts-main">
@@ -1593,6 +1596,11 @@ export default function App() {
           </>
         )}
 
+        {route.path === '/dns-stack-decoder/' && (
+          <Suspense fallback={<p role="status">Loading DNS stack decoder…</p>}>
+            <DnsDecoderPage copy={copyTextSafe} />
+          </Suspense>
+        )}
         {route.path === '/csv-tech-stack-checker/' && (
           <Suspense fallback={<RouteFallback />}>
             <CsvStudioPage
