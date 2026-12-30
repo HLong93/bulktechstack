@@ -80,4 +80,9 @@ describe('product home language cluster', () => {
       mainEntity: visible.map(([, name, text]) => ({ '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text } })),
     });
   });
+
+  it('strips all external Google Fonts links on /de/ (HLO-548)', () => {
+    const html = renderPage(shell, '/de/');
+    expect(html).not.toMatch(/fonts\.googleapis\.com|fonts\.gstatic\.com/i);
+  });
 });

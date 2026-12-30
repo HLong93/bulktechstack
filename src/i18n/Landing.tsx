@@ -61,51 +61,61 @@ export function Landing({ lang }: { lang: Translation }) {
           </nav>
         </div>
       </header>
-      <main id="main-content" className="bts-container">
-        <div className="local-hero">
-          <div>
-            <h1 className="bts-display">{t.h1}</h1>
-            <p>{t.lead}</p>
-            <div className="local-actions">
-              {actions.map(({ href, label, Icon }, index) => (
-                <a key={href} href={href} hrefLang="en" aria-describedby="tools-language"
-                  className={`bts-btn bts-btn-${index ? 'secondary' : 'primary'}`}>
-                  <Icon size={17} aria-hidden="true" />{label}
-                </a>
-              ))}
-              <small id="tools-language">{t.english}</small>
+      <main id="main-content">
+        <div className="local-hero-band">
+          <div className="bts-container local-hero">
+            <div>
+              <h1 className="bts-display">{t.h1}</h1>
+              <p>{t.lead}</p>
+              <div className="local-actions">
+                {actions.map(({ href, label, Icon }, index) => (
+                  <a key={href} href={href} hrefLang="en" aria-describedby="tools-language"
+                    className={`bts-btn bts-btn-${index ? 'secondary' : 'primary'}`}>
+                    <Icon size={16} aria-hidden="true" />{label}
+                  </a>
+                ))}
+                <small id="tools-language">{t.english}</small>
+              </div>
             </div>
+            <Example lang={lang} />
           </div>
-          <Example lang={lang} />
+          <div className="bts-container">
+            <ul className="local-facts">{t.badges.map(item => <li key={item}>{item}</li>)}</ul>
+          </div>
         </div>
-        <ul className="local-facts">{t.badges.map(item => <li key={item}>{item}</li>)}</ul>
-        <section>
-          <h2>{t.headings[0]}</h2>
-          <div className="local-features">
-            {t.features.map(([title, body]) => <div key={title}><h3>{title}</h3><p>{body}</p></div>)}
-          </div>
-        </section>
-        <section>
-          <h2>{t.headings[1]}</h2>
-          <ol>{t.steps.map(step => <li key={step}>{step}</li>)}</ol>
-        </section>
-        <section id="csv-pack">
-          <h2>{t.headings[2]}</h2>
-          <div>
-            <h3 className="bts-mono">CSV Pack · $29</h3>
-            <p>{t.offer}</p><p>{t.trust}</p>
-            <div className="local-actions">
-              <a className="bts-btn bts-btn-primary" href="/pricing/" hrefLang="en" aria-describedby="pricing-language">{t.pricing}</a>
-              <small id="pricing-language">{t.english}</small>
+        <div className="bts-container local-sections">
+          <section>
+            <h2>{t.headings[0]}</h2>
+            <div className="local-features">
+              {t.features.map(([title, body]) => <div key={title} className="local-feature-cell"><h3>{title}</h3><p>{body}</p></div>)}
             </div>
-          </div>
-        </section>
-        <section id="faq">
-          <h2>{t.headings[3]}</h2>
-          <div>{t.faq.map(([question, answer]) => (
-            <article key={question}><h3>{question}</h3><p>{answer}</p></article>
-          ))}</div>
-        </section>
+          </section>
+          <section>
+            <h2>{t.headings[1]}</h2>
+            <ol className="local-steps">{t.steps.map(step => <li key={step}>{step}</li>)}</ol>
+          </section>
+          <section id="csv-pack">
+            <h2>{t.headings[2]}</h2>
+            <div className="local-pack-plate">
+              <div className="local-pack-head">
+                <h3 className="bts-mono">CSV Pack · $29</h3>
+                <span className="bts-badge bts-badge-signal bts-mono">5 × 250 hosts</span>
+              </div>
+              <p>{t.offer}</p>
+              <p className="local-pack-trust">{t.trust}</p>
+              <div className="local-actions">
+                <a className="bts-btn bts-btn-primary" href="/pricing/" hrefLang="en" aria-describedby="pricing-language">{t.pricing}</a>
+                <small id="pricing-language">{t.english}</small>
+              </div>
+            </div>
+          </section>
+          <section id="faq">
+            <h2>{t.headings[3]}</h2>
+            <div className="local-faq-list">{t.faq.map(([question, answer]) => (
+              <article key={question}><h3>{question}</h3><p>{answer}</p></article>
+            ))}</div>
+          </section>
+        </div>
       </main>
       <footer className="bts-footer">
         <div className="bts-container">

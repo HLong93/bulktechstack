@@ -43,6 +43,13 @@ export function renderPage(shell: string, requestPath: string): string {
     }
     if (lang) {
       html = html.replace('<html lang="en"', `<html lang="${lang}"`);
+      if (lang === 'de') {
+        // HLO-548: Zero external Google Fonts requests on /de/ (GDPR / LG Muenchen compliance).
+        html = html.replace(
+          /\s*<link\b[^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*\/?>/gi,
+          ''
+        );
+      }
       head.push(schema(lang));
     }
     const body = renderToString(lang ? <Landing lang={lang} /> : <LanguageMenu lang="en" />);
