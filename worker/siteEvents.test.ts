@@ -101,7 +101,7 @@ describe('event schema and Worker routing', () => {
 
   it('delegates static requests but never events or unknown APIs', async () => {
     const env = makeEnv();
-    for (const path of ['/pricing/', '/assets/app.js']) {
+    for (const path of ['/pricing/', '/assets/app.js', '/vs-builtwith/', '/llms.txt']) {
       const request = new Request(production + path);
       expect(await (await worker.fetch(request, env)).text()).toBe('Static asset');
       expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
@@ -116,7 +116,31 @@ describe('event schema and Worker routing', () => {
     const accepted = await post(event, { 'x-shipsite-probe': '1' }, production, env);
     expect(accepted.status).toBe(204);
     expect(accepted.headers.get('Cache-Control')).toContain('no-store');
-    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(2);
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('preserves legacy query parameters and the vendor anchor, never redirecting unknown URLs', async () => {
+    const env = makeEnv();
+    for (const [from, to] of [['/VENDORS/', '/?a=1#signals'], ['/support', '/contact/?a=1'], ['/vs-builtwith', '/vs-builtwith/?a=1']]) {
+      const response = await worker.fetch(new Request(production + from + '?a=1'), env);
+      expect(response.status).toBe(308);
+      expect(response.headers.get('Location')).toBe(to);
+    }
+    for (const path of ['/api/other', '/api/_site/events/extra', '/api/pay/unknown/plan']) {
+      expect((await worker.fetch(new Request(production + path), env)).status).toBe(404);
+    }
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+    env.ASSETS.fetch.mockResolvedValue(new Response(null, { status: 404 }));
+    const miss = await worker.fetch(new Request(production + '/not-a-page/'), env);
+    expect(miss.status).toBe(404);
+    expect(miss.headers.get('X-Robots-Tag')).toContain('noindex');
+  });
+
+  it('records the two BuiltWith pages separately without query data', async () => {
+    for (const path of ['/vs-builtwith/', '/builtwith-alternative/']) {
+      expect((await post({ ...event, path: path + '?csv=private' })).status).toBe(204);
+    }
+    expect(rows().map(row => row.path)).toEqual(['/vs-builtwith/', '/builtwith-alternative/']);
   });
 });
 

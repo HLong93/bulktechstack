@@ -1,0 +1,16 @@
+# BulkTechStack
+
+> BulkTechStack checks public DNS records for domains you supply. A signal can suggest how mail is routed or which services a domain authorizes. It is not a complete software inventory, proof of a purchase or a measure of current usage.
+
+## Check a list
+
+- [DNS Observatory](https://bulktechstack.com/): Inspect public DNS records and the evidence behind a match.
+- [CSV tech stack checker](https://bulktechstack.com/csv-tech-stack-checker/): Check unique domains and rejoin results to the original account rows. CSV parsing runs in the browser; domain queries go to external DNS resolvers.
+- [Pricing](https://bulktechstack.com/pricing/): Check up to 10 unique domains per batch for free. The $29 CSV Pack is a one-time purchase for five batches of up to 250 unique domains each. Pro and Agency are planned, not available for checkout.
+
+## Interpret results
+
+- [Methodology](https://bulktechstack.com/about/): Understand record types, confidence and limitations.
+- [BulkTechStack vs BuiltWith](https://bulktechstack.com/vs-builtwith/): Compare DNS enrichment of an existing list with website technology research and discovery.
+- [Privacy](https://bulktechstack.com/privacy/): Review data handling before using an authorized list. Do not publish customer rows, exports or account information.
+- [Support](https://bulktechstack.com/contact/): Ask about a signal or a CSV workflow.

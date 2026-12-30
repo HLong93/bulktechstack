@@ -1,4 +1,5 @@
 import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -14,7 +15,6 @@ import {
   useState,
 } from 'react';
 import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
-import { normalizeRoutePath } from './normalizeRoutePath';
 import { useFunnel } from './analytics/funnel';
 import { TopBar } from './components/TopBar';
 import { InputDock } from './components/InputDock';
@@ -90,6 +90,7 @@ import type {
 } from './engine/types';
 
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
+const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
@@ -1665,6 +1666,12 @@ export default function App() {
               onAcknowledgeDrift={handleAcknowledgeDrift}
               onProbeSubdomains={handleProbeSubdomains}
             />
+          </Suspense>
+        )}
+
+        {route.path === '/vs-builtwith/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <BuiltWithPage onNavigate={navigate} />
           </Suspense>
         )}
 

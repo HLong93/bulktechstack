@@ -9,7 +9,7 @@ interface Env extends EventEnv {
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' };
-const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/favicon.svg', '/clarity-consent.js']);
+const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/clarity-consent.js']);
 const fingerprinted = /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/;
 
 function canShare(request: Request, url: URL, headers: Headers): boolean {

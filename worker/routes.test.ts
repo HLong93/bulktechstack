@@ -10,7 +10,7 @@ const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 
 const pages = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), m => new URL(m[1]).pathname);
 const aliases = {
   '/csv-studio': '/csv-tech-stack-checker/', '/alternatives': '/compare/',
-  '/vs-builtwith': '/builtwith-alternative/', '/vs-wappalyzer': '/wappalyzer-alternative/',
+  '/vs-wappalyzer': '/wappalyzer-alternative/',
   '/runsonwhat-alternative': '/vs-runsonwhat/', '/methodology': '/about/',
   '/support': '/contact/', '/security': '/privacy/', '/refund': '/refunds/', '/vendors': '/#signals',
 };
@@ -36,7 +36,7 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(14);
+    expect(pages).toHaveLength(15);
     expect(pages.slice().sort()).toEqual(Object.keys(PAGE_TITLES).filter(p => p !== '/404').sort());
     const { send } = fixture();
     for (const path of pages) {

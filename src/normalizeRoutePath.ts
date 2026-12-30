@@ -1,9 +1,9 @@
 import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 
+// /vs-builtwith/ used to be an alias. It now has its own canonical document.
 const aliases = new Map<string, CanonicalPath>([
   ['/csv-studio', '/csv-tech-stack-checker/'],
   ['/alternatives', '/compare/'],
-  ['/vs-builtwith', '/builtwith-alternative/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative', '/vs-runsonwhat/'],
   ['/methodology', '/about/'],
@@ -17,7 +17,7 @@ function isPage(path: string): path is CanonicalPath {
   return Object.hasOwn(PAGE_TITLES, path);
 }
 
-// Shared by client navigation, edge redirects and anonymous event path scrubbing.
+// One allowlist for client navigation, Worker redirects and anonymous event paths.
 export function normalizeRoutePath(rawPath: string) {
   const hashIdx = rawPath.indexOf('#');
   const withoutHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
@@ -25,7 +25,6 @@ export function normalizeRoutePath(rawPath: string) {
   const qIdx = withoutHash.indexOf('?');
   const pathPart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
   const search = qIdx >= 0 ? withoutHash.slice(qIdx) : '';
-
   const clean = pathPart.toLowerCase().replace(/\/+$/, '');
   const canonical = clean + '/';
   const path: CanonicalPath = aliases.get(clean) ?? (isPage(canonical) ? canonical : '/404');

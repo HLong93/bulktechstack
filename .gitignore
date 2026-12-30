@@ -1,5 +1,6 @@
 node_modules/
 dist/
+.wrangler/
 qa/
 .env
 .env.*

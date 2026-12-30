@@ -1,5 +1,7 @@
 /// <reference types="vite/client" />
 
+import { PAGE_TITLES } from '../pageMeta';
+
 const analyticsTags = {
   plausible: {
     src: 'https://plausible.shipsolo.io/js/script.js',
@@ -9,11 +11,7 @@ const analyticsTags = {
 
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
-const PAGES = new Set([
-  '/', '/csv-tech-stack-checker/', '/dns-stack-decoder/', '/compare/', '/builtwith-alternative/',
-  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/',
-  '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/404',
-]);
+const PAGES = new Set(Object.keys(PAGE_TITLES));
 
 type EventName = 'page_view' | 'task_start' | 'task_complete' | 'task_error' | 'export' | 'tool_job';
 type Props = Record<string, string | number | boolean>;

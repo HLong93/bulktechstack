@@ -43,6 +43,7 @@ export type RoutePath =
   | '/csv-tech-stack-checker/'
   | '/compare/'
   | '/builtwith-alternative/'
+  | '/vs-builtwith/'
   | '/wappalyzer-alternative/'
   | '/vs-runsonwhat/'
   | '/vendors'

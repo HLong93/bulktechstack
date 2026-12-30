@@ -24,6 +24,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
     links: [
       { label: 'Compare Overview', path: '/compare/' },
       { label: 'BuiltWith Alternative', path: '/builtwith-alternative/' },
+      { label: 'vs BuiltWith', path: '/vs-builtwith/' },
       { label: 'Wappalyzer Alternative', path: '/wappalyzer-alternative/' },
       { label: 'vs RunsOnWhat', path: '/vs-runsonwhat/' },
     ],
