@@ -1,7 +1,7 @@
-import {useBilling, checkout} from '../billing';
+import { useBilling, checkout } from '../billing';
 import { useOffer } from '../analytics/funnel';
 import React, { useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
+import { Check, Copy, Download, ExternalLink, Lock, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
@@ -23,8 +23,8 @@ interface MatrixRow {
 const COMPARISON_ROWS: readonly MatrixRow[] = [
   {
     feature: 'Domains per browser batch',
-    free: 'Up to 10',
-    pack: 'Up to 250 unique / batch',
+    free: 'Up to 10 unique',
+    pack: 'Up to 250 unique / batch (×5)',
     pro: 'Up to 1,000 / run',
     agency: 'Up to 5,000 / run',
   },
@@ -122,7 +122,7 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
   {
     feature: 'Commercial invoices & support',
     free: 'Self-serve docs',
-    pack: 'Waffo receipt',
+    pack: 'Waffo receipt + A4 sheet',
     pro: 'GST/VAT invoice + priority',
     agency: 'Consolidated billing + Slack',
   },
@@ -131,28 +131,35 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
 const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'How does CSV Pack billing work?',
-    a: 'The CSV Pack is a one-time $29 purchase for five batches. Sign in with Google before payment. Use the same Google account to restore your credits. Subscription plans are not yet available.',
+    a: 'The CSV Pack is a one-time $29 purchase for five batches of up to 250 unique domains each (1,250 unique hosts total). Free 10-domain scans require zero login; you sign in with Google before payment so the same account can restore credits across browsers.',
   },
   {
     q: 'Do CSV Pack credits expire?',
-    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date. A confirmed paid batch uses one credit when it finishes with more than 10 usable results. Stopped or failed batches use no credit.',
+    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date. A confirmed paid batch uses one credit only when it finishes with more than 10 usable results. Stopped or failed batches use zero credits.',
   },
   {
-    q: 'Can I receive a formal PDF invoice for procurement?',
-    a: 'Keep your Waffo receipt for reimbursement. If you need a specific invoice format, contact hello@bulktechstack.com before purchasing.',
+    q: 'Can I receive a formal PDF invoice or expense sheet for reimbursement?',
+    a: 'Keep your Waffo receipt for accounting and generate a private A4 reimbursement attachment locally at /invoice/. If your procurement team requires a specific tax invoice format, contact hello@bulktechstack.com before purchasing.',
   },
   {
     q: 'How do monthly and yearly renewals and cancellations work?',
-    a: 'CSV Pack is a one-time purchase. Pro and Agency are planned and are not available for checkout.',
+    a: 'CSV Pack is a one-time purchase with zero auto-renewal and no monthly fee. Pro and Agency subscriptions are planned and are not available for checkout.',
   },
   {
     q: 'What if a paid delivery fails or fails to activate?',
     a: 'Any duplicate charge, billing error, or undelivered paid pack that cannot be provisioned promptly qualifies for a full refund back to the original payment method. See the Refund Policy for exact processing details.',
   },
   {
-    q: 'Does upgrading change how DNS records are queried?',
-    a: 'No. Every tier runs the exact same browser-local DoH engine against dns.google and cloudflare-dns.com with zero server-side domain storage.',
+    q: 'Does upgrading change how DNS records or privacy are handled?',
+    a: 'No. Every tier runs the exact same browser-local RFC 8484 DoH engine against dns.google and cloudflare-dns.com. Uploaded CSV files, Account IDs, and enriched exports remain strictly in browser memory with zero server domain storage.',
   },
+];
+
+const PRIVACY_SPECS: ReadonlyArray<{ label: string; value: string }> = [
+  { label: 'Account required (Free)', value: 'Zero login' },
+  { label: 'CSV rows & Account IDs', value: 'Browser RAM only' },
+  { label: 'DNS transport', value: 'Direct DoH (Google + 1.1.1.1)' },
+  { label: 'Server list retention', value: '0 rows stored' },
 ];
 
 function fallbackCopyText(text: string): boolean {
@@ -204,7 +211,12 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   const { offer, action, funnel } = useOffer('page', available && !pending && billing.credits === 0);
   const buyPack = () => {
     if (!available || pending) return;
-    if (billing.credits > 0 && !window.confirm(`You have ${billing.credits} credits left. Buy another 5 for $29?`)) return;
+    if (
+      billing.credits > 0 &&
+      !window.confirm(`You have ${billing.credits} credits left. Buy another 5 for $29?`)
+    ) {
+      return;
+    }
     if (!billing.credits) funnel.buy();
     void checkout('csv');
   };
@@ -221,7 +233,12 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   const agencySub = cycle === 'yearly' ? '$990 billed yearly' : 'billed monthly · cancel anytime';
 
   const handleCycleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
+    if (
+      event.key === 'ArrowLeft' ||
+      event.key === 'ArrowRight' ||
+      event.key === 'Home' ||
+      event.key === 'End'
+    ) {
       event.preventDefault();
       const next: BillingCycle =
         event.key === 'Home'
@@ -273,28 +290,118 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
         <div className="bts-container-wide">
           <div className="pricing-head-row">
             <div>
-              <h1 className="bts-page-title">Scan 10 for free. Pay once for larger batches.</h1>
+              <h1 className="bts-page-title">
+                Pay $29 once for territory CSVs. Skip $295/mo crawler contracts.
+              </h1>
               <p className="bts-page-lead">
-                Both options include all <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS
-                checks and lossless CSV export. Uploaded files stay in browser memory.
+                Run all <span className="bts-num">{TOTAL_VENDOR_COUNT}</span> B2B vendor
+                fingerprints plus RFC 7208 SPF and DMARC checks (<span className="bts-num">{TOTAL_CHECK_COUNT}</span>{' '}
+                live DNS signals) directly in your browser. Zero login for 10-host batches, zero
+                server storage of your account lists.
               </p>
             </div>
 
-            <a href="/api/pay/account" className="bts-btn bts-btn-secondary bts-btn-sm pricing-restore-link">
-              Restore purchases with Google
-            </a>
+            <div className="pricing-head-actions">
+              <a
+                href="/api/pay/account"
+                className="bts-btn bts-btn-secondary bts-btn-sm pricing-restore-link"
+              >
+                Restore purchases with Google
+              </a>
+              <span className="bts-mono pricing-head-note">
+                Free 10-domain scans require zero login
+              </span>
+            </div>
           </div>
         </div>
       </section>
 
       <section className="bts-section pricing-options">
         <div className="bts-container-wide">
+          {/* Swiss Proportional Cost-Scale Ledger */}
+          <div className="tariff-ledger" aria-label="B2B pricing benchmark against recurring crawler tools">
+            <div className="tariff-ledger-grid">
+              <div className="tariff-scale-pane">
+                <div className="tariff-pane-head">
+                  <span>First-month territory enrichment outlay</span>
+                  <span className="bts-badge bts-badge-signal bts-mono">10× lower outlay</span>
+                </div>
+
+                <div className="tariff-scale-rows">
+                  <div className="tariff-bar-row is-bts">
+                    <div className="tariff-bar-top">
+                      <span className="tariff-bar-title">BulkTechStack CSV Pack</span>
+                      <span className="tariff-bar-val bts-num">
+                        $29 <small className="bts-mono">once</small>
+                      </span>
+                    </div>
+                    <div className="tariff-bar-track" aria-hidden="true">
+                      <div className="tariff-bar-fill is-bts" style={{ ['--ratio' as string]: '0.0983' }} />
+                    </div>
+                    <p className="tariff-bar-sub">
+                      5 large batches of up to 250 unique domains each (1,250 unique hosts total,
+                      about $0.023 per domain). Zero monthly fee and unused credits never expire.
+                    </p>
+                  </div>
+
+                  <div className="tariff-bar-row">
+                    <div className="tariff-bar-top">
+                      <span className="tariff-bar-title">BuiltWith Basic (published list)</span>
+                      <span className="tariff-bar-val bts-num">
+                        $295 <small className="bts-mono">/mo ($3,540/yr)</small>
+                      </span>
+                    </div>
+                    <div className="tariff-bar-track" aria-hidden="true">
+                      <div className="tariff-bar-fill is-ref" style={{ ['--ratio' as string]: '1' }} />
+                    </div>
+                    <p className="tariff-bar-sub">
+                      Recurring monthly subscription built for reverse website script discovery and
+                      server-crawled technology reports.
+                    </p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="tariff-spec-pane">
+                <div className="tariff-pane-head">
+                  <span>Signal &amp; privacy boundary</span>
+                  <span>RFC 8484 DoH</span>
+                </div>
+                <dl className="tariff-spec-list">
+                  <div>
+                    <dt>B2B vendor fingerprints</dt>
+                    <dd className="bts-mono bts-num">{TOTAL_VENDOR_COUNT} + SPF/DMARC</dd>
+                  </div>
+                  <div>
+                    <dt>Free test access</dt>
+                    <dd className="bts-mono">Zero login (10 hosts)</dd>
+                  </div>
+                  <div>
+                    <dt>Server list retention</dt>
+                    <dd className="bts-mono bts-num">0 rows stored</dd>
+                  </div>
+                </dl>
+                <p className="tariff-spec-note">
+                  Catch back-office AI, IAM, security, and mail stacks browser extensions miss while
+                  CRM Account IDs stay in local browser RAM.
+                </p>
+              </div>
+            </div>
+
+            <div className="tariff-ledger-foot">
+              <span>USD list rates checked Dec 30, 2026. BuiltWith and BulkTechStack serve different workflows.</span>
+              <a href="/vs-builtwith/" onClick={(e) => go(e, '/vs-builtwith/')}>
+                Read the factual BulkTechStack vs BuiltWith breakdown
+              </a>
+            </div>
+          </div>
+
           <div className="pricing-ledger">
             <article id="csv-pack" className="pricing-live-plate pack-card" aria-label="CSV Pack">
               <div>
                 <div className="pricing-band-label is-live">
-                  <span>One-time pack · No subscription</span>
-                  <span className="bts-num">5 × 250 unique hosts</span>
+                  <span>One-time buyout, zero subscription</span>
+                  <span className="bts-num">5 × 250 unique hosts (1,250 total)</span>
                 </div>
 
                 <div className="pricing-tier-col pack-body">
@@ -303,33 +410,46 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       <div>
                         <h2 className="bts-display">CSV Pack</h2>
                         <p className="pack-lead">
-                          Prepaid enrichment credits for event exports, QBR lists, and territory sweeps.
+                          Prepaid territory credits for conference exports, QBR account sweeps, and
+                          outbound SDR list qualification.
                         </p>
                       </div>
+                      <span className="bts-badge bts-badge-signal bts-mono">$5.80 / batch</span>
                     </div>
 
                     <div className="pack-price-row">
                       <div className="pricing-price bts-num">$29</div>
                       <div className="pack-price-meta">
-                        <span className="bts-mono">USD once, before tax</span>
-                        <span>No auto-renewal. Unused credits never expire.</span>
+                        <span className="bts-mono">USD once, before tax (~2.3¢ per unique host)</span>
+                        <span>No monthly fee. No auto-renewal. Unused credits never expire.</span>
                       </div>
                     </div>
 
                     <dl className="pack-specs" aria-label="CSV Pack specifications">
                       <div>
-                        <dt>Credits</dt>
-                        <dd className="bts-mono bts-num">5 batches</dd>
+                        <dt>Batches</dt>
+                        <dd className="bts-mono bts-num">5 credits</dd>
                       </div>
                       <div>
                         <dt>Per batch</dt>
-                        <dd className="bts-mono bts-num">250 hosts</dd>
+                        <dd className="bts-mono bts-num">250 unique</dd>
                       </div>
                       <div>
-                        <dt>Expiry</dt>
-                        <dd className="bts-mono">Never</dd>
+                        <dt>Total capacity</dt>
+                        <dd className="bts-mono bts-num">1,250 hosts</dd>
+                      </div>
+                      <div>
+                        <dt>Fingerprints</dt>
+                        <dd className="bts-mono bts-num">{TOTAL_VENDOR_COUNT} + 2 auth</dd>
                       </div>
                     </dl>
+
+                    <div className="pack-anchor-note">
+                      <span>
+                        Less than <strong>1/10th of a single month</strong> of BuiltWith Basic
+                        ($295/mo) — pay once and spend batches across quarters.
+                      </span>
+                    </div>
 
                     {available ? (
                       <button
@@ -344,8 +464,8 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                           : billing.returning
                             ? 'Checking payment…'
                             : billing.credits
-                              ? 'Buy 5 more batches · $29 once'
-                              : 'Buy CSV Pack · $29 once'}
+                              ? 'Buy 5 more CSV batches ($29 once)'
+                              : 'Buy CSV Pack ($29 once)'}
                       </button>
                     ) : (
                       <p role="status" className="pack-unavailable">
@@ -358,18 +478,18 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     <p className="pack-trust">
                       <ShieldCheck size={14} aria-hidden="true" />
                       <span>
-                        Sign in with Google before paying via Waffo. Use the same account to restore
-                        credits.
+                        Sign in with Google before paying via Waffo so your credits stay recoverable
+                        across browsers.
                       </span>
                     </p>
                   </div>
 
                   <ul className="pricing-features">
                     {[
-                      `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
-                      'Duplicate-host lookup dedupe with Account ID rejoin',
-                      'Runs locally via browser DoH — zero server storage',
-                      'Stopped or failed batches use zero credits',
+                      `All ${TOTAL_VENDOR_COUNT} B2B vendor fingerprints (AI, IAM, Security, Cloud, CRM) + RFC 7208 SPF & DMARC`,
+                      'Lossless CRM Account ID & custom-column rejoin — duplicate domains resolved once',
+                      'Browser-local DoH execution — zero server storage of uploaded CSVs or outputs',
+                      'Fair credit protection: stopped or failed batches consume zero credits',
                     ].map((line) => (
                       <li key={line}>
                         <Check
@@ -385,10 +505,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               </div>
 
               <p className="pack-expense">
-                <strong>Expensing this for work?</strong> Save your Waffo receipt for reimbursement.
-                If you need a tax invoice,{' '}
+                <strong>Expensing this for work?</strong> Keep your Waffo receipt and create a
+                local <a href="/invoice/">A4 reimbursement attachment</a>, or{' '}
                 <a href="/contact/" onClick={(e) => go(e, '/contact/')}>
-                  ask us before buying
+                  ask for a tax invoice before buying
                 </a>
                 .
               </p>
@@ -397,7 +517,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
             <article className="pricing-live-plate pricing-free-plate" aria-label="Free Observatory tier">
               <div>
                 <div className="pricing-band-label">
-                  <span>Live now</span>
+                  <span>Live now, zero login</span>
                   <span>Browser-local DoH</span>
                 </div>
 
@@ -410,23 +530,24 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       Free Observatory
                     </h2>
                     <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: 'var(--bts-ink-muted)' }}>
-                      Full live scanner, topology graph, forensic inspector, and CSV studio.
+                      Verify raw DNS wire receipts, duplicate-ID CSV rejoin, and ICP scoring before
+                      spending a dollar.
                     </p>
                   </div>
 
                   <div>
                     <div className="pricing-price">$0</div>
                     <div className="bts-mono bts-subtle" style={{ fontSize: '0.75rem', marginTop: '4px' }}>
-                      No account · runs locally via DoH
+                      No account required, up to 10 unique domains per batch
                     </div>
                   </div>
 
                   <ul className="pricing-features">
                     {[
-                      `All ${TOTAL_VENDOR_COUNT} vendors + SPF & DMARC`,
-                      'Up to 10 unique domains per batch',
-                      'Custom CSV column & dup-ID preservation',
-                      'UTF-8 BOM CSV & Plate PNG export',
+                      `Full ${TOTAL_VENDOR_COUNT} B2B vendor fingerprints + SPF & DMARC`,
+                      'Up to 10 unique domains per browser batch',
+                      'Custom CSV column & duplicate Account ID rejoin',
+                      'UTF-8 BOM CSV, Clay JSON & watermark-free Plate PNG',
                     ].map((line) => (
                       <li key={line}>
                         <Check
@@ -438,6 +559,21 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       </li>
                     ))}
                   </ul>
+
+                  <div className="pricing-privacy-box" aria-label="Zero-retention privacy specification">
+                    <div className="pricing-privacy-head">
+                      <Lock size={13} aria-hidden="true" />
+                      <span>Zero-login &amp; zero-retention architecture</span>
+                    </div>
+                    <dl className="pricing-privacy-spec">
+                      {PRIVACY_SPECS.map((item) => (
+                        <div key={item.label}>
+                          <dt>{item.label}</dt>
+                          <dd className="bts-mono">{item.value}</dd>
+                        </div>
+                      ))}
+                    </dl>
+                  </div>
                 </div>
               </div>
 
@@ -446,29 +582,45 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   href="/"
                   onClick={(e) => go(e, '/')}
                   className="bts-btn bts-btn-secondary"
-                  style={{ width: '100%' }}
                 >
                   Open Free Observatory
+                </a>
+                <a
+                  href="/csv-tech-stack-checker/"
+                  onClick={(e) => go(e, '/csv-tech-stack-checker/')}
+                  className="bts-btn bts-btn-signal"
+                >
+                  Test 10 hosts in CSV Studio
                 </a>
               </div>
             </article>
 
             <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
               <div className="pricing-band-label">
-                <span>Planned subscriptions · Not for sale</span>
-                <div className="bts-segmented" role="tablist" aria-label="Planned subscription billing interval" onKeyDown={handleCycleKeyDown}>
-                  {(['monthly', 'yearly'] as const).map(interval => (
-                    <button key={interval} ref={interval === 'monthly' ? monthlyRef : yearlyRef} type="button"
-                      role="tab" aria-selected={cycle === interval} tabIndex={cycle === interval ? 0 : -1}
+                <span>Planned subscriptions · Not yet for sale</span>
+                <div
+                  className="bts-segmented"
+                  role="tablist"
+                  aria-label="Planned subscription billing interval"
+                  onKeyDown={handleCycleKeyDown}
+                >
+                  {(['monthly', 'yearly'] as const).map((interval) => (
+                    <button
+                      key={interval}
+                      ref={interval === 'monthly' ? monthlyRef : yearlyRef}
+                      type="button"
+                      role="tab"
+                      aria-selected={cycle === interval}
+                      tabIndex={cycle === interval ? 0 : -1}
                       className={`bts-segmented-btn ${cycle === interval ? 'is-active' : ''}`}
-                      onClick={() => setCycle(interval)}>
+                      onClick={() => setCycle(interval)}
+                    >
                       {interval === 'monthly' ? 'Monthly' : 'Yearly · 2 mo free'}
                     </button>
                   ))}
                 </div>
               </div>
               <div className="pricing-planned">
-
                 <article className="pricing-tier-col">
                   <div>
                     <h3>Pro</h3>
@@ -582,9 +734,9 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
             <table className="pricing-matrix" aria-label="Pricing tier capability matrix">
               <thead>
                 <tr>
-                  <th style={{ minWidth: '240px' }}>Capability</th>
+                  <th className="pricing-matrix-cap">Capability</th>
                   <th>Free ($0)</th>
-                  <th>CSV Pack ($29 once)</th>
+                  <th className="is-bts">CSV Pack ($29)</th>
                   <th>Pro ({proPrice}/mo)</th>
                   <th>Agency ({agencyPrice}/mo)</th>
                 </tr>
@@ -596,7 +748,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     <td>
                       <MatrixCell value={row.free} />
                     </td>
-                    <td>
+                    <td className="is-bts">
                       <MatrixCell value={row.pack} />
                     </td>
                     <td>
@@ -610,6 +762,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
               </tbody>
             </table>
           </div>
+          <p className="pricing-matrix-hint">Swipe horizontally to inspect planned Pro and Agency tiers.</p>
         </div>
       </section>
 

@@ -606,8 +606,9 @@ export function SignalTopologyCanvas({
     }
     const spanX = Math.max(220, maxX - minX);
     const spanY = Math.max(180, maxY - minY);
-    const availW = Math.max(200, width - 104);
-    const availH = Math.max(180, height - 176);
+    const isDockedHud = width <= 768;
+    const availW = Math.max(200, width - (isDockedHud ? 36 : 104));
+    const availH = Math.max(180, height - (isDockedHud ? 44 : 176));
     const nextZoom = clamp(Math.min(availW / spanX, availH / spanY, 1.15), MIN_ZOOM, MAX_ZOOM);
     const midX = (minX + maxX) / 2;
     const midY = (minY + maxY) / 2;
@@ -644,11 +645,13 @@ export function SignalTopologyCanvas({
     // 2. Switch to CSS pixel coordinate space
     ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
 
-    // Resolver station coordinates strictly inside HUD safe tracks (zero overlap at 1280px & 1440px)
-    const stationTopY = Math.max(96, Math.round(height * 0.14));
-    const googlePos: [number, number] = [66, stationTopY];
-    const cfPos: [number, number] = [width - 66, stationTopY];
-    const localPos: [number, number] = [width / 2, height - 76];
+    // Resolver station coordinates strictly inside HUD safe tracks (zero overlap on desktop or docked mobile HUD)
+    const isDockedHud = width <= 768;
+    const stationTopY = isDockedHud ? 20 : Math.max(96, Math.round(height * 0.14));
+    const stationInsetX = isDockedHud ? 46 : 66;
+    const googlePos: [number, number] = [stationInsetX, stationTopY];
+    const cfPos: [number, number] = [width - stationInsetX, stationTopY];
+    const localPos: [number, number] = [width / 2, height - (isDockedHud ? 26 : 76)];
 
     const hasActiveBeams = beamsRef.current.length > 0 || isScanningRef.current;
 
@@ -1135,10 +1138,11 @@ export function SignalTopologyCanvas({
         height >= 240 &&
         nodeById.has(hoveredIdRef.current)
     );
+    const hudSafeY = isDockedHud ? 12 : 64;
     const placedBoxes: Array<{ x1: number; y1: number; x2: number; y2: number }> = [
       // Reserve HUD zones & resolver station zones so labels never bleed under HUD chrome
-      { x1: 0, y1: 0, x2: width, y2: 64 },
-      { x1: 0, y1: height - 64, x2: width, y2: height },
+      { x1: 0, y1: 0, x2: width, y2: hudSafeY },
+      { x1: 0, y1: height - hudSafeY, x2: width, y2: height },
       { x1: googlePos[0] - 40, y1: googlePos[1] - 12, x2: googlePos[0] + 40, y2: googlePos[1] + 24 },
       { x1: cfPos[0] - 36, y1: cfPos[1] - 12, x2: cfPos[0] + 36, y2: cfPos[1] + 24 },
       { x1: localPos[0] - 32, y1: localPos[1] - 12, x2: localPos[0] + 32, y2: localPos[1] + 24 },
@@ -1200,6 +1204,7 @@ export function SignalTopologyCanvas({
       return false;
     };
 
+    const labelBoundY = isDockedHud ? 10 : 62;
     const canPlaceLabel = (
       x1: number,
       y1: number,
@@ -1208,7 +1213,7 @@ export function SignalTopologyCanvas({
       force: boolean,
       ownerNodeId?: string
     ): boolean => {
-      if (x1 < 8 || x2 > width - 8 || y1 < 62 || y2 > height - 62) {
+      if (x1 < 8 || x2 > width - 8 || y1 < labelBoundY || y2 > height - labelBoundY) {
         if (!force) return false;
       }
       if (force) {
@@ -2106,107 +2111,109 @@ export function SignalTopologyCanvas({
         </div>
       )}
 
-      <div ref={stageRef} className="obs-stage-canvas">
-        <canvas
-          ref={canvasRef}
-          aria-label={`Interactive DNS signal topology graph showing ${graphSummary.accountCount} accounts and ${graphSummary.vendorCount} vendors`}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={() => {
-            if (dragRef.current.mode === 'none') {
-              setHoveredNodeId(null);
-            }
-          }}
-          onDoubleClick={handleDoubleClick}
-        />
-
-        {/* Viewport-Clamped Hover Telemetry Lens */}
-        {hoverTelemetry && (
-          <div
-            className="obs-hover-lens"
-            role="status"
-            aria-live="polite"
-            style={{
-              left: `${Math.round(hoverTelemetry.left)}px`,
-              top: `${Math.round(hoverTelemetry.top)}px`,
-              width: '264px',
+      <div className="obs-stage-canvas">
+        <div ref={stageRef} className="obs-canvas-viewport">
+          <canvas
+            ref={canvasRef}
+            aria-label={`Interactive DNS signal topology graph showing ${graphSummary.accountCount} accounts and ${graphSummary.vendorCount} vendors`}
+            onPointerDown={handlePointerDown}
+            onPointerMove={handlePointerMove}
+            onPointerUp={handlePointerUp}
+            onPointerLeave={() => {
+              if (dragRef.current.mode === 'none') {
+                setHoveredNodeId(null);
+              }
             }}
-          >
-            {hoverTelemetry.kind === 'vendor' ? (
-              <>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '6px',
-                  }}
-                >
-                  <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
-                    <span className="bts-cat-dot" data-cat={hoverTelemetry.category} aria-hidden="true" />
-                    <strong className="bts-truncate">{hoverTelemetry.name}</strong>
-                  </span>
-                  <span
-                    className={
-                      hoverTelemetry.isPartial ? 'bts-badge bts-mono' : 'obs-blindspot-badge'
-                    }
-                  >
-                    {hoverTelemetry.isPartial ? 'Partial DOM' : 'Hidden from extensions'}
-                  </span>
-                </div>
-                <small>
-                  {hoverTelemetry.categoryLabel} · {hoverTelemetry.recordTypes}
-                </small>
-                <small>
-                  Seen in {hoverTelemetry.overlapCount}/{hoverTelemetry.totalAccounts}{' '}
-                  {hoverTelemetry.totalAccounts === 1 ? 'account' : 'accounts'} · Est.{' '}
-                  {hoverTelemetry.estTier}
-                </small>
-                {hoverTelemetry.note && (
-                  <span
+            onDoubleClick={handleDoubleClick}
+          />
+
+          {/* Viewport-Clamped Hover Telemetry Lens */}
+          {hoverTelemetry && (
+            <div
+              className="obs-hover-lens"
+              role="status"
+              aria-live="polite"
+              style={{
+                left: `${Math.round(hoverTelemetry.left)}px`,
+                top: `${Math.round(hoverTelemetry.top)}px`,
+                width: '264px',
+              }}
+            >
+              {hoverTelemetry.kind === 'vendor' ? (
+                <>
+                  <div
                     style={{
-                      fontSize: '0.71rem',
-                      color: 'var(--bts-ink-secondary)',
-                      display: '-webkit-box',
-                      WebkitLineClamp: 2,
-                      WebkitBoxOrient: 'vertical',
-                      overflow: 'hidden',
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
                     }}
                   >
-                    {hoverTelemetry.note}
-                  </span>
-                )}
-              </>
-            ) : (
-              <>
-                <div
-                  style={{
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'space-between',
-                    gap: '6px',
-                  }}
-                >
-                  <strong className="bts-truncate">{hoverTelemetry.host}</strong>
-                  <span className="obs-blindspot-badge">
-                    {hoverTelemetry.blindSpotPct}% DNS-only
-                  </span>
-                </div>
-                <small>
-                  {hoverTelemetry.vendorCount} vendors · {hoverTelemetry.dmarc} · {hoverTelemetry.spfSummary}
-                </small>
-                <small>
-                  ICP {hoverTelemetry.tier} ({hoverTelemetry.fitScore}/100) · Est.{' '}
-                  {hoverTelemetry.estFloor}
-                </small>
-                <small style={{ color: 'var(--bts-signal-bright)' }}>
-                  {hoverTelemetry.blindSpotCount}/{hoverTelemetry.coreTotal} hidden from extensions · Click to inspect
-                </small>
-              </>
-            )}
-          </div>
-        )}
+                    <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px', minWidth: 0 }}>
+                      <span className="bts-cat-dot" data-cat={hoverTelemetry.category} aria-hidden="true" />
+                      <strong className="bts-truncate">{hoverTelemetry.name}</strong>
+                    </span>
+                    <span
+                      className={
+                        hoverTelemetry.isPartial ? 'bts-badge bts-mono' : 'obs-blindspot-badge'
+                      }
+                    >
+                      {hoverTelemetry.isPartial ? 'Partial DOM' : 'Hidden from extensions'}
+                    </span>
+                  </div>
+                  <small>
+                    {hoverTelemetry.categoryLabel} · {hoverTelemetry.recordTypes}
+                  </small>
+                  <small>
+                    Seen in {hoverTelemetry.overlapCount}/{hoverTelemetry.totalAccounts}{' '}
+                    {hoverTelemetry.totalAccounts === 1 ? 'account' : 'accounts'} · Est.{' '}
+                    {hoverTelemetry.estTier}
+                  </small>
+                  {hoverTelemetry.note && (
+                    <span
+                      style={{
+                        fontSize: '0.71rem',
+                        color: 'var(--bts-ink-secondary)',
+                        display: '-webkit-box',
+                        WebkitLineClamp: 2,
+                        WebkitBoxOrient: 'vertical',
+                        overflow: 'hidden',
+                      }}
+                    >
+                      {hoverTelemetry.note}
+                    </span>
+                  )}
+                </>
+              ) : (
+                <>
+                  <div
+                    style={{
+                      display: 'flex',
+                      alignItems: 'center',
+                      justifyContent: 'space-between',
+                      gap: '6px',
+                    }}
+                  >
+                    <strong className="bts-truncate">{hoverTelemetry.host}</strong>
+                    <span className="obs-blindspot-badge">
+                      {hoverTelemetry.blindSpotPct}% DNS-only
+                    </span>
+                  </div>
+                  <small>
+                    {hoverTelemetry.vendorCount} vendors · {hoverTelemetry.dmarc} · {hoverTelemetry.spfSummary}
+                  </small>
+                  <small>
+                    ICP {hoverTelemetry.tier} ({hoverTelemetry.fitScore}/100) · Est.{' '}
+                    {hoverTelemetry.estFloor}
+                  </small>
+                  <small style={{ color: 'var(--bts-signal-bright)' }}>
+                    {hoverTelemetry.blindSpotCount}/{hoverTelemetry.coreTotal} hidden from extensions · Click to inspect
+                  </small>
+                </>
+              )}
+            </div>
+          )}
+        </div>
 
         {/* Top Floating HUD (Single-Row Guaranteed at 1280px & 1440px) */}
         <div className="obs-hud-top">
@@ -2450,7 +2457,7 @@ export function SignalTopologyCanvas({
           )}
 
           {!wireHudInfo && (
-            <div className="obs-hud-pill bts-mono" style={{ fontSize: '0.7rem' }}>
+            <div className="obs-hud-pill obs-hud-hint bts-mono" style={{ fontSize: '0.7rem' }}>
               <Maximize2 size={11} aria-hidden="true" />
               <span>Hover isolates · Click inspects · Shift+Click compares</span>
             </div>

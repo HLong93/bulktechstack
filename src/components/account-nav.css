@@ -2,8 +2,8 @@
   --account-ink:var(--bts-signal-bright,#22d3ee);
   --account-base:var(--bts-bg-base,#080b10);
   --account-text:var(--bts-ink-primary,#e6edf3);
-  --account-fill:color-mix(in srgb,var(--account-ink) 8%,var(--account-base));
-  --account-edge:color-mix(in srgb,var(--account-ink) 38%,transparent);
+  --account-fill:color-mix(in srgb,var(--account-ink) 12%,var(--account-base));
+  --account-edge:color-mix(in srgb,var(--account-ink) 46%,transparent);
   --account-line:color-mix(in srgb,var(--account-text) 13%,transparent);
   --account-surface:color-mix(in srgb,var(--account-text) 4%,var(--account-base));
   --account-radius:5px;
@@ -173,13 +173,13 @@ dialog.purchase-panel::backdrop{
 
 /* Header & print responsive rules (preserving exact site-specific fixes) */
 @media(max-width:640px){
-  header .purchase-nav,header .purchase-nav:hover{min-height:34px;padding:0 9px;gap:4px;font-size:12px}
+  header .purchase-nav,header .purchase-nav:hover{min-height:40px;padding:0 11px;gap:4px;font-size:12.5px}
 }
 @media(max-width:460px){header .purchase-nav svg{display:none}}
 @media print{.purchase-nav,.purchase-panel{display:none!important}}
 
 @media(max-width:1190px){.bts-header .bts-resolver-pill{display:none}}
-@media(max-width:480px){.bts-header .bts-header-actions{gap:1px}.bts-header .bts-header-inner{gap:4px;padding-inline:8px}.bts-header .bts-header-actions .bts-btn-icon{min-width:34px;width:34px;padding:0}}
+@media(max-width:480px){.bts-header .bts-header-actions{gap:2px}.bts-header .bts-header-inner{gap:4px;padding-inline:8px}.bts-header .bts-header-actions .bts-btn-icon{min-width:36px;width:36px;padding:0}}
 
 @media(max-width:1080px){.bts-header .bts-nav{display:none}.bts-header .bts-mobile-toggle{display:inline-flex}} @media(max-width:1370px){.bts-header .bts-resolver-pill{display:none}}
 
