@@ -333,7 +333,7 @@ export function TopBar({
               >
                 <Search size={isMobileViewport ? 15 : 13} aria-hidden="true" />
                 {!isCompactHeader && <span>Jump</span>}
-                {!isTightNav && <kbd className="bts-kbd">⌘K</kbd>}
+                {!isMobileViewport && !isTightNav && <kbd className="bts-kbd">⌘K</kbd>}
               </button>
             )}
 
