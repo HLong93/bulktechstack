@@ -13,6 +13,7 @@ async function setup(options: {
   consent?: boolean;
   choice?: 'yes' | 'no' | null;
   version?: string;
+  htmlVersion?: string;
 } = {}) {
   vi.resetModules();
   const origin = options.origin ?? production;
@@ -25,6 +26,7 @@ async function setup(options: {
     gtag: vi.fn(), plausible: vi.fn(), clarity: vi.fn(),
   });
   const doc = Object.assign(new EventTarget(), {
+    documentElement: { dataset: options.htmlVersion ? { shipsiteVersionId: options.htmlVersion } : {} },
     referrer: options.referrer ?? '', visibilityState: 'visible',
     querySelector: (selector: string) => selector.startsWith('script') ? scripts[0] ?? null : null,
     createElement: (tag: string) => {
@@ -176,6 +178,14 @@ describe('anonymous site measurement', () => {
       helper.pageView(path + '?scan=private.example');
     }
     expect(requests.map(r => r.path)).toEqual(['/fr/', '/ja/', '/pt/']);
+  });
+
+  it('reads data-shipsite-version-id from documentElement on first-party events', async () => {
+    const { helper, requests } = await setup({ htmlVersion: 'ver_bts_abc1234' });
+    helper.pageView('/');
+    helper.recordExport();
+    expect(requests[0].props).toMatchObject({ entrance: true, site_version_id: 'ver_bts_abc1234' });
+    expect(requests[1].props).toEqual({ site_version_id: 'ver_bts_abc1234' });
   });
 
   it('marks production automation and rejects arbitrary path and version values', async () => {

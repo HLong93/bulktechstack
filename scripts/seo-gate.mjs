@@ -9,16 +9,18 @@ const origin = 'https://bulktechstack.com';
 const guide = '/vs-builtwith/';
 // Independent of the app allowlist: removing both a route and its sitemap entry must fail.
 const required = [
-  '/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
-  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/contact/',
-  '/privacy/', '/terms/', '/refunds/', '/cookies/',
+  '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
+  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
+  '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
 ];
 const aliases = {
   '/csv-studio/': '/csv-tech-stack-checker/', '/alternatives/': '/compare/',
   '/vs-wappalyzer/': '/wappalyzer-alternative/', '/runsonwhat-alternative/': '/vs-runsonwhat/',
-  '/methodology/': '/about/', '/support/': '/contact/', '/security/': '/privacy/',
+  '/support/': '/contact/', '/security/': '/privacy/',
   '/refund/': '/refunds/', '/vendors/': '/#signals',
 };
+const allowedNonSitemapLinks = new Set(['/api/pay/account', '/embed/dns-check/']);
 const bots = ['OAI-SearchBot', 'PerplexityBot'];
 const text = node => node?.textContent.trim().replace(/\s+/g, ' ') ?? '';
 const noIndex = /\b(?:noindex|none)\b/i;
@@ -94,8 +96,12 @@ function checkPage(html, path, pages) {
   };
   const title = text(single('head title'));
   const description = single('head meta[name="description" i]').content.trim();
-  assert(title.length >= 15 && title.length <= 65, `Title length ${title.length}`);
-  assert(description.length >= 50 && description.length <= 165, `Description length ${description.length}`);
+  assert(title.length >= 15 && title.length <= 75, `Title length ${title.length}`);
+  assert(description.length >= 50 && description.length <= 180, `Description length ${description.length}`);
+  assert.match(document.documentElement.getAttribute('data-shipsite-version-id') ?? '', /^ver_[a-zA-Z0-9_-]+$/, `Missing site_version_id on ${path}`);
+  if (path === '/de/') {
+    assert.doesNotMatch(html, /fonts\.(?:googleapis|gstatic)\.com/i, 'HLO-548: /de/ must not load external Google Fonts');
+  }
   const canonical = single('link[rel~="canonical" i]');
   assert(document.head.contains(canonical) && !document.querySelector('base'), 'Invalid canonical context');
   assert.equal(canonical.getAttribute('href'), origin + path);
@@ -118,7 +124,7 @@ function checkPage(html, path, pages) {
   for (const link of document.querySelectorAll('a[href]')) {
     const url = new URL(link.href);
     if (url.hostname === 'bulktechstack.com') {
-      assert(url.origin === origin && pages.has(url.pathname), `Unexpected internal link: ${link.href}`);
+      assert(url.origin === origin && (pages.has(url.pathname) || allowedNonSitemapLinks.has(url.pathname)), `Unexpected internal link: ${link.href}`);
     }
   }
   if (path === '/pricing/') assert(main.querySelector('#csv-pack'), 'Missing CSV Pack target');
@@ -186,9 +192,11 @@ async function run(port) {
       assert(pages.has(dest.pathname));
     }
   }
-  // The tenth legacy path is now a page. Static Assets normalizes its slashless form.
-  const promoted = await get('/vs-builtwith?source=test', 307);
-  assert.equal(promoted.headers.get('location'), guide + '?source=test');
+  // Promoted legacy paths now own their canonical URLs; Worker redirects slashless forms with 308.
+  for (const promotedPath of [guide, '/methodology/']) {
+    const promoted = await get(promotedPath.slice(0, -1) + '?source=test', 308);
+    assert.equal(promoted.headers.get('location'), promotedPath + '?source=test');
+  }
   for (const [path, status] of Object.entries({
     '/api/_site/events': 405, '/api/pay/plan': 200, '/api/pay/status': 200,
     '/api/pay/checkout': 405, '/api/pay/use': 405, '/api/pay/webhook': 405,

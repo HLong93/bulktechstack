@@ -78,6 +78,7 @@ function eligible(): boolean {
 
 function versionId(): string | undefined {
   const value = runtime().__SHIPSITE_EVENT_VERSION__ ??
+    document.documentElement?.dataset?.shipsiteVersionId ??
     document.querySelector<HTMLMetaElement>('meta[name="shipsite-event-version"]')?.content ??
     import.meta.env.VITE_SHIPSITE_EVENT_VERSION;
   return typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(value)

@@ -70,7 +70,8 @@ describe('event schema and Worker routing', () => {
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "404-page"',
       'run_worker_first = true',
-      'name = "DNS_CHECK"', 'new_sqlite_classes = ["DnsCheck"]', 'binding = "DB"',
+      'name = "DNS_CHECK"', 'new_sqlite_classes = ["DnsCheck"]',
+      'binding = "CF_VERSION_METADATA"', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
@@ -217,6 +218,20 @@ describe('anonymous event ingestion', () => {
       expect((await post({ ...event, path: `${path}?scan=private.example` })).status).toBe(204);
     }
     expect(rows().map((row: { path: string }) => row.path)).toEqual(['/fr/', '/ja/', '/pt/', '/404']);
+  });
+
+  it('stamps runtime site_version_id from CF_VERSION_METADATA or SHIPSITE_VERSION_ID when omitted by client', async () => {
+    const envMeta = { ...makeEnv(), CF_VERSION_METADATA: { id: '09074de8-ae89-4271-a718-a31c9a7c5626' } };
+    expect((await post(event, {}, production, envMeta)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({ site_version_id: 'ver_09074de8ae89' });
+
+    const envExplicit = { ...makeEnv(), SHIPSITE_VERSION_ID: 'ver_bts_20261230' };
+    expect((await post(event, {}, production, envExplicit)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({ site_version_id: 'ver_bts_20261230' });
+
+    // An invalid client-supplied site_version_id must still be discarded, not replaced.
+    expect((await post({ ...event, props: { site_version_id: 'https://evil.example' } }, {}, production, envMeta)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({});
   });
 
   it('discards invalid versions, unverified placements, URLs, query data and unknown paths', async () => {

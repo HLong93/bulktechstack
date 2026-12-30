@@ -1,3 +1,4 @@
+import { execSync } from 'node:child_process';
 import { readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { createElement } from 'react';
@@ -14,6 +15,24 @@ import { staticLandingLocales } from './src/landing/languages';
 import { StaticPage } from './src/StaticPage';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 import { renderResource, resources } from './src/resources/staticPages';
+
+// Stamp a valid Shipsite version marker onto built HTML documents for first-party events.
+const SITE_VERSION_ID = (() => {
+  const envVal = process.env.SHIPSITE_VERSION_ID?.trim();
+  if (envVal && /^(?:(?:sv|ver|version|site_version|v)_[a-zA-Z0-9][a-zA-Z0-9_-]{2,47})$/.test(envVal)) {
+    return envVal;
+  }
+  try {
+    const sha = execSync('git rev-parse --short=7 HEAD', { stdio: ['ignore', 'pipe', 'ignore'] }).toString().trim();
+    if (/^[a-f0-9]{7,12}$/i.test(sha)) return `ver_bts_${sha}`;
+  } catch { /* fallback when built outside git */ }
+  return 'ver_bts_release';
+})();
+
+function stampVersion(html: string): string {
+  if (html.includes('data-shipsite-version-id=')) return html;
+  return html.replace(/<html\b([^>]*)>/i, `<html$1 data-shipsite-version-id="${SITE_VERSION_ID}">`);
+}
 
 // Preserve legacy entry points in Vite dev/preview (production redirects are owned by worker/index.ts).
 const aliases = new Map([
@@ -71,10 +90,10 @@ function staticRoutes(): Plugin {
       order: 'pre',
       handler(html, context) {
         const landingPath = staticLandingEntries.get(normalizePath(context.filename));
-        if (landingPath) return renderDocument(html, landingPath);
-        if (!html.includes('<!-- resource-page -->')) return html;
+        if (landingPath) return stampVersion(renderDocument(html, landingPath));
+        if (!html.includes('<!-- resource-page -->')) return stampVersion(html);
         const path = context.path.replace(/index\.html$/, '');
-        return html.replace('<!-- resource-page -->', () => renderResource(path));
+        return stampVersion(html.replace('<!-- resource-page -->', () => renderResource(path)));
       },
     },
     configureServer(server) {
@@ -94,10 +113,11 @@ function standalonePages(): Plugin {
       bundle: true, minify: true, format: 'iife', target: 'es2022', write: false,
     }).outputFiles[0].text;
     const name = widget ? 'widget' : 'methodology';
-    return readFileSync(`src/embed/${name}.html`, 'utf8')
+    const rendered = readFileSync(`src/embed/${name}.html`, 'utf8')
       .replace('{{SCRIPT}}', () => script)
       .replace('{{EMBED_HTML}}', () => embedHtml.replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
       .replace('{{PREVIEW}}', () => embedHtml.replace('https://bulktechstack.com', ''));
+    return widget ? rendered : stampVersion(rendered);
   }
   return {
     name: 'standalone-dns-pages',
@@ -136,7 +156,7 @@ function routeMetadata(): Plugin {
         for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
           if (path === '/404') continue;
           if (path === '/') {
-            index.source = renderPage(shell, '/');
+            index.source = stampVersion(renderPage(shell, '/'));
             continue;
           }
           const title = escape(PAGE_TITLES[path]);
@@ -166,10 +186,10 @@ function routeMetadata(): Plugin {
             const content = renderToStaticMarkup(createElement(StaticPage, { path }));
             html = html.replace(root, () => `<div id="root">${content}</div>`);
           }
-          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: html });
+          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: stampVersion(html) });
         }
         for (const path of [homePaths.es, homePaths.de]) {
-          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: renderPage(shell, path) });
+          this.emitFile({ type: 'asset', fileName: path.slice(1) + 'index.html', source: stampVersion(renderPage(shell, path)) });
         }
       },
     },
