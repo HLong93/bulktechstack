@@ -1,8 +1,11 @@
 import { defineConfig, type Connect, type Plugin } from 'vite';
 import react from '@vitejs/plugin-react';
 import { createElement } from 'react';
+import { readFileSync } from 'node:fs';
+import { buildSync } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { faq, heading, intro, schema } from './src/decoderContent';
+import { embedHtml, widgetPath } from './src/embed/contract';
 import { StaticPage } from './src/StaticPage';
 import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
 import { renderResource, resources } from './src/resources/staticPages';
@@ -12,7 +15,7 @@ import { renderResource, resources } from './src/resources/staticPages';
 const aliases = new Map([
   ['/csv-studio', '/csv-tech-stack-checker/'], ['/alternatives', '/compare/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
-  ['/runsonwhat-alternative', '/vs-runsonwhat/'], ['/methodology', '/about/'],
+  ['/runsonwhat-alternative', '/vs-runsonwhat/'],
   ['/support', '/contact/'], ['/security', '/privacy/'], ['/refund', '/refunds/'], ['/vendors', '/#signals'],
 ]);
 
@@ -51,6 +54,36 @@ function staticRoutes(): Plugin {
     },
     configurePreviewServer(server) {
       server.middlewares.use(knownRoutes(true));
+    },
+  };
+}
+
+// These documents deliberately never import the React, analytics or account shell.
+function standalonePages(): Plugin {
+  function render(widget: boolean) {
+    const script = buildSync({
+      entryPoints: [widget ? 'src/embed/widget.ts' : 'src/embed/copy.ts'],
+      bundle: true, minify: true, format: 'iife', target: 'es2022', write: false,
+    }).outputFiles[0].text;
+    const name = widget ? 'widget' : 'methodology';
+    return readFileSync(`src/embed/${name}.html`, 'utf8')
+      .replace('{{SCRIPT}}', () => script)
+      .replace('{{EMBED_HTML}}', () => embedHtml.replaceAll('<', '&lt;').replaceAll('>', '&gt;'))
+      .replace('{{PREVIEW}}', () => embedHtml.replace('https://bulktechstack.com', ''));
+  }
+  return {
+    name: 'standalone-dns-pages',
+    configureServer(server) {
+      server.middlewares.use((req, res, next) => {
+        const path = req.url?.split('?')[0];
+        if (path !== '/methodology/' && path !== widgetPath) return next();
+        res.setHeader('Content-Type', 'text/html; charset=utf-8');
+        res.end(render(path === widgetPath));
+      });
+    },
+    generateBundle() {
+      this.emitFile({ type: 'asset', fileName: 'methodology/index.html', source: render(false) });
+      this.emitFile({ type: 'asset', fileName: widgetPath.slice(1) + 'index.html', source: render(true) });
     },
   };
 }
@@ -111,7 +144,7 @@ function routeMetadata(): Plugin {
 
 export default defineConfig({
   appType: 'mpa',
-  plugins: [react(), staticRoutes(), routeMetadata()],
+  plugins: [react(), staticRoutes(), routeMetadata(), standalonePages()],
   server: {
     port: 5173,
     strictPort: false,

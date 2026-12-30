@@ -35,7 +35,9 @@ const FOOTER_COLUMNS: ReadonlyArray<{
       { label: 'Help Center', path: '/help/', standalone: true },
       { label: 'For Outbound SDRs', path: '/for-outbound-sdrs/', standalone: true },
       { label: 'Reimbursement attachment', path: '/invoice/', standalone: true },
-      { label: 'Methodology', path: '/about/' },
+      { label: 'Methodology', path: '/methodology/', standalone: true },
+      { label: 'Embed a DNS check', path: '/methodology/#embed', standalone: true },
+      { label: 'About the scanner', path: '/about/' },
       { label: 'Confidence Rubric', path: '/about/#confidence' },
       { label: 'DNS Blind Spots', path: '/about/#blind-spots' },
       { label: 'Contact & Launch List', path: '/contact/' },
@@ -126,9 +128,9 @@ export function Footer({ onNavigate }: FooterProps) {
               <span className="bts-brand-name">BulkTechStack</span>
             </a>
             <p className="bts-footer-colophon">
-              Browser-local DNS-over-HTTPS intelligence for RevOps and outbound engineering.{' '}
-              <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live checks with zero backend
-              domain storage.
+              Our browser-based scanner runs <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live
+              checks without uploading your domain list. The optional widget checks one domain via
+              our server.
             </p>
             <div className="bts-footer-badges">
               <span className="bts-badge bts-mono">

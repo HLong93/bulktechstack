@@ -391,6 +391,10 @@ export default function App() {
 
   const funnel = useFunnel(route.path);
   const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
+    if (/^\/(?:methodology|embed\/dns-check|help|for-outbound-sdrs|invoice)\/?(?:[?#]|$)/.test(rawPath)) {
+      window.location.assign(rawPath);
+      return;
+    }
     const next = normalizeRoutePath(rawPath);
     if (next.path === '/pricing/' && route.path !== next.path) funnel.pricing(source);
     const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;

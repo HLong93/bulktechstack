@@ -69,7 +69,8 @@ describe('event schema and Worker routing', () => {
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "404-page"',
-      'run_worker_first = true', 'binding = "DB"',
+      'run_worker_first = true',
+      'name = "DNS_CHECK"', 'new_sqlite_classes = ["DnsCheck"]', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
@@ -151,7 +152,7 @@ describe('event schema and Worker routing', () => {
     for (const path of ['/vs-builtwith/', '/builtwith-alternative/']) {
       expect((await post({ ...event, path: path + '?csv=private' })).status).toBe(204);
     }
-    expect(rows().map(row => row.path)).toEqual(['/vs-builtwith/', '/builtwith-alternative/']);
+    expect(rows().map((row: { path: string }) => row.path)).toEqual(['/vs-builtwith/', '/builtwith-alternative/']);
   });
 });
 

@@ -1,12 +1,11 @@
 import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 
-// /vs-builtwith/ used to be an alias. It now has its own canonical document.
+// /vs-builtwith/ and /methodology/ used to be aliases. Both now have canonical documents.
 const aliases = new Map<string, CanonicalPath>([
   ['/csv-studio', '/csv-tech-stack-checker/'],
   ['/alternatives', '/compare/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative', '/vs-runsonwhat/'],
-  ['/methodology', '/about/'],
   ['/support', '/contact/'],
   ['/security', '/privacy/'],
   ['/refund', '/refunds/'],
@@ -18,6 +17,7 @@ export const STATIC_DOCUMENT_PATHS = new Set<string>([
   '/help/',
   '/for-outbound-sdrs/',
   '/invoice/',
+  '/methodology/',
 ]);
 
 function isPage(path: string): path is CanonicalPath {

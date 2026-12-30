@@ -75,7 +75,7 @@ describe('first-party CSV funnel', () => {
   it('discards previews, probes, privacy signals, absent consent and cross-site posts', async () => {
     expect((await worker.fetch(new Request(origin + '/_funnel'), env)).status).toBe(405);
     for (const headers of [{ dnt: 'yes' }, { 'sec-gpc': '1' }, { origin: 'https://invalid.example' },
-      { 'sec-fetch-site': 'cross-site' }, { 'x-shipsite-consent': 'denied' }, { 'x-shipsite-analytics-consent': '0' }]) {
+      { 'sec-fetch-site': 'cross-site' }, { 'x-shipsite-consent': 'denied' }, { 'x-shipsite-analytics-consent': '0' }] as Array<Record<string, string>>) {
       expect((await post(sample, headers)).status).toBe(403);
     }
     expect((await worker.fetch(new Request(origin + '/_funnel', { method: 'POST', headers: { origin }, body: JSON.stringify(sample) }), env)).status).toBe(403);
