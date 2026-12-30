@@ -7,13 +7,14 @@ import { site } from '../billing/catalog.mjs'
 
 const code = readFileSync(new URL('../public/clarity-consent.js', import.meta.url), 'utf8')
 const here = { name: 'page_view', path: '/' }
-function start({ events = [here], change = {}, privacy = {}, saved = null, previous = null } = {}) {
+function start({ events = [here], change = {}, privacy = {}, saved = null, previous = null, lang = 'en' } = {}) {
   const buttons = []
   const element = () => ({
     style: {}, lastElementChild: {style: {}}, append() {}, prepend() {}, replaceChildren() {},
     setAttribute() {}, querySelector() {}, scrollIntoView() {},
   })
   const document = {
+    documentElement: {lang},
     currentScript: {dataset: {ga4: 'G-1234567890', clarity: 'https://www.clarity.ms/tag/test'}},
     getElementById() {}, head: element(), body: element(), cookie: '',
     createElement(tag) {
@@ -33,7 +34,7 @@ function start({ events = [here], change = {}, privacy = {}, saved = null, previ
   c.window = c
   vm.runInNewContext(code, c)
   return {
-    context: c, click(name) { buttons.find(b => b.textContent === name)?.onclick() },
+    context: c, buttons, click(name) { buttons.find(b => b.textContent === name)?.onclick() },
     events() {
       return Array.from(c.clarity?.q || [], a => Array.from(a)).filter(([cmd]) => ['event', 'set'].includes(cmd))
     }
@@ -78,6 +79,25 @@ test('does not upgrade the old analytics choice into consent for checkout measur
   const oldNo = start({previous:'no'})
   assert.equal(oldNo.context.localStorage.getItem('analytics-choice-v3'), 'no')
   assert.equal(oldNo.context.clarity, undefined)
+})
+
+test('translated controls keep both consent choices and the revisit path', () => {
+  for (const [lang, yes, no, settings] of [
+    ['es', 'Permitir', 'Rechazar', 'Configurar el análisis'],
+    ['de', 'Erlauben', 'Ablehnen', 'Analyseeinstellungen'],
+  ]) {
+    const path = `/${lang}/`
+    const b = start({lang, change:{pathname:path}, events:[{...here, path}]})
+    assert.deepEqual(b.buttons.map(button => button.textContent), [yes, no])
+    b.click(no)
+    assert.equal(b.context.clarity, undefined)
+    assert.equal(b.context.gtag, undefined)
+    assert.equal(b.buttons.at(-1).textContent, settings)
+    b.click(settings)
+    assert.deepEqual(b.buttons.slice(-2).map(button => button.textContent), [yes, no])
+    b.click(yes)
+    assert.deepEqual(b.events(), [['event','page_view'], ['set','funnel_step','page_view']])
+  }
 })
 
 test('keep automated visits out of Clarity funnel steps', () => {

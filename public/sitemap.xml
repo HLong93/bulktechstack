@@ -1,15 +1,79 @@
 <?xml version="1.0" encoding="UTF-8"?>
-<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9">
-  <url><loc>https://bulktechstack.com/</loc></url>
+<urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
+  <url>
+    <loc>https://bulktechstack.com/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
+  <url>
+    <loc>https://bulktechstack.com/es/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
+  <url>
+    <loc>https://bulktechstack.com/de/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
+  <url>
+    <loc>https://bulktechstack.com/fr/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
+  <url>
+    <loc>https://bulktechstack.com/ja/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
+  <url>
+    <loc>https://bulktechstack.com/pt/</loc>
+    <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
+    <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
+    <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
+    <xhtml:link rel="alternate" hreflang="fr" href="https://bulktechstack.com/fr/" />
+    <xhtml:link rel="alternate" hreflang="ja" href="https://bulktechstack.com/ja/" />
+    <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
+    <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
+  </url>
   <url><loc>https://bulktechstack.com/csv-tech-stack-checker/</loc></url>
   <url><loc>https://bulktechstack.com/dns-stack-decoder/</loc></url>
   <url><loc>https://bulktechstack.com/compare/</loc></url>
   <url><loc>https://bulktechstack.com/builtwith-alternative/</loc></url>
+  <url><loc>https://bulktechstack.com/vs-builtwith/</loc></url>
   <url><loc>https://bulktechstack.com/wappalyzer-alternative/</loc></url>
   <url><loc>https://bulktechstack.com/vs-runsonwhat/</loc></url>
   <url><loc>https://bulktechstack.com/pricing/</loc></url>
   <url><loc>https://bulktechstack.com/about/</loc></url>
+  <url><loc>https://bulktechstack.com/methodology/</loc></url>
   <url><loc>https://bulktechstack.com/contact/</loc></url>
+  <url><loc>https://bulktechstack.com/help/</loc></url>
+  <url><loc>https://bulktechstack.com/for-outbound-sdrs/</loc></url>
+  <url><loc>https://bulktechstack.com/invoice/</loc></url>
   <url><loc>https://bulktechstack.com/privacy/</loc></url>
   <url><loc>https://bulktechstack.com/terms/</loc></url>
   <url><loc>https://bulktechstack.com/refunds/</loc></url>

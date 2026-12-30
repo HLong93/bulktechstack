@@ -1,4 +1,6 @@
 /// <reference types="vite/client" />
+import { PAGE_TITLES } from '../pageMeta';
+import { STATIC_DOCUMENT_PATHS } from '../normalizeRoutePath';
 
 const analyticsTags = {
   plausible: {
@@ -9,11 +11,7 @@ const analyticsTags = {
 
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
-const PAGES = new Set([
-  '/', '/csv-tech-stack-checker/', '/dns-stack-decoder/', '/compare/', '/builtwith-alternative/',
-  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/',
-  '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/404',
-]);
+const PAGES = new Set([...Object.keys(PAGE_TITLES), ...STATIC_DOCUMENT_PATHS]);
 
 type EventName = 'page_view' | 'task_start' | 'task_complete' | 'task_error' | 'export' | 'tool_job';
 type Props = Record<string, string | number | boolean>;
@@ -80,6 +78,7 @@ function eligible(): boolean {
 
 function versionId(): string | undefined {
   const value = runtime().__SHIPSITE_EVENT_VERSION__ ??
+    document.documentElement?.dataset?.shipsiteVersionId ??
     document.querySelector<HTMLMetaElement>('meta[name="shipsite-event-version"]')?.content ??
     import.meta.env.VITE_SHIPSITE_EVENT_VERSION;
   return typeof value === 'string' && /^[a-zA-Z0-9][a-zA-Z0-9_-]{0,79}$/.test(value)

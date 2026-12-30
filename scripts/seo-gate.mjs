@@ -1,0 +1,224 @@
+// Run after npm run build. No client JS, production requests, remote bindings or payments.
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { JSDOM } from 'jsdom';
+import robotsParser from 'robots-parser';
+import { unstable_dev } from 'wrangler';
+
+const origin = 'https://bulktechstack.com';
+const guide = '/vs-builtwith/';
+// Independent of the app allowlist: removing both a route and its sitemap entry must fail.
+const required = [
+  '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
+  '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
+  '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
+];
+const aliases = {
+  '/csv-studio/': '/csv-tech-stack-checker/', '/alternatives/': '/compare/',
+  '/vs-wappalyzer/': '/wappalyzer-alternative/', '/runsonwhat-alternative/': '/vs-runsonwhat/',
+  '/support/': '/contact/', '/security/': '/privacy/',
+  '/refund/': '/refunds/', '/vendors/': '/#signals',
+};
+const allowedNonSitemapLinks = new Set(['/api/pay/account', '/embed/dns-check/']);
+const bots = ['OAI-SearchBot', 'PerplexityBot'];
+const text = node => node?.textContent.trim().replace(/\s+/g, ' ') ?? '';
+const noIndex = /\b(?:noindex|none)\b/i;
+
+function getPages(xml) {
+  const { document } = new JSDOM(xml, { contentType: 'application/xml' }).window;
+  assert.equal(document.documentElement.localName, 'urlset');
+  assert.equal(document.documentElement.namespaceURI, 'http://www.sitemaps.org/schemas/sitemap/0.9');
+  const pages = new Set();
+  for (const entry of document.documentElement.children) {
+    assert.equal(entry.localName, 'url');
+    const loc = entry.querySelectorAll(':scope > loc');
+    assert.equal(loc.length, 1, 'Each sitemap entry needs one loc');
+    const url = text(loc[0]);
+    const path = new URL(url).pathname;
+    assert.equal(url, origin + path, `Noncanonical sitemap URL: ${url}`);
+    assert.match(path, /^\/(?:[a-z0-9-]+\/)*$/, `Expected slash-terminated path: ${path}`);
+    assert(!pages.has(path), `Duplicate sitemap entry: ${path}`);
+    pages.add(path);
+  }
+  for (const path of required) assert(pages.has(path), `Missing sitemap entry: ${path}`);
+  return pages;
+}
+
+function checkSchemas(document, path, h1) {
+  const schemas = [];
+  for (const node of document.querySelectorAll('script[type="application/ld+json" i]')) {
+    const data = JSON.parse(node.textContent);
+    const items = Array.isArray(data) ? data : [data];
+    assert(items.length, 'Empty JSON-LD');
+    for (const item of items) {
+      assert.match(item?.['@context'] ?? '', /^https?:\/\/schema\.org\/?$/);
+      const graph = item['@graph'] ?? [item];
+      assert(Array.isArray(graph) && graph.length, 'Empty JSON-LD graph');
+      for (const entity of graph) {
+        assert(entity?.['@type']?.length, 'Missing schema type');
+        assert.doesNotMatch(JSON.stringify(entity), /"(?:aggregateRating|ratingValue|reviewRating)":/i);
+        schemas.push(entity);
+      }
+    }
+  }
+  if (path !== guide) return;
+  const one = type => {
+    const entries = schemas.filter(s => s['@type'] === type);
+    assert.equal(entries.length, 1, `Expected one ${type}`);
+    return entries[0];
+  };
+  const article = one('Article');
+  assert.equal(article.headline, h1);
+  assert.equal(article.mainEntityOfPage, origin + guide);
+  assert(article.author?.name && article.description, 'Incomplete article');
+  const faqs = [...document.querySelectorAll('main details')].map(details => {
+    const name = text(details.querySelector('summary'));
+    const answer = text(details.querySelector('p'));
+    assert(name && answer, 'Missing visible FAQ text');
+    return { '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer } };
+  });
+  assert.equal(faqs.length, 6);
+  assert.equal(new Set(faqs.map(q => q.name)).size, 6, 'Duplicate question');
+  assert.deepEqual(one('FAQPage').mainEntity, faqs, 'FAQ schema must match the displayed answers');
+  assert(document.querySelector('article a[href="/csv-tech-stack-checker/"]'), 'Missing CSV checker CTA');
+  assert.match(text(document.querySelector('article a[href="/pricing/#csv-pack"]')), /\$29/);
+}
+
+const headings = new Map();
+function checkPage(html, path, pages) {
+  // JSDOM does not execute page scripts or load subresources by default.
+  const { document } = new JSDOM(html, { url: origin + path }).window;
+  const single = selector => {
+    const nodes = document.querySelectorAll(selector);
+    assert.equal(nodes.length, 1, `Expected one ${selector}`);
+    return nodes[0];
+  };
+  const title = text(single('head title'));
+  const description = single('head meta[name="description" i]').content.trim();
+  assert(title.length >= 15 && title.length <= 75, `Title length ${title.length}`);
+  assert(description.length >= 50 && description.length <= 180, `Description length ${description.length}`);
+  assert.match(document.documentElement.getAttribute('data-shipsite-version-id') ?? '', /^ver_[a-zA-Z0-9_-]+$/, `Missing site_version_id on ${path}`);
+  if (path === '/de/') {
+    assert.doesNotMatch(html, /fonts\.(?:googleapis|gstatic)\.com/i, 'HLO-548: /de/ must not load external Google Fonts');
+  }
+  const canonical = single('link[rel~="canonical" i]');
+  assert(document.head.contains(canonical) && !document.querySelector('base'), 'Invalid canonical context');
+  assert.equal(canonical.getAttribute('href'), origin + path);
+  for (const meta of document.querySelectorAll('meta[name]')) {
+    if (/^(robots|googlebot|bingbot)$/i.test(meta.name)) assert.doesNotMatch(meta.content, noIndex);
+  }
+  const main = single('main');
+  const heading = single('h1');
+  const h1 = text(heading);
+  assert(main.contains(heading) && /[\p{L}\p{N}]/u.test(h1), 'Missing source H1 text');
+  assert.doesNotMatch(h1, /^(game name|placeholder|untitled|todo|tbd|page title|404|not found)\b|\{.*\}/i);
+  assert(!heading.closest('[hidden],[aria-hidden="true" i],[role="presentation"],[role="none"],noscript'), 'Hidden H1');
+  for (let el = heading; el; el = el.parentElement) {
+    assert(el.style.display !== 'none' && el.style.visibility !== 'hidden', 'Hidden H1');
+  }
+  const key = h1.normalize('NFKC').toLowerCase();
+  assert(!headings.has(key), `H1 also used by ${headings.get(key)}`);
+  headings.set(key, path);
+  checkSchemas(document, path, h1);
+  for (const link of document.querySelectorAll('a[href]')) {
+    const url = new URL(link.href);
+    if (url.hostname === 'bulktechstack.com') {
+      assert(url.origin === origin && (pages.has(url.pathname) || allowedNonSitemapLinks.has(url.pathname)), `Unexpected internal link: ${link.href}`);
+    }
+  }
+  if (path === '/pricing/') assert(main.querySelector('#csv-pack'), 'Missing CSV Pack target');
+  main.querySelectorAll('script,style,nav,aside,footer,noscript,[hidden]').forEach(node => node.remove());
+  assert(text(main).replace(/\s/g, '').length >= 160, 'Thin source copy');
+  if (path === guide) assert.match(text(main), /\$29 once.*No monthly fee/i);
+}
+
+async function run(port) {
+  const base = `http://127.0.0.1:${port}`;
+  async function get(path, status = 200, agent = 'SEO-gate') {
+    const url = new URL(path, base);
+    assert.equal(url.origin, base, 'Only local requests are allowed');
+    const response = await fetch(url, {
+      redirect: 'manual', signal: AbortSignal.timeout(10000),
+      headers: { 'User-Agent': agent, DNT: '1', Accept: 'text/html,*/*;q=0.8', 'Sec-Fetch-Mode': 'navigate' },
+    });
+    assert.equal(response.status, status, `${path}: expected ${status}, got ${response.status}`);
+    if (status === 200 && !path.startsWith('/api/')) {
+      assert.doesNotMatch(response.headers.get('x-robots-tag') ?? '', noIndex, path);
+    }
+    return response;
+  }
+  async function read(path, type, agent) {
+    const response = await get(path, 200, agent);
+    assert.match(response.headers.get('content-type') ?? '', type, `Wrong content type: ${path}`);
+    return response.text();
+  }
+  const pages = getPages(await read('/sitemap.xml', /^(application|text)\/xml\b/i));
+  const plain = /^text\/plain\b/i;
+  const robots = robotsParser(origin + '/robots.txt', await read('/robots.txt', plain));
+  assert.deepEqual(robots.getSitemaps(), [origin + '/sitemap.xml']);
+  const llms = await read('/llms.txt', plain);
+  assert.match(llms, /^# BulkTechStack\s+>/);
+  assert.match(llms, /\$29.*one-time/);
+  const links = [...llms.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map(m => m[1]);
+  for (const url of links) assert(pages.has(new URL(url).pathname) && url === origin + new URL(url).pathname, url);
+  for (const p of ['/', '/csv-tech-stack-checker/', '/pricing/', guide, '/privacy/']) assert(links.includes(origin + p), `Missing llms.txt link: ${p}`);
+  for (const bot of bots) {
+    for (const p of [...pages, '/llms.txt', '/sitemap.xml']) assert(robots.isAllowed(origin + p, bot), `${bot} blocked: ${p}`);
+    for (const p of ['/api/pay/plan', '/exports/', '/?scan=example.com', '/?x=1&csv=test']) {
+      assert.equal(robots.isAllowed(origin + p, bot), false, `${bot}: expected exclusion for ${p}`);
+    }
+    assert.equal(await read('/llms.txt', plain, bot), llms);
+    assert.match(await read(guide, /^text\/html\b/i, bot), /<h1\b/i);
+  }
+  const indexKey = await read('/indexnow-key.txt', plain);
+  assert(/^[A-Za-z0-9-]{8,128}$/.test(indexKey.trim()), 'Invalid IndexNow resource');
+  for (const path of pages) {
+    try { checkPage(await read(path, /^text\/html\b/i), path, pages); }
+    catch (error) { throw new Error(`${path}: ${error.message}`, { cause: error }); }
+  }
+  const miss = `/seo-gate-${randomUUID()}`;
+  for (const path of [miss, miss + '/', miss + '/nested', '/vs-builtwith/unknown/', '/404', miss + '.js']) {
+    const response = await get(path, 404);
+    assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/i, path);
+    assert.doesNotMatch(await response.text(), /rel="canonical"|id="root"/i, 'SPA fallback on a miss');
+  }
+  for (const [alias, target] of Object.entries(aliases)) {
+    for (const path of [alias, alias.slice(0, -1)]) {
+      const response = await get(path + '?source=test', 308);
+      const dest = new URL(target, base);
+      dest.search = '?source=test';
+      assert.equal(response.headers.get('location'), dest.pathname + dest.search + dest.hash, path);
+      assert(pages.has(dest.pathname));
+    }
+  }
+  // Promoted legacy paths now own their canonical URLs; Worker redirects slashless forms with 308.
+  for (const promotedPath of [guide, '/methodology/']) {
+    const promoted = await get(promotedPath.slice(0, -1) + '?source=test', 308);
+    assert.equal(promoted.headers.get('location'), promotedPath + '?source=test');
+  }
+  for (const [path, status] of Object.entries({
+    '/api/_site/events': 405, '/api/pay/plan': 200, '/api/pay/status': 200,
+    '/api/pay/checkout': 405, '/api/pay/use': 405, '/api/pay/webhook': 405,
+    '/api/pay/no-such-route': 404, '/api/unknown': 404, '/metrics/unknown': 404,
+  })) {
+    const response = await get(path, status);
+    const cache = response.headers.get('cache-control') ?? '';
+    assert.match(cache, /\bno-store\b/i, path);
+    assert.doesNotMatch(cache, /\bpublic\b|(?:s-)?max-age\s*=\s*[1-9]/i, path);
+    if (status === 200) assert.equal((await response.json()).plan, 'free', path);
+  }
+  console.log(`SEO gate passed: ${pages.size} source pages, ${Object.keys(aliases).length} aliases + promoted ${guide}, Article + 6 FAQs, sitemap, AI search, 404s and API guards.`);
+}
+
+process.env.WRANGLER_SEND_METRICS = 'false';
+const worker = await unstable_dev('worker/index.ts', {
+  config: 'wrangler.toml', local: true, ip: '127.0.0.1', port: 0, inspectorPort: 0,
+  persist: false, logLevel: 'warn',
+  experimental: { forceLocal: true, watch: false, disableDevRegistry: true, disableExperimentalWarning: true },
+});
+try {
+  await run(worker.port);
+} finally {
+  await worker.stop();
+}

@@ -1,4 +1,4 @@
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
+import { resolvePublicRoute } from '../src/normalizeRoutePath';
 
 interface EventDatabase {
   prepare(sql: string): {
@@ -15,6 +15,8 @@ export interface EventEnv {
   SHIPSITE_ANALYTICS_MODE?: string;
   // Optional comma-separated placement codes verified by the hosting runtime.
   SHIPSITE_PLACEMENT_CODES?: string;
+  SHIPSITE_VERSION_ID?: string;
+  CF_VERSION_METADATA?: { id?: string };
 }
 
 type ObjectValue = Record<string, unknown>;
@@ -44,7 +46,7 @@ function safePath(value: unknown): string | null {
   if (typeof value !== 'string' || value.length > 1024 || !value.startsWith('/') || value.startsWith('//')) {
     return null;
   }
-  return normalizeRoutePath(value).path;
+  return resolvePublicRoute(value).path;
 }
 
 function flagged(value: unknown): boolean {
@@ -79,7 +81,13 @@ function campaignLabel(value: unknown): value is string {
 function cleanProps(name: string, input: ObjectValue, probe: boolean, env: EventEnv): SafeProps {
   const props: SafeProps = {};
   if (probe) props.probe = 1;
-  if (safeVersion(input.site_version_id)) props.site_version_id = input.site_version_id;
+  if (input.site_version_id !== undefined) {
+    if (safeVersion(input.site_version_id)) props.site_version_id = input.site_version_id;
+  } else {
+    const runtimeVersion = env.SHIPSITE_VERSION_ID ??
+      (env.CF_VERSION_METADATA?.id ? 'ver_' + env.CF_VERSION_METADATA.id.replace(/-/g, '').slice(0, 12) : undefined);
+    if (safeVersion(runtimeVersion)) props.site_version_id = runtimeVersion;
+  }
 
   if (name === 'page_view' && input.entrance === true) {
     props.entrance = true;

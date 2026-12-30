@@ -69,12 +69,55 @@ describe('event schema and Worker routing', () => {
       'name = "bulktechstack-observatory"', 'main = "worker/index.ts"',
       'directory = "./dist"', 'binding = "ASSETS"',
       'not_found_handling = "404-page"',
-      'run_worker_first = true', 'binding = "DB"',
+      'run_worker_first = true',
+      'name = "DNS_CHECK"', 'new_sqlite_classes = ["DnsCheck"]',
+      'binding = "CF_VERSION_METADATA"', 'binding = "DB"',
       'database_name = "bulktechstack-events"',
       'database_id = "f4a176ef-17be-4b60-a12d-de6af8906bd0"',
     ]) expect(config.split(/\r?\n/)).toContain(line);
     expect(config.match(/\[\[d1_databases\]\]/g)).toHaveLength(1);
     expect(config).not.toMatch(/BILLING_DB|preview_database_id/);
+  });
+
+  it('passes through missing document status without rewriting to the scanner', async () => {
+    const env = makeEnv();
+    const html = readFileSync(new URL('../public/404.html', import.meta.url), 'utf8');
+    const missing = new Response(html, { status: 404 });
+    env.ASSETS.fetch.mockResolvedValueOnce(missing);
+    const request = new Request(production + '/help/not-a-route/', { headers: { Accept: 'text/html' } });
+    const response = await worker.fetch(request, env);
+    expect(response.status).toBe(404);
+    expect(await response.text()).toContain('noindex');
+  });
+
+  it.each(['/es/nonexistent', '/de/nonexistent', '/de/pricing/', '/es/nested/path?lang=en'])(
+    'returns HTTP 404 before the SPA for %s', async path => {
+      const env = makeEnv();
+      for (const method of ['GET', 'HEAD']) {
+        const response = await worker.fetch(new Request(production + path, {
+          method, headers: { 'Accept-Language': 'en', 'Sec-Fetch-Mode': 'navigate' },
+        }), env);
+        expect(response.status).toBe(404);
+        expect(response.headers.get('X-Robots-Tag')).toContain('noindex');
+        expect(response.headers.has('Location')).toBe(false);
+        if (method === 'HEAD') expect(await response.text()).toBe('');
+      }
+    },
+  );
+
+  it('serves registered localized homes and redirects legacy English aliases', async () => {
+    const env = makeEnv();
+    for (const path of ['/', '/es/', '/de/', '/vs-builtwith/', '/methodology/']) {
+      const request = new Request(production + path, { headers: { 'Accept-Language': 'de-AT' } });
+      const response = await worker.fetch(request, env);
+      expect(response.status).toBe(200);
+      expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
+    }
+    for (const alias of ['/csv-studio/', '/alternatives/', '/vs-wappalyzer/',
+      '/runsonwhat-alternative/', '/support/', '/security/', '/refund/', '/vendors/']) {
+      const response = await worker.fetch(new Request(production + alias, { headers: { 'Accept-Language': 'de-AT' } }), env);
+      expect(response.status).toBe(308);
+    }
   });
 
   it('handles analytics before assets and suppresses traffic on opt-out', async () => {
@@ -101,7 +144,7 @@ describe('event schema and Worker routing', () => {
 
   it('delegates static requests but never events or unknown APIs', async () => {
     const env = makeEnv();
-    for (const path of ['/pricing/', '/assets/app.js']) {
+    for (const path of ['/pricing/', '/assets/app.js', '/vs-builtwith/', '/llms.txt']) {
       const request = new Request(production + path);
       expect(await (await worker.fetch(request, env)).text()).toBe('Static asset');
       expect(env.ASSETS.fetch).toHaveBeenLastCalledWith(request);
@@ -116,11 +159,40 @@ describe('event schema and Worker routing', () => {
     const accepted = await post(event, { 'x-shipsite-probe': '1' }, production, env);
     expect(accepted.status).toBe(204);
     expect(accepted.headers.get('Cache-Control')).toContain('no-store');
-    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(2);
+    expect(env.ASSETS.fetch).toHaveBeenCalledTimes(4);
+  });
+
+  it('preserves legacy query parameters and the vendor anchor, never redirecting unknown URLs', async () => {
+    const env = makeEnv();
+    for (const [from, to] of [['/VENDORS/', '/?a=1#signals'], ['/support', '/contact/?a=1'], ['/vs-builtwith', '/vs-builtwith/?a=1']]) {
+      const response = await worker.fetch(new Request(production + from + '?a=1'), env);
+      expect(response.status).toBe(308);
+      expect(response.headers.get('Location')).toBe(to);
+    }
+    for (const path of ['/api/other', '/api/_site/events/extra', '/api/pay/unknown/plan']) {
+      expect((await worker.fetch(new Request(production + path), env)).status).toBe(404);
+    }
+    expect(env.ASSETS.fetch).not.toHaveBeenCalled();
+    env.ASSETS.fetch.mockResolvedValue(new Response(null, { status: 404 }));
+    const miss = await worker.fetch(new Request(production + '/not-a-page/'), env);
+    expect(miss.status).toBe(404);
+    expect(miss.headers.get('X-Robots-Tag')).toContain('noindex');
+  });
+
+  it('records the two BuiltWith pages separately without query data', async () => {
+    for (const path of ['/vs-builtwith/', '/builtwith-alternative/']) {
+      expect((await post({ ...event, path: path + '?csv=private' })).status).toBe(204);
+    }
+    expect(rows().map((row: { path: string }) => row.path)).toEqual(['/vs-builtwith/', '/builtwith-alternative/']);
   });
 });
 
 describe('anonymous event ingestion', () => {
+  it.each(['/es/', '/de/'])('retains localized page views without query data: %s', async path => {
+    expect((await post({ ...event, path: path + '?scan=private.example' })).status).toBe(204);
+    expect(rows()[0].path).toBe(path);
+  });
+
   it('writes a parameterized synthetic entrance with validated version and no identity', async () => {
     const site_version_id = 'ver_0123456789abcdef';
     const result = await post({ ...event, path: '/CSV-Studio?scan=private.example#fragment', sid: '0123456789abcdef', props: {
@@ -139,6 +211,27 @@ describe('anonymous event ingestion', () => {
     expect(JSON.parse(row.props)).toEqual({ entrance: true, probe: 1, site_version_id,
       referrer: 'chatgpt.com', utm_source: 'chatgpt.com', utm_medium: 'social',
       utm_campaign: 'launch', utm_content: 'ss_home_hero' });
+  });
+
+  it('records only the new language roots, not arbitrary subpaths or query strings', async () => {
+    for (const path of ['/fr/', '/ja/', '/pt/', '/fr/nonexistent']) {
+      expect((await post({ ...event, path: `${path}?scan=private.example` })).status).toBe(204);
+    }
+    expect(rows().map((row: { path: string }) => row.path)).toEqual(['/fr/', '/ja/', '/pt/', '/404']);
+  });
+
+  it('stamps runtime site_version_id from CF_VERSION_METADATA or SHIPSITE_VERSION_ID when omitted by client', async () => {
+    const envMeta = { ...makeEnv(), CF_VERSION_METADATA: { id: '09074de8-ae89-4271-a718-a31c9a7c5626' } };
+    expect((await post(event, {}, production, envMeta)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({ site_version_id: 'ver_09074de8ae89' });
+
+    const envExplicit = { ...makeEnv(), SHIPSITE_VERSION_ID: 'ver_bts_20261230' };
+    expect((await post(event, {}, production, envExplicit)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({ site_version_id: 'ver_bts_20261230' });
+
+    // An invalid client-supplied site_version_id must still be discarded, not replaced.
+    expect((await post({ ...event, props: { site_version_id: 'https://evil.example' } }, {}, production, envMeta)).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({});
   });
 
   it('discards invalid versions, unverified placements, URLs, query data and unknown paths', async () => {

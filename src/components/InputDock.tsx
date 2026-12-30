@@ -1,6 +1,7 @@
 import {useBilling} from '../billing';
 import {PACK_ROWS} from '../credits';
 import { useOffer } from '../analytics/funnel';
+import { SCANNER_HEADLINE } from '../pageMeta';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import {
   AlertTriangle,
@@ -759,7 +760,7 @@ export function InputDock({
     >
       {!csvMode && showHeroCopy && (
         <div className="obs-rail-head">
-          <h1 className="obs-headline">Catch the stack browser extensions miss.</h1>
+          <h1 className="obs-headline">{SCANNER_HEADLINE}</h1>
           <p className="obs-subhead">
             Query live MX, TXT, CNAME, NS, CAA, and DMARC records directly from your browser.
             Fingerprint {TOTAL_VENDOR_COUNT} B2B vendors with zero server storage.

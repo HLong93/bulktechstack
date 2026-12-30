@@ -72,8 +72,8 @@ const NAV_ITEMS: readonly NavItem[] = [
   { label: 'Pricing', href: '/pricing/', matchPaths: ['/pricing', '/pricing/'] },
   {
     label: 'Methodology',
-    href: '/about/',
-    matchPaths: ['/about', '/about/', '/methodology', '/methodology/'],
+    href: '/methodology/',
+    matchPaths: ['/methodology', '/methodology/'],
   },
 ];
 
@@ -288,6 +288,7 @@ export function TopBar({
         <div className="bts-container-wide bts-header-inner">
           <a
             href="/"
+            id="site-home"
             className="bts-brand"
             onClick={(e) => handleLinkClick(e, '/')}
             aria-label="BulkTechStack Observatory Home"

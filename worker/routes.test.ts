@@ -1,17 +1,20 @@
+import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { describe, expect, it, vi } from 'vitest';
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
+import { embedHtml, endpoint, widgetPath } from '../src/embed/contract';
+import { normalizeRoutePath, STATIC_DOCUMENT_PATHS } from '../src/normalizeRoutePath';
 import { PAGE_TITLES } from '../src/pageMeta';
 import worker from './index';
 
 const origin = 'https://bulktechstack.com';
-const errorPage = readFileSync(new URL('../public/404.html', import.meta.url), 'utf8');
-const sitemap = readFileSync(new URL('../public/sitemap.xml', import.meta.url), 'utf8');
+const read = (file: string) => readFileSync(new URL('../' + file, import.meta.url), 'utf8');
+const errorPage = read('public/404.html');
+const sitemap = read('public/sitemap.xml');
 const pages = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), m => new URL(m[1]).pathname);
 const aliases = {
   '/csv-studio': '/csv-tech-stack-checker/', '/alternatives': '/compare/',
-  '/vs-builtwith': '/builtwith-alternative/', '/vs-wappalyzer': '/wappalyzer-alternative/',
-  '/runsonwhat-alternative': '/vs-runsonwhat/', '/methodology': '/about/',
+  '/vs-wappalyzer': '/wappalyzer-alternative/',
+  '/runsonwhat-alternative': '/vs-runsonwhat/',
   '/support': '/contact/', '/security': '/privacy/', '/refund': '/refunds/', '/vendors': '/#signals',
 };
 
@@ -19,9 +22,11 @@ function fixture(asset?: () => Response) {
   const fetch = vi.fn(async (req: Request) => {
     if (asset) return asset();
     const path = new URL(req.url).pathname;
-    if (path === '/404') return new Response(errorPage);
-    if (pages.includes(path)) return new Response(path, { headers: { 'Content-Type': 'text/html' } });
-    return new Response(errorPage, { status: 404 });
+    const secHeaders = { 'Content-Type': 'text/html', 'X-Frame-Options': 'DENY' };
+    if (path === widgetPath) return new Response(read('src/embed/widget.html'), { headers: secHeaders });
+    if (path === '/404') return new Response(errorPage, { headers: secHeaders });
+    if (pages.includes(path)) return new Response(path, { headers: secHeaders });
+    return new Response(errorPage, { status: 404, headers: secHeaders });
   });
   const env = { ASSETS: { fetch }, DB: { prepare: vi.fn() } };
   const send = (path: string, init?: RequestInit) => worker.fetch(new Request(origin + path, init), env);
@@ -36,14 +41,18 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(14);
-    expect(pages.slice().sort()).toEqual(Object.keys(PAGE_TITLES).filter(p => p !== '/404').sort());
+    expect(pages).toHaveLength(24);
+    expect(pages.slice().sort()).toEqual([
+      ...Object.keys(PAGE_TITLES).filter(p => p !== '/404'),
+      ...STATIC_DOCUMENT_PATHS,
+    ].sort());
     const { send } = fixture();
     for (const path of pages) {
       const res = await send(path);
       expect(res.status).toBe(200);
       expect(await res.text()).toBe(path);
       expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toBe('public, max-age=300');
+      expect(res.headers.get('X-Frame-Options')).toBe('DENY');
       if (path !== '/') expect((await send(path.slice(0, -1).toUpperCase())).headers.get('Location')).toBe(path);
     }
   });
@@ -62,12 +71,13 @@ describe('public route contract', () => {
     expect((await send(path + search)).status).toBe(200);
   });
 
-  it.each(['/404', '/404.html', '/unknown', '/pricing/missing/', '/missing.html', '/assets/missing.js'])
+  it.each(['/404', '/404.html', '/unknown', '/pricing/missing/', '/missing.html', '/assets/missing.js', '/methodology/other', widgetPath + 'extra'])
     ('returns a non-indexable standalone 404 for %s', async path => {
       const { send } = fixture();
       const res = await send(path + '?secret=redact', { headers: { 'Sec-Fetch-Mode': 'navigate' } });
       expect(res.status).toBe(404);
       expect(res.headers.get('X-Robots-Tag')).toContain('noindex');
+      expect(res.headers.get('X-Frame-Options')).toBe('DENY');
       expectPrivate(res);
       const body = await res.text();
       expect(body).toContain('<h1>Page not found</h1>');
@@ -96,6 +106,64 @@ describe('public route contract', () => {
     const unavailable = await send('/contact/');
     expect(unavailable.status).toBe(503);
     expectPrivate(unavailable);
+  });
+});
+
+describe('standalone methodology and embed widget', () => {
+  it('publishes /methodology/ with AboutPage JSON-LD and canonical metadata', () => {
+    const source = read('src/embed/methodology.html');
+    expect(source.match(/<h1>/g)).toHaveLength(1);
+    const schema = JSON.parse(source.match(/<script type="application\/ld\+json">([\s\S]*?)<\/script>/)![1]);
+    expect(schema).toMatchObject({
+      '@type': 'AboutPage',
+      url: origin + '/methodology/',
+      name: source.match(/<h1>([^<]*)<\/h1>/)![1],
+    });
+    expect(source).toContain(`rel="canonical" href="${schema.url}"`);
+  });
+
+  it('protects unknown embed/API prefixes and method boundaries', async () => {
+    const { send } = fixture();
+    for (const path of [endpoint + '/extra', '/api/not-here']) {
+      const response = await send(path);
+      expect(response.status).toBe(404);
+      expect(response.headers.get('X-Frame-Options')).toBe('DENY');
+      expect(response.headers.get('X-Robots-Tag')).toContain('noindex');
+    }
+    for (const path of ['/api/pay/checkout', '/api/_site/events', endpoint]) {
+      const response = await send(path);
+      expect(response.status).toBe(405);
+      expect(response.headers.has('access-control-allow-origin')).toBe(path === endpoint);
+    }
+  });
+
+  it('only relaxes framing for the widget; discards incoming headers and pins script, style and API', async () => {
+    const { send, fetch } = fixture();
+    const response = await send(widgetPath + '?input=ignored', { headers: { Cookie: 'fixture=1', Authorization: 'ignored' } });
+    const [request] = fetch.mock.calls[0];
+    expect(request.url).toBe(origin + widgetPath);
+    expect([...request.headers]).toEqual([]);
+    expect(response.headers.has('set-cookie')).toBe(false);
+    expect(response.headers.has('x-frame-options')).toBe(false);
+    expect(response.headers.get('referrer-policy')).toBe('no-referrer');
+    expect(response.headers.get('x-robots-tag')).toContain('noindex');
+    const csp = response.headers.get('content-security-policy')!;
+    expect(csp).toContain('frame-ancestors *; sandbox allow-scripts;');
+    expect(csp).toContain(`connect-src ${origin + endpoint};`);
+    expect(csp).not.toMatch(/unsafe-|allow-same-origin|allow-forms|allow-popups/);
+    const html = await response.text();
+    for (const tag of ['script', 'style']) {
+      const content = html.split(`<${tag}>`)[1].split(`</${tag}>`)[0];
+      expect(csp).toContain(`${tag}-src 'sha256-${createHash('sha256').update(content).digest('base64')}'`);
+    }
+    expect(embedHtml).toContain(`src="${origin + widgetPath}"`);
+    expect(embedHtml).toContain('sandbox="allow-scripts" credentialless');
+    expect(embedHtml).toContain('rel="nofollow noopener noreferrer">bulktechstack.com</a>');
+    expect(await (await send(widgetPath, { method: 'HEAD' })).text()).toBe('');
+    fetch.mockResolvedValueOnce(new Response('Not the widget'));
+    const unavailable = await send(widgetPath);
+    expect(unavailable.status).toBe(503);
+    expect(unavailable.headers.get('x-frame-options')).toBe('DENY');
   });
 });
 

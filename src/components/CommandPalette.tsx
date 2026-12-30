@@ -676,7 +676,7 @@ export function CommandPalette({
               keywords: 'navigate methodology about docs doh confidence spf',
               run: () => {
                 closeAndRestore(false);
-                onNavigate('/about/');
+                onNavigate('/methodology/');
               },
             },
           ]

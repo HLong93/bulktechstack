@@ -1,4 +1,5 @@
 import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -14,9 +15,10 @@ import {
   useState,
 } from 'react';
 import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
-import { normalizeRoutePath } from './normalizeRoutePath';
 import { useFunnel } from './analytics/funnel';
 import { TopBar } from './components/TopBar';
+import { alternates } from './i18n/home';
+import { LanguageMenu, LocaleHint } from './i18n/Language';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
 import { PacketWaterfall } from './components/PacketWaterfall';
@@ -90,6 +92,7 @@ import type {
 } from './engine/types';
 
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
+const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
@@ -329,6 +332,8 @@ export default function App() {
     pageView(route.path);
   }, [route.path]);
 
+  const isHome = route.path === '/' && window.location.pathname === '/';
+
   // Sync document title & meta description on route change
   useEffect(() => {
     const title = PAGE_TITLES[route.path];
@@ -340,15 +345,37 @@ export default function App() {
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[property="og:title"], meta[name="twitter:title"]',
     )) tag.content = title;
+    // SPA navigation must not advertise translations of English-only tools.
+    const translations = document.head.querySelectorAll('link[rel="alternate"][hreflang]');
+    if (!isHome) translations.forEach(tag => tag.remove());
+    else if (!translations.length) {
+      for (const { lang, href } of alternates) {
+        const tag = document.createElement('link');
+        tag.rel = 'alternate';
+        tag.hreflang = lang;
+        tag.href = href;
+        document.head.appendChild(tag);
+      }
+    }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
-    if (route.path === '/404') link?.remove();
-    else {
+    const noindex = document.querySelector('meta[data-route-404]');
+    if (route.path === '/404') {
+      link?.remove();
+      if (!noindex) {
+        const robots = document.createElement('meta');
+        robots.name = 'robots';
+        robots.content = 'noindex';
+        robots.setAttribute('data-route-404', '');
+        document.head.appendChild(robots);
+      }
+    } else {
+      noindex?.remove();
       const canonical = link ?? document.createElement('link');
       canonical.rel = 'canonical';
       canonical.href = canonicalUrl(route.path);
       if (!link) document.head.appendChild(canonical);
     }
-  }, [route.path]);
+  }, [route.path, isHome]);
 
   // Cleanup any in-flight scan or timers on unmount
   useEffect(() => {
@@ -390,6 +417,10 @@ export default function App() {
 
   const funnel = useFunnel(route.path);
   const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
+    if (/^\/(?:methodology|embed\/dns-check|help|for-outbound-sdrs|invoice|es|de|fr|ja|pt)\/?(?:[?#]|$)/.test(rawPath)) {
+      window.location.assign(rawPath);
+      return;
+    }
     const next = normalizeRoutePath(rawPath);
     if (next.path === '/pricing/' && route.path !== next.path) funnel.pricing(source);
     const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
@@ -1422,6 +1453,7 @@ export default function App() {
         Skip to main content
       </a>
 
+      {isHome && <LocaleHint lang="en" />}
       <TopBar
         currentPath={route.path}
         onNavigate={navigate}
@@ -1668,6 +1700,12 @@ export default function App() {
           </Suspense>
         )}
 
+        {route.path === '/vs-builtwith/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <BuiltWithPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
         {compareFocusTab && (
           <Suspense fallback={<RouteFallback />}>
             <CompareArenaPage
@@ -1746,7 +1784,7 @@ export default function App() {
         )}
       </main>
 
-      <Footer onNavigate={navigate} />
+      <Footer onNavigate={navigate}>{isHome && <LanguageMenu lang="en" />}</Footer>
 
       {commandOpen && (
         <Suspense fallback={null}>

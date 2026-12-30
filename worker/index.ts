@@ -1,15 +1,19 @@
 import { googleGateway } from '../analytics/gateway.mjs';
 import { payment } from '../billing/payment.mjs';
-import { normalizeRoutePath } from '../src/normalizeRoutePath';
-import { handleSiteEvent, type EventEnv } from './siteEvents';
+import { endpoint, widgetPath } from '../src/embed/contract';
+import { resolvePublicRoute } from '../src/normalizeRoutePath';
+import { handleDns, type DnsEnv } from './dnsCheck';
 import { countCheckout, handleFunnel } from './funnel';
+import { handleSiteEvent, type EventEnv } from './siteEvents';
+import { serveWidget } from './widget';
+export { DnsCheck } from './dnsCheck';
 
-interface Env extends EventEnv {
+interface Env extends EventEnv, DnsEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
 }
 
 const noStore = { 'Cache-Control': 'private, no-store' };
-const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/favicon.svg', '/clarity-consent.js']);
+const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/clarity-consent.js']);
 const fingerprinted = /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/;
 
 function canShare(request: Request, url: URL, headers: Headers): boolean {
@@ -29,8 +33,13 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
   }
 
   const { pathname } = url;
+  if (pathname === widgetPath.slice(0, -1)) {
+    return new Response(null, {
+      status: 308, headers: { ...noStore, Location: widgetPath + url.search },
+    });
+  }
   const directory = pathname.replace(/\/index\.html$/, '/');
-  const route = normalizeRoutePath(directory);
+  const route = resolvePublicRoute(directory);
   // Only actual build directories have an index.html, not legacy aliases.
   const page = route.path !== '/404' && (directory === pathname || directory === route.path);
   if (page && route.path !== pathname) {
@@ -62,6 +71,7 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
   headers.delete('CDN-Cache-Control');
   if (status === 404) {
     headers.set('X-Robots-Tag', 'noindex, follow');
+    headers.set('X-Frame-Options', 'DENY');
     headers.delete('ETag');
     headers.delete('Last-Modified');
   } else if ((status === 200 || status === 304) && canShare(request, url, asset.headers)) {
@@ -86,6 +96,8 @@ export default {
       });
     }
     if (pathname === '/_funnel') return handleFunnel(request, env);
+    if (pathname === endpoint) return handleDns(request, env);
+    if (pathname === widgetPath) return serveWidget(request, env.ASSETS);
     if (pathname === '/api/_site/events') {
       if (request.method !== 'POST') {
         return new Response(null, { status: 405, headers: { ...noStore, Allow: 'POST' } });
@@ -93,7 +105,7 @@ export default {
       return handleSiteEvent(request, env);
     }
     if (pathname === '/api' || pathname.startsWith('/api/')) {
-      return Response.json({ error: 'NOT_FOUND' }, { status: 404, headers: noStore });
+      return Response.json({ error: 'NOT_FOUND' }, { status: 404, headers: { ...noStore, 'X-Frame-Options': 'DENY', 'X-Robots-Tag': 'noindex' } });
     }
     return serveStatic(request, env, url);
   },

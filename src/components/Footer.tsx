@@ -2,12 +2,13 @@ import React from 'react';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
 export interface FooterProps {
+  children?: React.ReactNode;
   onNavigate: (path: string) => void;
 }
 
 const FOOTER_COLUMNS: ReadonlyArray<{
   heading: string;
-  links: ReadonlyArray<{ label: string; path: string }>;
+  links: ReadonlyArray<{ label: string; path: string; standalone?: boolean }>;
 }> = [
   {
     heading: 'Observatory',
@@ -24,6 +25,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
     links: [
       { label: 'Compare Overview', path: '/compare/' },
       { label: 'BuiltWith Alternative', path: '/builtwith-alternative/' },
+      { label: 'vs BuiltWith', path: '/vs-builtwith/' },
       { label: 'Wappalyzer Alternative', path: '/wappalyzer-alternative/' },
       { label: 'vs RunsOnWhat', path: '/vs-runsonwhat/' },
     ],
@@ -31,7 +33,12 @@ const FOOTER_COLUMNS: ReadonlyArray<{
   {
     heading: 'Resources',
     links: [
-      { label: 'Methodology', path: '/about/' },
+      { label: 'Help Center', path: '/help/', standalone: true },
+      { label: 'For Outbound SDRs', path: '/for-outbound-sdrs/', standalone: true },
+      { label: 'Reimbursement attachment', path: '/invoice/', standalone: true },
+      { label: 'Methodology', path: '/methodology/', standalone: true },
+      { label: 'Embed a DNS check', path: '/methodology/#embed', standalone: true },
+      { label: 'About the scanner', path: '/about/' },
       { label: 'Confidence Rubric', path: '/about/#confidence' },
       { label: 'DNS Blind Spots', path: '/about/#blind-spots' },
       { label: 'Contact & Launch List', path: '/contact/' },
@@ -103,7 +110,7 @@ function ReticleMark() {
   );
 }
 
-export function Footer({ onNavigate }: FooterProps) {
+export function Footer({ onNavigate, children }: FooterProps) {
   const handleLink = (event: React.MouseEvent<HTMLAnchorElement>, path: string) => {
     if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey || event.button !== 0) {
       return;
@@ -122,9 +129,9 @@ export function Footer({ onNavigate }: FooterProps) {
               <span className="bts-brand-name">BulkTechStack</span>
             </a>
             <p className="bts-footer-colophon">
-              Browser-local DNS-over-HTTPS intelligence for RevOps and outbound engineering.{' '}
-              <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live checks with zero backend
-              domain storage.
+              Our browser-based scanner runs <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live
+              checks without uploading your domain list. The optional widget checks one domain via
+              our server.
             </p>
             <div className="bts-footer-badges">
               <span className="bts-badge bts-mono">
@@ -149,7 +156,7 @@ export function Footer({ onNavigate }: FooterProps) {
                 <a
                   key={`${column.heading}-${item.label}`}
                   href={item.path}
-                  onClick={(e) => handleLink(e, item.path)}
+                  onClick={item.standalone ? undefined : (e) => handleLink(e, item.path)}
                 >
                   {item.label}
                 </a>
@@ -167,6 +174,7 @@ export function Footer({ onNavigate }: FooterProps) {
             <a href="/contact/" onClick={(e) => handleLink(e, '/contact/')}>
               hello@bulktechstack.com
             </a>
+            {children}
           </div>
         </div>
       </div>

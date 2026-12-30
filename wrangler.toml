@@ -10,6 +10,18 @@ not_found_handling = "404-page"
 # Apply status and cache policy even on asset hits (including /404 and authenticated requests).
 run_worker_first = true
 
+# One coordinator for the anonymous widget only. No changes to the billing/event DB.
+[[durable_objects.bindings]]
+name = "DNS_CHECK"
+class_name = "DnsCheck"
+
+[[migrations]]
+tag = "dns-check-v1"
+new_sqlite_classes = ["DnsCheck"]
+
+[version_metadata]
+binding = "CF_VERSION_METADATA"
+
 [[d1_databases]]
 binding = "DB"
 database_name = "bulktechstack-events"
