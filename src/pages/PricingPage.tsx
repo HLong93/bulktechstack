@@ -271,10 +271,14 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
             <div>
               <h1 className="bts-page-title">Scan 10 for free. Pay once for larger batches.</h1>
               <p className="bts-page-lead">
-                Both options include all {TOTAL_CHECK_COUNT} DNS checks and CSV export. Your file stays in your browser.{' '}
-                <a href="/api/pay/account" style={{color:"inherit",textDecoration:"underline"}}>Restore purchases with Google</a>
+                Both options include all <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS
+                checks and lossless CSV export. Uploaded files stay in browser memory.
               </p>
             </div>
+
+            <a href="/api/pay/account" className="bts-btn bts-btn-secondary bts-btn-sm pricing-restore-link">
+              Restore purchases with Google
+            </a>
           </div>
         </div>
       </section>
@@ -282,34 +286,114 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
       <section className="bts-section pricing-options">
         <div className="bts-container-wide">
           <div className="pricing-ledger">
-            <article className="pricing-live-plate pack-card" aria-label="CSV Pack">
-              <div className="pricing-band-label is-live">ONE-TIME PURCHASE · NO SUBSCRIPTION</div>
-              <div className="pricing-tier-col">
-                <div ref={offer} className="pack-offer">
-                  <h2 className="bts-display">CSV Pack</h2>
-                  <div className="pricing-price">$29 <small>USD once, before tax</small></div>
-                  <strong>5 batches · up to 250 unique domains each</strong>
-                  <span>No auto-renewal. Unused credits never expire.</span>
-                  {available ? (
-                    <button ref={action} type="button" className="bts-btn bts-btn-primary pack-buy"
-                      disabled={pending} onClick={buyPack}>
-                      {billing.opening ? 'Opening checkout…' : billing.returning ? 'Checking payment…' :
-                        billing.credits ? 'Buy 5 more batches · $29 once' : 'Buy CSV Pack · $29 once'}
-                    </button>
-                  ) : (
-                    <p role="status">{billing.phase === 'loading' ? 'Checking checkout availability…' :
-                      'Checkout is temporarily unavailable. Free scans still work.'}</p>
-                  )}
-                  <span>Sign in with Google before paying via Waffo. Use the same account to restore credits.</span>
-                </div>
-                <p className="pack-expense"><strong>Expensing this for work?</strong> Save your Waffo receipt for reimbursement. If you need a tax invoice, <a href="/contact/" onClick={e => go(e, '/contact/')}>ask us before buying</a>.</p>
-              </div>
-            </article>
-
-            <article className="pricing-live-plate" aria-label="Free Observatory tier">
+            <article id="csv-pack" className="pricing-live-plate pack-card" aria-label="CSV Pack">
               <div>
                 <div className="pricing-band-label is-live">
-                  <span>LIVE NOW</span>
+                  <span>One-time pack · No subscription</span>
+                  <span className="bts-num">5 × 250 unique hosts</span>
+                </div>
+
+                <div className="pricing-tier-col pack-body">
+                  <div ref={offer} className="pack-offer">
+                    <div className="pack-head">
+                      <div>
+                        <h2 className="bts-display">CSV Pack</h2>
+                        <p className="pack-lead">
+                          Prepaid enrichment credits for event exports, QBR lists, and territory sweeps.
+                        </p>
+                      </div>
+                    </div>
+
+                    <div className="pack-price-row">
+                      <div className="pricing-price bts-num">$29</div>
+                      <div className="pack-price-meta">
+                        <span className="bts-mono">USD once, before tax</span>
+                        <span>No auto-renewal. Unused credits never expire.</span>
+                      </div>
+                    </div>
+
+                    <dl className="pack-specs" aria-label="CSV Pack specifications">
+                      <div>
+                        <dt>Credits</dt>
+                        <dd className="bts-mono bts-num">5 batches</dd>
+                      </div>
+                      <div>
+                        <dt>Per batch</dt>
+                        <dd className="bts-mono bts-num">250 hosts</dd>
+                      </div>
+                      <div>
+                        <dt>Expiry</dt>
+                        <dd className="bts-mono">Never</dd>
+                      </div>
+                    </dl>
+
+                    {available ? (
+                      <button
+                        ref={action}
+                        type="button"
+                        className="bts-btn bts-btn-primary pack-buy"
+                        disabled={pending}
+                        onClick={buyPack}
+                      >
+                        {billing.opening
+                          ? 'Opening checkout…'
+                          : billing.returning
+                            ? 'Checking payment…'
+                            : billing.credits
+                              ? 'Buy 5 more batches · $29 once'
+                              : 'Buy CSV Pack · $29 once'}
+                      </button>
+                    ) : (
+                      <p role="status" className="pack-unavailable">
+                        {billing.phase === 'loading'
+                          ? 'Checking checkout availability…'
+                          : 'Checkout is temporarily unavailable. Free scans still work.'}
+                      </p>
+                    )}
+
+                    <p className="pack-trust">
+                      <ShieldCheck size={14} aria-hidden="true" />
+                      <span>
+                        Sign in with Google before paying via Waffo. Use the same account to restore
+                        credits.
+                      </span>
+                    </p>
+                  </div>
+
+                  <ul className="pricing-features">
+                    {[
+                      `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
+                      'Duplicate-host lookup dedupe with Account ID rejoin',
+                      'Runs locally via browser DoH — zero server storage',
+                      'Stopped or failed batches use zero credits',
+                    ].map((line) => (
+                      <li key={line}>
+                        <Check
+                          size={14}
+                          style={{ color: 'var(--bts-signal-bright)', flexShrink: 0, marginTop: '3px' }}
+                          aria-hidden="true"
+                        />
+                        <span>{line}</span>
+                      </li>
+                    ))}
+                  </ul>
+                </div>
+              </div>
+
+              <p className="pack-expense">
+                <strong>Expensing this for work?</strong> Save your Waffo receipt for reimbursement.
+                If you need a tax invoice,{' '}
+                <a href="/contact/" onClick={(e) => go(e, '/contact/')}>
+                  ask us before buying
+                </a>
+                .
+              </p>
+            </article>
+
+            <article className="pricing-live-plate pricing-free-plate" aria-label="Free Observatory tier">
+              <div>
+                <div className="pricing-band-label">
+                  <span>Live now</span>
                   <span>Browser-local DoH</span>
                 </div>
 
@@ -321,7 +405,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     >
                       Free Observatory
                     </h2>
-                    <p style={{ margin: '6px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
+                    <p style={{ margin: '6px 0 0', fontSize: '0.84rem', color: 'var(--bts-ink-muted)' }}>
                       Full live scanner, topology graph, forensic inspector, and CSV studio.
                     </p>
                   </div>
@@ -353,11 +437,11 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 </div>
               </div>
 
-              <div style={{ padding: '0 18px 18px' }}>
+              <div className="pricing-free-foot">
                 <a
                   href="/"
                   onClick={(e) => go(e, '/')}
-                  className="bts-btn bts-btn-primary"
+                  className="bts-btn bts-btn-secondary"
                   style={{ width: '100%' }}
                 >
                   Open Free Observatory
@@ -367,7 +451,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
 
             <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
               <div className="pricing-band-label">
-                <span>PLANNED SUBSCRIPTIONS · NOT FOR SALE</span>
+                <span>Planned subscriptions · Not for sale</span>
                 <div className="bts-segmented" role="tablist" aria-label="Planned subscription billing interval" onKeyDown={handleCycleKeyDown}>
                   {(['monthly', 'yearly'] as const).map(interval => (
                     <button key={interval} ref={interval === 'monthly' ? monthlyRef : yearlyRef} type="button"
@@ -458,7 +542,11 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     Pro and Agency are planned
                   </span>
                   <span style={{ fontSize: '0.78rem', color: 'var(--bts-ink-muted)' }}>
-                    Receive a single notification when subscriptions open.
+                    Receive a single notification when subscriptions open, or{' '}
+                    <a href="/compare/#roi" onClick={(e) => go(e, '/compare/#roi')}>
+                      compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
+                    </a>
+                    .
                   </span>
                 </div>
                 <a
@@ -473,13 +561,6 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
           </div>
         </div>
       </section>
-
-      <div className="bts-container-wide">
-        <div className="pricing-notice">
-          <ShieldCheck size={16} aria-hidden="true" />
-          <a href="/compare/#roi" onClick={e => go(e, '/compare/#roi')}>Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat</a>
-        </div>
-      </div>
 
       {/* Hairline Comparison Matrix */}
       <section className="bts-section bts-section-rule">

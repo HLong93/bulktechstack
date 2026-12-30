@@ -328,9 +328,18 @@ export function InputDock({
         onChange={(e) => handleFiles(e.target.files)}
       />
 
-      <button type="button" className="bts-btn bts-btn-primary pack-sample" data-shipsite-sample=""
-        disabled={busy} onClick={onSample}>
-        <FileSpreadsheet size={16} aria-hidden="true" /> Try 5-Domain Sample
+      <button
+        type="button"
+        className="bts-btn bts-btn-signal pack-sample"
+        data-shipsite-sample=""
+        disabled={busy}
+        onClick={onSample}
+      >
+        <span className="pack-sample-label">
+          <FileSpreadsheet size={14} aria-hidden="true" />
+          <span>Try 5-Domain Sample</span>
+        </span>
+        <span className="bts-mono pack-sample-meta">Instant</span>
       </button>
 
       {/* Quick Single-Domain Probe Bar */}
@@ -519,8 +528,22 @@ export function InputDock({
 
       {showPack && (
         <div className="pack-limit" ref={offer}>
-          <span>Scan {FREE_BATCH_LIMIT} at a time for free, or run 5 batches of up to {PACK_ROWS} unique domains each.</span>
-          <button ref={action} type="button" className="bts-btn bts-btn-secondary" onClick={onViewPack}>
+          <div className="pack-limit-head">
+            <span className="bts-mono">Territory batch limit</span>
+            <span className="bts-mono bts-num">
+              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free slice
+            </span>
+          </div>
+          <p className="pack-limit-copy">
+            Scan {FREE_BATCH_LIMIT} at a time for free, or run 5 batches of up to {PACK_ROWS} unique
+            domains each.
+          </p>
+          <button
+            ref={action}
+            type="button"
+            className="bts-btn bts-btn-signal pack-limit-cta"
+            onClick={onViewPack}
+          >
             View CSV Pack · $29 once
           </button>
         </div>
