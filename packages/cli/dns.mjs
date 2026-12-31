@@ -53,6 +53,12 @@ async function query(domain, field, request) {
   }
 }
 
+// Policy previews need only TXT, including service labels such as _spf.
+export function queryPolicy(domain, field, request = fetch) {
+  if (field !== 'spf' && field !== 'dmarc') throw new Error('Expected a policy field.')
+  return query(domain, field, request)
+}
+
 export async function inspect(input, request = fetch) {
   const domain = normalize(input)
   const results = await Promise.all(Object.keys(questions).map(field => query(domain, field, request)))

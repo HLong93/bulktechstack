@@ -18,7 +18,14 @@ function nsKey(r: Inspection) {
   return [...new Set(r.ns.map(name => name.toLowerCase().replace(/\.$/, '')))].sort().join('\n');
 }
 
-export function rows(view: View, results: Inspection[]): string[][] {
+export function sampleRows(view: View): string[][] {
+  if (view === 'spf') return [['example.org', '3/10', '1', 'Below limit'], ['example.net', '10/10', '2', 'At limit']];
+  if (view === 'dmarc') return [['example.org', 'p=none', 'mailto:reports@example.org', 'Monitor'], ['example.net', 'p=reject', 'Not listed', 'Enforcement requested']];
+  if (view === 'agency') return rows(view, [{ ...example, mail: ['Google Workspace'], dns: ['Cloudflare'] }, sample[1]]);
+  return rows(view, sample);
+}
+
+export function rows(view: Exclude<View, 'spf' | 'dmarc'>, results: Inspection[]): string[][] {
   const groups = new Map<string, Inspection[]>();
   if (view === 'ns') {
     for (const result of results) {
@@ -35,6 +42,13 @@ export function rows(view: View, results: Inspection[]): string[][] {
       if (failed(r, key)) return unavailable;
       if (status === 'nxdomain') return '—';
       return r[key].join('\n') || empty;
+    }
+    if (view === 'agency') {
+      function hint(key: 'mx' | 'ns' | 'cname', providers: string[]) {
+        if (status === 'error' || r.errors.some(error => error.startsWith(`${key}:`))) return unavailable;
+        return providers.join(', ') || 'Unknown';
+      }
+      return [[domain, hint('mx', r.mail), hint('ns', r.dns), hint('cname', r.cdn), label]];
     }
     if (view === 'all') return [[domain, field('mx'), field('ns'), field('spf'), field('dmarc'), label]];
     if (view === 'policy') {
