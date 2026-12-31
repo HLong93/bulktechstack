@@ -1,3 +1,4 @@
+import { ToolDirectory } from './components/ToolDirectory';
 import type { CanonicalPath } from './pageMeta';
 import { RunsOnWhatRejoinExample } from './components/RunsOnWhatRejoinExample';
 import BuiltWithPage from './pages/BuiltWithPage';
@@ -67,6 +68,7 @@ export function StaticPage({ path }: { path: Exclude<CanonicalPath, '/404'> }) {
   return (
     <main id="main-content">
       {content(path)}
+      <ToolDirectory path={path} />
       <nav className="bts-container bts-section" aria-label="Explore BulkTechStack">
         <a href="/">Observatory</a> · <a href="/csv-tech-stack-checker/">CSV Studio</a> ·{' '}
         <a href="/vs-builtwith/">BulkTechStack vs BuiltWith</a> · <a href="/pricing/">Pricing</a> ·{' '}

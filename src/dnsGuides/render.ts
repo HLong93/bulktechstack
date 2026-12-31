@@ -1,4 +1,4 @@
-import { providers, type Provider } from './routes';
+import { installGuides, providers, type Provider } from './routes';
 
 const guides = {
   'google-workspace': {
@@ -59,5 +59,5 @@ export function renderGuide(key: Provider, script: string) {
 <h2>How to read a match</h2><p>${detail}</p><h2>What can mislead you?</h2><p>${caution}</p>
 <a href="${source}">${providers[key]} documentation</a> · Checked 1 January 2027
 <h2>Check a domain list separately</h2><p>CSV Studio accepts up to 10 unique domains per free batch. The $29 one-time pack covers five batches of up to 250 unique domains each. Pasted records stay here.</p><a class="cta" href="/csv-tech-stack-checker/">Open CSV Studio</a></main>
-<footer>${guideLinks}</footer><script>${script}</script></body></html>`;
+<footer>${guideLinks}<p>Installation guides: ${Object.entries(installGuides).map(([name, url]) => `<a href="${url}">${name}</a>`).join(' · ')}</p></footer><script>${script}</script></body></html>`;
 }

@@ -26,6 +26,7 @@ import {
   IntelligenceWorkbench,
   type ActiveSnapshotDiffState,
 } from './components/IntelligenceWorkbench';
+import { ToolDirectory } from './components/ToolDirectory';
 import { Footer } from './components/Footer';
 import { EmailReportCard } from './components/EmailReportCard';
 import {
@@ -2031,6 +2032,7 @@ export default function App() {
             </div>
           </section>
         )}
+        <ToolDirectory path={route.path} />
       </main>
 
       <Footer onNavigate={navigate}>{isHome && <LanguageMenu lang="en" />}</Footer>

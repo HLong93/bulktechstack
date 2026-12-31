@@ -1,19 +1,31 @@
 # BulkTechStack
 
-> BulkTechStack checks public DNS records for domains you supply. A signal can suggest how mail is routed or which services a domain authorizes. It is not a complete software inventory, proof of a purchase or a measure of current usage.
+> BulkTechStack checks public DNS records for domains supplied by the user. An MX record identifies a mail route. An SPF entry can authorize a sender. Neither proves a paid subscription, active use or a complete software inventory.
 
-## Check a list
+## Check a domain or CSV
 
-- [DNS Observatory](https://bulktechstack.com/): Inspect public DNS records and the evidence behind a match.
-- [DNS Stack Decoder](https://bulktechstack.com/dns-stack-decoder/): Decode one domain's SPF, DMARC, MX and TXT records with raw evidence and Markdown/JSON export.
-- [CSV tech stack checker](https://bulktechstack.com/csv-tech-stack-checker/): Check unique domains and rejoin results to the original account rows. CSV parsing runs in the browser; domain queries go to external DNS resolvers.
-- [Pricing](https://bulktechstack.com/pricing/): Check up to 10 unique domains per batch for free. The $29 CSV Pack is a one-time purchase for five batches of up to 250 unique domains each. Pro and Agency are planned, not available for checkout.
+- [DNS Observatory](https://bulktechstack.com/): Review a domain's public signals and the records behind each match.
+- [DNS Stack Decoder](https://bulktechstack.com/dns-stack-decoder/): Inspect MX, TXT, SPF and DMARC evidence for one domain and export Markdown or JSON.
+- [CSV Studio](https://bulktechstack.com/csv-tech-stack-checker/): Deduplicate domains before lookup and rejoin results to the original rows. Ten rows containing only two distinct domains count as two unique domains.
+- [Methodology](https://bulktechstack.com/methodology/): Use the underlying record and confidence level when describing a signal. Results can change as DNS records change.
+- [Help center](https://bulktechstack.com/help/): Troubleshoot CSV input, DNS results and billing.
 
-## Interpret results
+## Check provider records
 
-- [Methodology](https://bulktechstack.com/methodology/): Understand record types, confidence, limitations, and the embeddable DNS check widget.
-- [BulkTechStack vs BuiltWith](https://bulktechstack.com/vs-builtwith/): Compare DNS enrichment of an existing list with website technology research and discovery.
-- [For Outbound SDRs](https://bulktechstack.com/for-outbound-sdrs/): Account list qualification workflows using public DNS vendor signals.
-- [Help Center](https://bulktechstack.com/help/): Answers on DNS resolution, CSV deduplication, billing, and privacy.
-- [Privacy](https://bulktechstack.com/privacy/): Review data handling before using an authorized list. Do not publish customer rows, exports or account information.
-- [Support](https://bulktechstack.com/contact/): Ask about a signal or a CSV workflow.
+- [Google Workspace](https://bulktechstack.com/dns/google-workspace/): Check current and legacy Google mail routes in MX records.
+- [Microsoft 365](https://bulktechstack.com/dns/microsoft-365/): Identify Exchange Online Protection MX targets.
+- [Cloudflare](https://bulktechstack.com/dns/cloudflare/): Check authoritative nameservers. A match alone does not establish proxy use.
+- [Amazon Route 53](https://bulktechstack.com/dns/route-53/): Check NS records for AWS DNS delegation, not web hosting.
+- [DigitalOcean](https://bulktechstack.com/dns/digitalocean/): Identify DigitalOcean nameservers without inferring where the site runs.
+
+## Other workflows
+
+- [Installation guides](https://bulktechstack.com/): Chrome DNS Inspector sends the active tab's hostname to Google Public DNS only after you select Check DNS. The Node.js 22+ CLI queries Google Public DNS for up to 250 unique names per run and writes CSV or JSON.
+- [BulkTechStack vs BuiltWith](https://bulktechstack.com/vs-builtwith/): Compare DNS enrichment of a known list with website technology discovery.
+- [For outbound SDRs](https://bulktechstack.com/for-outbound-sdrs/): Segment prospect domains using DNS evidence.
+- [Support](https://bulktechstack.com/contact/): Ask about a signal without sharing private rows or exports.
+
+## Cost and data handling
+
+- [Pricing](https://bulktechstack.com/pricing/): Free batches allow up to 10 unique domains each. The $29 CSV Pack is a one-time purchase for five batches of up to 250 unique domains each, not one batch of 1,250. Google sign-in is required before payment.
+- [Privacy](https://bulktechstack.com/privacy/): Observatory and CSV Studio parse lists locally. The browser sends queried domains to external DNS resolvers, not the original CSV. Lookups require a network connection. The embedded checker follows a different path: BulkTechStack receives the submitted domain and queries Cloudflare for NS and MX records.
