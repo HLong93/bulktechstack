@@ -10,6 +10,7 @@ const guide = '/vs-builtwith/';
 // Independent of the app allowlist: removing both a route and its sitemap entry must fail.
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
   '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
   '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',

@@ -1,3 +1,4 @@
+import { paths as dnsPaths } from './dnsGuides/routes';
 import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 
 // /vs-builtwith/ and /methodology/ used to be aliases. Both now have canonical documents.
@@ -14,6 +15,7 @@ const aliases = new Map<string, CanonicalPath>([
 
 // Standalone static HTML routes built outside the main SPA shell.
 export const STATIC_DOCUMENT_PATHS = new Set<string>([
+  ...dnsPaths,
   '/help/',
   '/for-outbound-sdrs/',
   '/invoice/',

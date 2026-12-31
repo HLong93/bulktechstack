@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react';
 import { buildSync } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { faq, heading, intro, schema } from './src/decoderContent';
+import { guideLinks, renderGuide } from './src/dnsGuides/render';
+import { providers, type Provider } from './src/dnsGuides/routes';
 import { embedHtml, widgetPath } from './src/embed/contract';
 import { homePaths, missingTranslation } from './src/i18n/home';
 import { renderPage } from './src/i18n/render';
@@ -107,6 +109,9 @@ function staticRoutes(): Plugin {
 
 // These documents deliberately never import the React, analytics or account shell.
 function standalonePages(): Plugin {
+  function guideScript() {
+    return buildSync({ entryPoints: ['src/dnsGuides/client.ts'], bundle: true, minify: true, write: false, format: 'iife' }).outputFiles[0].text;
+  }
   function render(widget: boolean) {
     const script = buildSync({
       entryPoints: [widget ? 'src/embed/widget.ts' : 'src/embed/copy.ts'],
@@ -124,12 +129,22 @@ function standalonePages(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0];
+        const key = /^\/dns\/([a-z0-9-]+)\/$/.exec(path ?? '')?.[1];
+        if (key && Object.hasOwn(providers, key)) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.end(stampVersion(renderGuide(key as Provider, guideScript())));
+          return;
+        }
         if (path !== '/methodology/' && path !== widgetPath) return next();
         res.setHeader('Content-Type', 'text/html; charset=utf-8');
         res.end(render(path === widgetPath));
       });
     },
     generateBundle() {
+      const script = guideScript();
+      for (const key of Object.keys(providers) as Provider[]) {
+        this.emitFile({ type: 'asset', fileName: `dns/${key}/index.html`, source: stampVersion(renderGuide(key, script)) });
+      }
       this.emitFile({ type: 'asset', fileName: 'methodology/index.html', source: render(false) });
       this.emitFile({ type: 'asset', fileName: widgetPath.slice(1) + 'index.html', source: render(true) });
     },
@@ -181,6 +196,7 @@ function routeMetadata(): Plugin {
             html = html.replace(root, () => `<div id="root"><main class="decoder">
               <h1 class="bts-page-title">${escape(heading)}</h1><p>${escape(intro)}</p>
               <p>Enable JavaScript for live DNS queries and saved examples. <a href="/about/">Read the methodology</a></p>
+              <nav aria-label="Provider checks">${guideLinks}</nav>
               <h2>DNS stack decoder FAQ</h2>
               ${faq.map(([q, a]) => `<h3>${escape(q)}</h3><p>${escape(a)}</p>`).join('\n')}
               <script type="application/ld+json">${schema}</script></main></div>`);
