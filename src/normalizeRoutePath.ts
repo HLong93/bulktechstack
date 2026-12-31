@@ -1,3 +1,4 @@
+import { bulkPages } from './bulkGuides/routes';
 import { paths as dnsPaths } from './dnsGuides/routes';
 import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 
@@ -16,6 +17,7 @@ const aliases = new Map<string, CanonicalPath>([
 // Standalone static HTML routes built outside the main SPA shell.
 export const STATIC_DOCUMENT_PATHS = new Set<string>([
   ...dnsPaths,
+  ...Object.values(bulkPages).map(page => page.path),
   '/help/',
   '/for-outbound-sdrs/',
   '/invoice/',

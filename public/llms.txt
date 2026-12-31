@@ -5,6 +5,10 @@
 ## Check a domain or CSV
 
 - [DNS Observatory](https://bulktechstack.com/): Review a domain's public signals and the records behind each match.
+- [Bulk MX Lookup](https://bulktechstack.com/bulk-mx-lookup/): Compare mail priorities, tied exchanges and Null MX across up to 10 hosts.
+- [Bulk SPF and DMARC Checker](https://bulktechstack.com/bulk-spf-dmarc-checker/): Compare exact-host policies without inferring inheritance or deliverability.
+- [Bulk Nameserver Lookup](https://bulktechstack.com/bulk-nameserver-lookup/): Group identical nameserver sets during a migration.
+- [DNS CLI and Chrome Extension](https://bulktechstack.com/cli-and-extension/): Check 1–250 hosts per file with the free Node.js CLI or inspect one Chrome tab.
 - [DNS Stack Decoder](https://bulktechstack.com/dns-stack-decoder/): Inspect MX, TXT, SPF and DMARC evidence for one domain and export Markdown or JSON.
 - [CSV Studio](https://bulktechstack.com/csv-tech-stack-checker/): Deduplicate domains before lookup and rejoin results to the original rows. Ten rows containing only two distinct domains count as two unique domains.
 - [Methodology](https://bulktechstack.com/methodology/): Use the underlying record and confidence level when describing a signal. Results can change as DNS records change.
