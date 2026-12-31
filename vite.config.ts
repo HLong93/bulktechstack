@@ -161,8 +161,10 @@ function routeMetadata(): Plugin {
           }
           const title = escape(PAGE_TITLES[path]);
           const description = escape(PAGE_DESCRIPTIONS[path]);
-          let html = shell.replace(/<title>[^<]+<\/title>/, () =>
-            '<title>' + title + '</title>\n    <link rel="canonical" href="' + canonicalUrl(path) + '" />');
+          let html = shell
+            .replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '')
+            .replace(/<title>[^<]+<\/title>/, () =>
+              '<title>' + title + '</title>\n    <link rel="canonical" href="' + canonicalUrl(path) + '" />');
           for (const [name, value] of Object.entries({
             description, 'og:title': title, 'og:description': description,
             'twitter:title': title, 'twitter:description': description,

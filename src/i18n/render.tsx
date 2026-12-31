@@ -38,6 +38,9 @@ export function renderPage(shell: string, requestPath: string): string {
   const url = canonicalUrl(lang ? homePaths[lang] : path);
   const head = [`<title>${title}</title>`, `<link rel="canonical" href="${url}" />`];
   let html = shell;
+  if (requestPath !== '/') {
+    html = html.replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '');
+  }
   if (lang || requestPath === '/') {
     for (const link of alternates) {
       head.push(`<link rel="alternate" hreflang="${link.lang}" href="${link.href}" />`);
