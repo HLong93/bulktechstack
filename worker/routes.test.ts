@@ -175,6 +175,52 @@ describe('standalone methodology and embed widget', () => {
   });
 });
 
+describe('/llms.txt response headers', () => {
+  const headers = { 'Content-Type': 'text/plain', ETag: '"llms"', 'Last-Modified': 'Thu, 31 Dec 2026 12:00:00 GMT' };
+  const bytes = new TextEncoder().encode('BulkTechStack — CSV\r\n');
+
+  it.each(['GET', 'HEAD'])('declares UTF-8 for %s without changing bytes, validators or caching', async method => {
+    const { send } = fixture(() => new Response(bytes, { headers }));
+    for (const path of ['/llms.txt', '/llms.txt?source=test']) {
+      const res = await send(path, { method });
+      expect(res.status).toBe(200);
+      expect(res.headers.get('Content-Type')).toBe('text/plain; charset=utf-8');
+      expect(res.headers.get('ETag')).toBe(headers.ETag);
+      expect(res.headers.get('Last-Modified')).toBe(headers['Last-Modified']);
+      if (method === 'HEAD') expect(res.body).toBeNull();
+      else expect(new Uint8Array(await res.arrayBuffer())).toEqual(bytes);
+      if (path === '/llms.txt') {
+        expect(res.headers.get('Cache-Control')).toBe('public, max-age=0, must-revalidate');
+        expect(res.headers.get('Cloudflare-CDN-Cache-Control')).toBe('public, max-age=300');
+      } else expectPrivate(res);
+    }
+  });
+
+  it.each([304, 404])('preserves the original type and validator policy on %i', async status => {
+    const { send } = fixture(() => new Response(null, { status, headers }));
+    const res = await send('/llms.txt');
+    expect(res.status).toBe(status);
+    expect(res.headers.get('Content-Type')).toBe('text/plain');
+    expect(res.headers.get('ETag')).toBe(status === 304 ? headers.ETag : null);
+    if (status === 404) expectPrivate(res);
+  });
+
+  it.each(['/robots.txt', '/other/llms.txt', '/LLMS.txt'])('leaves %s untouched', async path => {
+    const { send } = fixture(() => new Response(bytes, { headers }));
+    expect((await send(path)).headers.get('Content-Type')).toBe('text/plain');
+  });
+
+  it.each(['POST', 'OPTIONS'])('rejects %s before fetching assets', async method => {
+    const { send, fetch } = fixture();
+    const res = await send('/llms.txt', { method });
+    expect(res.status).toBe(405);
+    expect(res.headers.get('Allow')).toBe('GET, HEAD');
+    expect(res.headers.has('Content-Type')).toBe(false);
+    expectPrivate(res);
+    expect(fetch).not.toHaveBeenCalled();
+  });
+});
+
 describe('cache isolation', () => {
   it('only gives immutable caching to successful versioned assets, never misses or private responses', async () => {
     const path = '/assets/index-Ab12_x-Y.js';
