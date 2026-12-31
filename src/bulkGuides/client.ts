@@ -1,5 +1,6 @@
-import { inspect, normalize, type Inspection } from '../../packages/cli/dns.mjs';
-import { rows, sample } from './rows';
+import { inspect, normalize, queryPolicy, type Inspection } from '../../packages/cli/dns.mjs';
+import { dmarcRow, spfRow } from './audit';
+import { rows, sample, sampleRows } from './rows';
 import type { View } from './routes';
 
 export function mount() {
@@ -19,10 +20,10 @@ export function mount() {
     submit.disabled = false;
     output.textContent = '';
   }
-  function show(results: Inspection[], caption: string) {
+  function show(results: string[][], caption: string) {
     table.caption!.textContent = caption;
     body.replaceChildren();
-    for (const cells of rows(view, results)) {
+    for (const cells of results) {
       const row = body.insertRow();
       for (const cell of cells) row.insertCell().textContent = cell;
     }
@@ -32,7 +33,7 @@ export function mount() {
   form.querySelector('button[type=button]')!.addEventListener('click', () => {
     clear();
     input.value = sample.map(r => r.domain).join('\n');
-    show(sample, 'Sample results · illustrative only');
+    show(sampleRows(view), 'Sample results · illustrative only');
     output.textContent = 'Sample loaded locally. No requests sent.';
   });
   form.addEventListener('submit', async event => {
@@ -54,15 +55,23 @@ export function mount() {
     }
     submit.disabled = true;
     const results: Inspection[] = [];
+    const policies: string[][] = [];
     try {
       for (const host of hosts) {
-        output.textContent = `Checking ${results.length + 1} of ${hosts.size}`;
-        const result = await inspect(host);
+        output.textContent = `Checking ${results.length + policies.length + 1} of ${hosts.size}`;
+        let display: string[][];
+        if (view === 'spf' || view === 'dmarc') {
+          policies.push(view === 'spf' ? await spfRow(host, () => revision === current)
+            : dmarcRow(host, await queryPolicy(host, 'dmarc')));
+          display = policies;
+        } else {
+          results.push(await inspect(host));
+          display = rows(view, results);
+        }
         if (revision !== current) return;
-        results.push(result);
-        show(results, 'DNS results');
+        show(display, 'DNS results');
       }
-      output.textContent = `Checked ${results.length} of ${hosts.size}.`;
+      output.textContent = `Checked ${hosts.size} of ${hosts.size}.`;
     } catch {
       if (revision === current) output.textContent = 'Check interrupted. Remaining results unavailable.';
     } finally {

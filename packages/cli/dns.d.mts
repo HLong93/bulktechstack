@@ -11,5 +11,8 @@ export interface Inspection {
   cdn: string[];
   errors: string[];
 }
+export function queryPolicy(domain: string, field: 'spf' | 'dmarc', request?: typeof fetch): Promise<{
+  values: string[]; error?: string; missing?: boolean;
+}>;
 export function normalize(input: string): string;
 export function inspect(input: string, request?: typeof fetch): Promise<Inspection>;

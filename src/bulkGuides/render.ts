@@ -1,5 +1,5 @@
 import { bulkPages, views, type View } from './routes';
-import { rows, sample } from './rows';
+import { sampleRows } from './rows';
 
 const links = (keys: View[]) => keys.map(key => `<a href="${bulkPages[key].path}">${bulkPages[key].title}</a>`).join(' · ');
 export const bulkLinks = links(views);
@@ -16,6 +16,24 @@ const content = {
     action: 'Check SPF and DMARC', headers: ['Domain', 'SPF TXT', 'DMARC TXT', 'Review'],
     detail: 'Compare SPF at each exact hostname with DMARC at _dmarc.&lt;hostname&gt;. Review multiple matching records before changing a sender configuration. This lookup does not evaluate inherited policy, syntax, alignment or deliverability.',
     next: '<a href="/dns-stack-decoder/">Inspect one domain in DNS Stack Decoder</a>',
+  },
+  dmarc: {
+    description: 'Compare DMARC policies and aggregate report destinations for up to 10 domains. See which clients request enforcement and where reports go.',
+    action: 'Check DMARC policies', headers: ['Domain', 'Policy', 'Aggregate reports (rua)', 'Review'],
+    detail: 'This preview reads the exact _dmarc record. It does not check inherited policy, mailbox access, external reporting authorization or message alignment. Unavailable means the lookup failed, not that a policy is missing.',
+    next: links(['spf', 'policy', 'agency']),
+  },
+  spf: {
+    description: 'Trace nested SPF includes across up to 10 domains. Compare include depth with the RFC 7208 limit of 10 DNS-querying terms before adding a sender.',
+    action: 'Trace SPF lookups', headers: ['Domain', 'DNS terms', 'Include depth', 'Budget review'],
+    detail: 'This is a potential lookup budget, not a sender-IP test. The trace stops at the eleventh term. Depth shows the most nested includes reached, not the number of DNS packets. A dash means the trace could not be completed.',
+    next: links(['dmarc', 'policy', 'agency']),
+  },
+  agency: {
+    description: 'Preview email, DNS and CDN provider hints for 10 client domains. Then enrich a Web Agency or RevOps account list and join the CSV back to your CRM.',
+    action: 'Preview client domains', headers: ['Domain', 'Mail hint', 'DNS hint', 'CDN hint', 'Status'],
+    detail: 'Paste domains only, not contact details or CSV rows. MX, NS and CNAME targets can suggest a provider, but they cannot confirm an active subscription, a CMS or a buying decision. Unknown means no provider matched. Retry unavailable results before updating a client record.',
+    next: links(['mx', 'ns', 'dmarc', 'spf']),
   },
   ns: {
     description: 'Compare nameserver sets across up to 10 domains before and after a DNS migration.',
@@ -38,13 +56,30 @@ const workflows = `<div class="workflows"><section><h2>Check a file with Node.js
 <pre>python extensions/chrome-bulktechstack/build.py</pre>
 <ol><li>Open <code>chrome://extensions</code> and enable Developer mode.</li><li>Choose <strong>Load unpacked</strong> and select <code>extensions/chrome-bulktechstack/dist/</code>.</li><li>On a regular web page, open the extension and click <strong>Check DNS</strong>.</li></ol><p>Only the current hostname goes to Google Public DNS, not the full URL.</p></section></div>`;
 
+const notes: Partial<Record<View, string>> = {
+  dmarc: `<h2>Who reviews the reports?</h2>
+<p>Start with <code>p=none</code> rows. The domain asks for monitoring, not filtering. If <code>rua</code> is missing, ask the client how they track legitimate senders. If it lists a former agency, confirm who controls that mailbox before the handoff.</p>
+<p><code>p=quarantine</code> asks receivers to treat failing mail as suspicious. <code>p=reject</code> asks them to refuse it. Receivers make the final decision. Check legitimate mail streams before recommending a stricter policy.</p>`,
+  spf: `<h2>How one include can cost three terms</h2>
+<p>Suppose your record says <code>v=spf1 include:_spf.example.org -all</code> and the provider publishes <code>v=spf1 a mx -all</code>. If neither mechanism matches, the path costs three terms: one include, one a and one mx. Include depth is just one.</p>
+<p>Under <a href="https://www.rfc-editor.org/rfc/rfc7208#section-4.6.4">RFC 7208 §4.6.4</a>, include, a, mx, ptr, exists and a redirect when followed count toward ten. IP literals and all do not. Reaching an eleventh term causes PermError, but an earlier match can stop evaluation. Confirm the sending IP and return-path domain before removing a vendor.</p>
+<p>This preview follows literal include and redirect targets. It does not expand macros, validate all syntax or test void lookups. A low count is not a delivery guarantee.</p>`,
+  agency: `<h2>Return results to the right account</h2>
+<div class="workflows"><section><h3>1. Keep the client ID</h3><p>Export a working copy with a stable ID and a domain column. Keep IDs as text to preserve leading zeros. Two accounts may share a website:</p><pre>account_id,domain\n0017,example.org\n0042,example.org</pre></section>
+<section><h3>2. Enrich a copy</h3><p>Open <a href="/csv-tech-stack-checker/">CSV Studio</a>, import the file and select the domain column. Run the check and export the enriched rows. The browser preview above is separate and does not transfer your list.</p>
+<h3>3. Verify before import</h3><p>Match by account_id, not domain. In this example both IDs should survive. Compare row counts, map hints to new CRM fields and leave verified values untouched. Test one account before importing the rest.</p></section></div>`,
+};
+
 export function renderBulk(view: View, script: string) {
   const { title, path } = bulkPages[view];
   const { description, action, headers, detail, next } = content[view];
   const origin = 'https://bulktechstack.com';
   const crumbs = [['BulkTechStack', '/'], ['DNS Stack Decoder', '/dns-stack-decoder/'], [title, path]];
   const schema = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin + url })) };
-  const fixture = rows(view, sample).map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('');
+  const requests = view === 'spf' ? 'The check requests SPF TXT records for each host and its include and redirect targets.'
+    : view === 'dmarc' ? 'The check requests only _dmarc TXT records. No reports are sent.'
+    : 'Each check requests MX, NS, CNAME, SPF and DMARC records.';
+  const fixture = sampleRows(view).map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>${title} | BulkTechStack</title><meta name="description" content="${description}"><link rel="canonical" href="${origin + path}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script><style>
@@ -58,10 +93,10 @@ button{font:inherit;min-height:44px;padding:8px 14px;background:#171b21;color:wh
 <main id="main"><h1>${title}</h1><p>${description}</p>${view === 'all' ? workflows : ''}
 <form data-view="${view}" hidden><label for="hosts">One public hostname per line</label> · Up to 10 unique domains
 <textarea id="hosts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="privacy" placeholder="example.org&#10;example.net"></textarea>
-<p id="privacy">Only check domains you’re authorized to use. Google Public DNS receives the hostnames and your IP address. Each check requests MX, NS, CNAME, SPF and DMARC records.</p>
+<p id="privacy">Only check domains you’re authorized to use. Google Public DNS receives the hostnames and your IP address. ${requests}</p>
 <button type="submit">${action}</button> <button type="button">Load sample</button><output aria-live="polite"></output></form>
 <noscript>Enable JavaScript to run a browser check. The example below uses local sample data.</noscript>
 <div class="scroll" tabindex="0" role="region" aria-label="DNS results"><table><caption>Sample results · illustrative only</caption><thead><tr>${headers.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${fixture}</tbody></table></div>
-<p>${detail}</p><footer><a href="/csv-tech-stack-checker/">Keep account IDs with your results → CSV Studio</a><br><a href="/pricing/#csv-pack">CSV Pack — $29 once · 5 batches of up to 250 unique domains each</a></footer>
+<p>${detail}</p>${notes[view] ?? ''}<footer><a href="/csv-tech-stack-checker/">Keep account IDs with your results → CSV Studio</a><br><a href="/pricing/#csv-pack">CSV Pack — $29 once · 5 batches of up to 250 unique domains each</a></footer>
 <h2>Related checks</h2>${next}</main><script>${script}</script></body></html>`;
 }
