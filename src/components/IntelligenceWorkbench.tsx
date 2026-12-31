@@ -86,6 +86,8 @@ import {
 } from '../engine/watchlistStore';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
 import { recordExport } from '../analytics/measurement';
+import { useBilling } from '../billing';
+import { FREE_ROWS, PACK_ROWS } from '../credits';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
   copyTextReliable,
@@ -157,6 +159,8 @@ export interface IntelligenceWorkbenchProps {
   ) => void;
   /** Optional custom CSV download handler. */
   onExportCsv?: (filteredRows: BatchRow[]) => void;
+  /** Navigate to the $29 once CSV Pack pricing anchor. */
+  onViewPack?: () => void;
   /** Re-query only timed-out or partial-failure hosts and merge cleanly. */
   onRetryFailed?: (failedHosts: string[]) => void;
   /** Scan the next 10 deferred unique hosts. */
@@ -249,6 +253,7 @@ export function IntelligenceWorkbench({
   onComparePairChange,
   onOpenBrief,
   onExportCsv,
+  onViewPack,
   onRetryFailed,
   onScanNextSlice,
   onLiveRescan,
@@ -275,6 +280,7 @@ export function IntelligenceWorkbench({
   deepSubdomains,
 }: IntelligenceWorkbenchProps) {
   const wbId = useId();
+  const billing = useBilling();
   const isSnapshotMode = Boolean(isSnapshot ?? isSample);
   const isDeepSubdomains = Boolean(deepSubdomains ?? deepSubdomainScan);
 
@@ -1895,15 +1901,26 @@ export function IntelligenceWorkbench({
               denominators).
             </span>
           </div>
-          {onScanNextSlice && (
-            <button
-              type="button"
-              className="bts-btn bts-btn-signal bts-btn-sm"
-              onClick={onScanNextSlice}
-            >
-              Scan Next {Math.min(10, deferredList.length)}
-            </button>
-          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            {onScanNextSlice && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-signal bts-btn-sm"
+                onClick={onScanNextSlice}
+              >
+                Scan Next {Math.min(FREE_ROWS, deferredList.length)}
+              </button>
+            )}
+            {onViewPack && billing.credits === 0 && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                onClick={onViewPack}
+              >
+                Run up to {PACK_ROWS} at once ($29 once)
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -3027,6 +3044,81 @@ export function IntelligenceWorkbench({
           </Suspense>
         )}
       </div>
+
+      {/* Calm, non-pushy Free vs $29 once CSV Pack scale strip shown after results load */}
+      {scannedResults.length > 0 && !isScanning && onViewPack && billing.credits === 0 && (
+        <aside className="wb-pack-strip" aria-label="Scale up to larger CSV exports with CSV Pack">
+          <div className="wb-pack-strip-main">
+            <div className="wb-pack-strip-head">
+              <h3 className="bts-display wb-pack-strip-title">
+                {deferredList.length > 0
+                  ? `Finish all ${sheet.uniqueHosts.length} unique domains without manual slicing`
+                  : isSample
+                    ? 'Ready to enrich a full CRM export without a subscription?'
+                    : 'Enriching a larger territory or event list next?'}
+              </h3>
+              <p className="wb-pack-strip-lead">
+                Batches up to <span className="bts-num">{FREE_ROWS}</span> unique domains stay free
+                with full UTF-8 BOM CSV export. For a <span className="bts-num">{PACK_ROWS}</span>
+                -account list, Free takes <span className="bts-num">25</span> separate slices — CSV
+                Pack runs all <span className="bts-num">{PACK_ROWS}</span> unique domains in one pass.
+              </p>
+            </div>
+
+            <div className="wb-pack-compare" role="list" aria-label="Free tier versus CSV Pack summary">
+              <div className="wb-pack-tier" role="listitem">
+                <div className="wb-pack-tier-head">
+                  <span className="wb-pack-tier-name">Free in browser</span>
+                  <span className="bts-mono bts-num wb-pack-tier-price">$0</span>
+                </div>
+                <div className="wb-pack-tier-facts bts-mono bts-num">
+                  <span>Up to {FREE_ROWS} unique domains / batch</span>
+                  <span>Free BOM CSV export · 25 slices for {PACK_ROWS} hosts</span>
+                </div>
+              </div>
+
+              <div className="wb-pack-tier is-pack" role="listitem">
+                <div className="wb-pack-tier-head">
+                  <span className="wb-pack-tier-name">CSV Pack</span>
+                  <span className="bts-mono bts-num wb-pack-tier-price">$29 once</span>
+                </div>
+                <div className="wb-pack-tier-facts bts-mono bts-num">
+                  <span>5 batches × {PACK_ROWS} unique domains (1,250 total)</span>
+                  <span>No subscription · credits never expire · ~$0.023/host</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="wb-pack-strip-actions">
+            <div className="wb-pack-strip-btns">
+              {filteredRows.length > 0 && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-secondary"
+                  onClick={handleDownloadCsv}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>
+                    Download free CSV ({filteredRows.length}{' '}
+                    {filteredRows.length === 1 ? 'row' : 'rows'})
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="bts-btn bts-btn-signal"
+                onClick={onViewPack}
+              >
+                View CSV Pack · $29 once
+              </button>
+            </div>
+            <p className="wb-pack-strip-meta bts-mono">
+              Same browser-local DoH engine · duplicate CRM rows stay free · stopped or failed batches use 0 credits
+            </p>
+          </div>
+        </aside>
+      )}
     </section>
   );
 }

@@ -15,6 +15,7 @@ import type {
   DomainScanResult,
   GroupedSignal,
   IcpPlaybook,
+  IndustryDemoId,
   ParsedSheet,
   PresetBatch,
   SavedSnapshot,
@@ -33,6 +34,9 @@ export interface CsvStudioPageProps {
   isSnapshot: boolean;
   isSample: boolean;
   activePresetId: PresetBatch['id'] | null;
+  activeIndustryDemoId?: IndustryDemoId | null;
+  onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
+  onJumpToResults?: () => void;
   onFileUpload: (file: File) => void | Promise<void>;
   onClearFile: () => void;
   selectedColumn: string;
@@ -167,6 +171,9 @@ export function CsvStudioPage({
   isSnapshot,
   isSample,
   activePresetId,
+  activeIndustryDemoId = null,
+  onLoadIndustryDemo,
+  onJumpToResults,
   onFileUpload,
   onClearFile,
   selectedColumn,
@@ -238,7 +245,7 @@ export function CsvStudioPage({
   const previewRows = useMemo<DynamicPreviewRow[]>(() => {
     if (hasCustomCsvLoaded && sheet) {
       const firstRowByHost = new Map<string, number>();
-      return sheet.rows.slice(0, 8).map((row) => {
+      return sheet.rows.slice(0, 10).map((row) => {
         let firstSeen: number | null = null;
         if (row.host) {
           if (firstRowByHost.has(row.host)) {
@@ -303,7 +310,9 @@ export function CsvStudioPage({
           <p className="bts-page-lead">
             Preserve every Account ID, custom column, and duplicate row locally while resolving all{' '}
             <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks once per unique
-            host via browser DoH.
+            host. Export up to <span className="bts-num">10</span> unique domains free per batch, or
+            unlock <span className="bts-num">5 × 250</span> unique hosts with the{' '}
+            <span className="bts-num">$29</span> once CSV Pack.
           </p>
         </div>
 
@@ -342,6 +351,10 @@ export function CsvStudioPage({
             selectedColumn={selectedColumn}
             onSelectColumn={onSelectColumn}
             onLoadPreset={onLoadPreset}
+            onLoadIndustryDemo={onLoadIndustryDemo}
+            activeIndustryDemoId={activeIndustryDemoId}
+            onDownloadActiveCsv={() => onExportCsv(activeSheet.rows)}
+            onJumpToResults={onJumpToResults}
             onRunScan={onRunScan}
             onSample={onSample}
             onViewPack={onViewPack}
@@ -387,6 +400,16 @@ export function CsvStudioPage({
                 <span className="bts-badge bts-badge-warn bts-mono">
                   {duplicatePreviewRows} dup saved
                 </span>
+              )}
+              {hasResults && !busy && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-primary bts-btn-sm"
+                  onClick={() => onExportCsv(activeSheet.rows)}
+                >
+                  <Download size={12} aria-hidden="true" />
+                  <span>Export CSV</span>
+                </button>
               )}
             </div>
           </div>
@@ -553,6 +576,7 @@ export function CsvStudioPage({
           onComparePairChange={onComparePairChange}
           onOpenBrief={onOpenBrief}
           onExportCsv={onExportCsv}
+          onViewPack={onViewPack}
           onRetryFailed={onRetryFailed}
           onScanNextSlice={onScanNextSlice}
           onLiveRescan={onLiveRescan}

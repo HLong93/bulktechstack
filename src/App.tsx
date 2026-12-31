@@ -81,6 +81,7 @@ import type {
   DohPacketTrace,
   DomainScanResult,
   IcpPlaybook,
+  IndustryDemoId,
   ParsedSheet,
   PresetBatch,
   SavedSnapshot,
@@ -124,10 +125,13 @@ function getScrollBehavior(): ScrollBehavior {
   return window.matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth';
 }
 
-function scrollToId(elementId: string) {
+function scrollToId(elementId: string, instant = false) {
   const el = document.getElementById(elementId);
   if (el) {
-    el.scrollIntoView({ behavior: getScrollBehavior(), block: 'start' });
+    el.scrollIntoView({
+      behavior: instant ? ('instant' as ScrollBehavior) : getScrollBehavior(),
+      block: 'start',
+    });
   }
 }
 
@@ -250,6 +254,7 @@ export default function App() {
   const [csvRawText, setCsvRawText] = useState<string | null>(null);
   const [selectedColumn, setSelectedColumn] = useState<string>('Domain');
   const [activePresetId, setActivePresetId] = useState<PresetBatch['id'] | null>('ai-giants');
+  const [activeIndustryDemoId, setActiveIndustryDemoId] = useState<IndustryDemoId | null>(null);
 
   const [results, setResults] = useState<Record<string, DomainScanResult>>(() => ({
     ...VERIFIED_SNAPSHOT_RESULTS,
@@ -430,11 +435,13 @@ export default function App() {
     }
     setRoute(next);
 
+    const routeChanged = next.path !== route.path;
     if (next.hash) {
       const targetId = next.hash.slice(1);
-      window.setTimeout(() => scrollToId(targetId), 60);
+      if (routeChanged) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+      window.setTimeout(() => scrollToId(targetId, routeChanged), 60);
     } else {
-      window.scrollTo({ top: 0, behavior: getScrollBehavior() });
+      window.scrollTo({ top: 0, behavior: routeChanged ? ('instant' as ScrollBehavior) : getScrollBehavior() });
     }
   }, [funnel, route.path]);
 
@@ -461,9 +468,14 @@ export default function App() {
     if (isSample && domainsText.trim() === VERIFIED_SNAPSHOT_HOSTS.join('\n')) {
       return VERIFIED_SNAPSHOT_SHEET;
     }
-    if (domainsText.trim()) return parseDomainListText(domainsText, 'manual-list');
+    if (domainsText.trim()) {
+      return parseDomainListText(
+        domainsText,
+        activeIndustryDemoId ? `${activeIndustryDemoId}-demo` : 'manual-list'
+      );
+    }
     return emptySheet();
-  }, [sheet, isSample, domainsText]);
+  }, [sheet, isSample, domainsText, activeIndustryDemoId]);
 
   const scanResultsList = useMemo<DomainScanResult[]>(() => Object.values(results), [results]);
 
@@ -834,6 +846,7 @@ export default function App() {
     setSheet(null);
     setSelectedColumn('Domain');
     setActivePresetId(null);
+    setActiveIndustryDemoId(null);
     setDomainsText(uniqueValid.join('\n'));
     if (uniqueValid.length === 1) {
       setInspectedHost(uniqueValid[0]);
@@ -928,6 +941,7 @@ export default function App() {
       setSheet(null);
       setSelectedColumn('Domain');
       setActivePresetId(null);
+      setActiveIndustryDemoId(null);
       setDomainsText(clean);
       setInspectedHost(clean);
       setInspectedRecordType('ALL');
@@ -953,6 +967,7 @@ export default function App() {
       setSheet(null);
       setSelectedColumn('Domain');
       setActivePresetId(null);
+      setActiveIndustryDemoId(null);
       setDomainsText(cleanHosts.join('\n'));
       setInspectedHost(null);
       navigate('/');
@@ -1071,6 +1086,7 @@ export default function App() {
       setDomainsText(value);
       setError(null);
       setActivePresetId(null);
+      setActiveIndustryDemoId(null);
       if (sheet) {
         setSheet(null);
         setCsvRawText(null);
@@ -1108,6 +1124,7 @@ export default function App() {
     setSheet(parsed);
     setSelectedColumn(parsed.domainColumn);
     setActivePresetId(null);
+    setActiveIndustryDemoId(null);
     setDomainsText(parsed.uniqueHosts.join('\n'));
     setResults({});
     setTraces([]);
@@ -1156,6 +1173,7 @@ export default function App() {
       setError(null);
       setProgress(null);
       setActivePresetId(presetId);
+      setActiveIndustryDemoId(null);
       setInspectedHost(null);
       setActiveSnapshotDiff(null);
 
@@ -1214,6 +1232,7 @@ export default function App() {
     setCsvRawText(null);
     setSelectedColumn('Domain');
     setActivePresetId(null);
+    setActiveIndustryDemoId(null);
     setResults({});
     setTraces([]);
     setSnapshotKind(null);
@@ -1224,6 +1243,51 @@ export default function App() {
     setError(null);
     setNotice(null);
   }, []);
+
+  const handleLoadIndustryDemo = useCallback(
+    async (demoId: IndustryDemoId, preferCsv = false) => {
+      if (busy || checkingCredit.current || payingCredit.current) return;
+      const defaultSample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
+      const hasCustomUserWork =
+        !isSample &&
+        (Boolean(sheet) ||
+          (domainsText.trim().length > 0 && domainsText.trim() !== defaultSample));
+      if (
+        hasCustomUserWork &&
+        !window.confirm('Replace the current batch with this 10-domain industry demo?')
+      ) {
+        return;
+      }
+      funnel.sample();
+      const { getIndustryDemoBatch } = await import('./engine/industryDemos');
+      const demo = getIndustryDemoBatch(demoId);
+      handleReset();
+      setSampleVersion((version) => version + 1);
+      setActiveIndustryDemoId(demo.meta.id);
+      setDomainsText(demo.domainsText);
+      if (preferCsv) {
+        setCsvRawText(demo.csvText);
+        setSheet(demo.csvSheet);
+        setSelectedColumn(demo.csvSheet.domainColumn);
+      } else {
+        setCsvRawText(null);
+        setSheet(null);
+        setSelectedColumn('Domain');
+      }
+      setSnapshotKind('sample');
+      setSnapshotDateLabel(demo.capturedUtc);
+      setResults({ ...demo.results });
+      pendingResultsRef.current = { ...demo.results };
+      setTraces(flattenResultTraces(demo.results));
+      setActivePlaybook(getPlaybookById(demo.meta.playbookId));
+      setViewMode('table');
+      setActiveCategory('all');
+      setNotice(
+        `${demo.meta.label} loaded (${demo.capturedUtc}). Inspect all 10 accounts or export the free CSV below — click Resolve 10 domains for live DoH.`
+      );
+    },
+    [busy, domainsText, funnel, handleReset, isSample, sheet]
+  );
 
   const handleSample = () => {
     if (busy || checkingCredit.current || payingCredit.current) return;
@@ -1320,6 +1384,7 @@ export default function App() {
     setSheet(null);
     setCsvRawText(null);
     setActivePresetId(null);
+    setActiveIndustryDemoId(null);
     setDomainsText(snapshot.hosts.join('\n'));
     setResults({ ...snapshot.results });
     setTraces(flattenResultTraces(snapshot.results));
@@ -1509,8 +1574,12 @@ export default function App() {
                 selectedColumn={selectedColumn}
                 onSelectColumn={handleSelectColumn}
                 onLoadPreset={handleLoadPreset}
+                onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, false)}
+                activeIndustryDemoId={activeIndustryDemoId}
+                onDownloadActiveCsv={() => handleExportCsv()}
+                onJumpToResults={() => scrollToId('workbench')}
                 onSample={handleSample}
-                onViewPack={() => navigate('/pricing/', 'limit')}
+                onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
                 onRunScan={handleRunScan}
                 onStopScan={handleStopScan}
                 onQuickProbe={handleQuickProbe}
@@ -1585,6 +1654,7 @@ export default function App() {
                 onComparePairChange={setComparePair}
                 onOpenBrief={handleOpenBrief}
                 onExportCsv={handleExportCsv}
+                onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
                 onRetryFailed={handleRetryFailed}
                 onScanNextSlice={handleScanNextSlice}
                 onLiveRescan={handleLiveRescan}
@@ -1645,13 +1715,16 @@ export default function App() {
               results={results}
               isSnapshot={isSnapshot}
               activePresetId={activePresetId}
+              activeIndustryDemoId={activeIndustryDemoId}
+              onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, true)}
+              onJumpToResults={() => scrollToId('workbench')}
               onFileUpload={handleFileUpload}
               onClearFile={handleClearFile}
               selectedColumn={selectedColumn}
               onSelectColumn={handleSelectColumn}
               onLoadPreset={handleLoadPreset}
               onSample={handleSample}
-              onViewPack={() => navigate('/pricing/', 'limit')}
+              onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
               onRunScan={handleRunScan}
               onStopScan={handleStopScan}
               onQuickProbe={handleQuickProbe}
@@ -1719,7 +1792,14 @@ export default function App() {
 
         {route.path === '/pricing/' && (
           <Suspense fallback={<RouteFallback />}>
-            <PricingPage onNavigate={navigate} onLoadSampleCsv={handleLoadCrmSampleLive} />
+            <PricingPage
+              onNavigate={navigate}
+              onLoadSampleCsv={handleLoadCrmSampleLive}
+              onLaunchIndustryDemo={(id) => {
+                navigate('/');
+                void handleLoadIndustryDemo(id, false);
+              }}
+            />
           </Suspense>
         )}
 
