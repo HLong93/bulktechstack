@@ -8,7 +8,8 @@ import { unstable_dev } from 'wrangler';
 const origin = 'https://bulktechstack.com';
 const guide = '/vs-builtwith/';
 const bulk = ['/bulk-mx-lookup/', '/bulk-spf-dmarc-checker/', '/bulk-nameserver-lookup/', '/cli-and-extension/',
-  '/bulk-dmarc-checker/', '/bulk-spf-lookup/', '/agency-tech-stack-audit/'];
+  '/bulk-dmarc-checker/', '/bulk-spf-lookup/', '/agency-tech-stack-audit/',
+  '/bulk-dkim-checker/', '/bulk-caa-dnssec-checker/', '/bulk-security-headers-guide/'];
 // Independent of the app allowlist: removing both a route and its sitemap entry must fail.
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',

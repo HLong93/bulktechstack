@@ -1,12 +1,22 @@
 import { inspect, normalize, queryPolicy, type Inspection } from '../../packages/cli/dns.mjs';
 import { dmarcRow, spfRow } from './audit';
 import { rows, sample, sampleRows } from './rows';
+import { caaRow, dkimRows } from './security';
 import type { View } from './routes';
 
 export function mount() {
   const form = document.querySelector<HTMLFormElement>('form[data-view]');
   if (!form) return;
   const view = form.dataset.view as View;
+  const checklist = document.querySelector('fieldset[data-checklist]');
+  if (checklist) {
+    const update = () => {
+      const checks = [...checklist.querySelectorAll<HTMLInputElement>('input[type=checkbox]')];
+      checklist.querySelector('output')!.textContent = `${checks.filter(c => c.checked).length} of ${checks.length} steps reviewed`;
+    };
+    checklist.addEventListener('change', update);
+    update();
+  }
   const input = form.querySelector('textarea')!;
   const submit = form.querySelector<HTMLButtonElement>('button[type=submit]')!;
   const output = form.querySelector('output')!;
@@ -56,11 +66,15 @@ export function mount() {
     submit.disabled = true;
     const results: Inspection[] = [];
     const policies: string[][] = [];
+    let checked = 0;
     try {
       for (const host of hosts) {
-        output.textContent = `Checking ${results.length + policies.length + 1} of ${hosts.size}`;
+        output.textContent = `Checking ${++checked} of ${hosts.size}`;
         let display: string[][];
-        if (view === 'spf' || view === 'dmarc') {
+        if (view === 'dkim' || view === 'caa') {
+          policies.push(...(view === 'dkim' ? await dkimRows(host) : [await caaRow(host)]));
+          display = policies;
+        } else if (view === 'spf' || view === 'dmarc') {
           policies.push(view === 'spf' ? await spfRow(host, () => revision === current)
             : dmarcRow(host, await queryPolicy(host, 'dmarc')));
           display = policies;

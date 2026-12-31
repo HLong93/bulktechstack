@@ -9,6 +9,9 @@
 - [Bulk SPF and DMARC Checker](https://bulktechstack.com/bulk-spf-dmarc-checker/): Compare exact-host policies without inferring inheritance or deliverability.
 - [Bulk DMARC Checker](https://bulktechstack.com/bulk-dmarc-checker/): Compare exact-host policies and aggregate report destinations for up to 10 domains.
 - [Bulk SPF Lookup](https://bulktechstack.com/bulk-spf-lookup/): Trace nested includes and redirects against the RFC 7208 ten-term DNS budget, not a sender-specific verdict.
+- [Bulk DKIM Checker](https://bulktechstack.com/bulk-dkim-checker/): Compare seven common selector TXT records across up to 10 signing domains. Does not verify message signatures.
+- [Bulk CAA and DNSSEC Checker](https://bulktechstack.com/bulk-caa-dnssec-checker/): Inspect exact CAA issuer rules and resolver-authenticated DS and DNSKEY evidence for up to 10 zone apexes.
+- [Bulk HTTP Security Headers Audit Guide](https://bulktechstack.com/bulk-security-headers-guide/): Manually review HTTPS redirects, HSTS and CSP, with a separate 10-domain DNS provider preview.
 - [Agency Tech Stack Audit](https://bulktechstack.com/agency-tech-stack-audit/): Preview provider hints for up to 10 domains and map enriched CSV rows back to CRM account IDs.
 - [Bulk Nameserver Lookup](https://bulktechstack.com/bulk-nameserver-lookup/): Group identical nameserver sets during a migration.
 - [DNS CLI and Chrome Extension](https://bulktechstack.com/cli-and-extension/): Check 1–250 hosts per file with the free Node.js CLI or inspect one Chrome tab.

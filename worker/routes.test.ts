@@ -41,7 +41,7 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(36);
+    expect(pages).toHaveLength(39);
     expect(pages.slice().sort()).toEqual([
       ...Object.keys(PAGE_TITLES).filter(p => p !== '/404'),
       ...STATIC_DOCUMENT_PATHS,
@@ -58,7 +58,8 @@ describe('public route contract', () => {
   });
 
   it.each(['/bulk-mx-lookup', '/bulk-spf-dmarc-checker', '/bulk-nameserver-lookup', '/cli-and-extension',
-    '/bulk-dmarc-checker', '/bulk-spf-lookup', '/agency-tech-stack-audit'])('canonicalizes %s without swallowing unknown children', async path => {
+    '/bulk-dmarc-checker', '/bulk-spf-lookup', '/agency-tech-stack-audit',
+    '/bulk-dkim-checker', '/bulk-caa-dnssec-checker', '/bulk-security-headers-guide'])('canonicalizes %s without swallowing unknown children', async path => {
     const { send } = fixture();
     const response = await send(path + '?source=test');
     expect(response.status).toBe(308);

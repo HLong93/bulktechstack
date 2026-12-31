@@ -21,11 +21,13 @@ function nsKey(r: Inspection) {
 export function sampleRows(view: View): string[][] {
   if (view === 'spf') return [['example.org', '3/10', '1', 'Below limit'], ['example.net', '10/10', '2', 'At limit']];
   if (view === 'dmarc') return [['example.org', 'p=none', 'mailto:reports@example.org', 'Monitor'], ['example.net', 'p=reject', 'Not listed', 'Enforcement requested']];
-  if (view === 'agency') return rows(view, [{ ...example, mail: ['Google Workspace'], dns: ['Cloudflare'] }, sample[1]]);
+  if (view === 'dkim') return [['example.org', 'google', 'rsa', 'Key published'], ['example.org', 'selector1', '—', 'No key found'], ['example.net', 'resend', '—', 'Revoked']];
+  if (view === 'caa') return [['example.org', 'issue ca.example\nissuewild — deny all', '1', '2', 'Enabled · authenticated'], ['example.net', 'No exact CAA', '0', '0', 'No DS observed']];
+  if (view === 'agency' || view === 'headers') return rows(view, [{ ...example, mail: ['Google Workspace'], dns: ['Cloudflare'] }, sample[1]]);
   return rows(view, sample);
 }
 
-export function rows(view: Exclude<View, 'spf' | 'dmarc'>, results: Inspection[]): string[][] {
+export function rows(view: Exclude<View, 'spf' | 'dmarc' | 'dkim' | 'caa'>, results: Inspection[]): string[][] {
   const groups = new Map<string, Inspection[]>();
   if (view === 'ns') {
     for (const result of results) {
@@ -43,7 +45,7 @@ export function rows(view: Exclude<View, 'spf' | 'dmarc'>, results: Inspection[]
       if (status === 'nxdomain') return '—';
       return r[key].join('\n') || empty;
     }
-    if (view === 'agency') {
+    if (view === 'agency' || view === 'headers') {
       function hint(key: 'mx' | 'ns' | 'cname', providers: string[]) {
         if (status === 'error' || r.errors.some(error => error.startsWith(`${key}:`))) return unavailable;
         return providers.join(', ') || 'Unknown';
