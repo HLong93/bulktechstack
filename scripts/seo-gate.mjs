@@ -122,9 +122,11 @@ function checkPage(html, path, pages) {
   assert(!headings.has(key), `H1 also used by ${headings.get(key)}`);
   headings.set(key, path);
   checkSchemas(document, path, h1);
+  const targets = new Set();
   for (const link of document.querySelectorAll('a[href]')) {
     const url = new URL(link.href);
     if (url.hostname === 'bulktechstack.com') {
+      if (!url.search && pages.has(url.pathname)) targets.add(url.pathname);
       assert(url.origin === origin && (pages.has(url.pathname) || allowedNonSitemapLinks.has(url.pathname)), `Unexpected internal link: ${link.href}`);
     }
   }
@@ -132,6 +134,7 @@ function checkPage(html, path, pages) {
   main.querySelectorAll('script,style,nav,aside,footer,noscript,[hidden]').forEach(node => node.remove());
   assert(text(main).replace(/\s/g, '').length >= 160, 'Thin source copy');
   if (path === guide) assert.match(text(main), /\$29 once.*No monthly fee/i);
+  return targets;
 }
 
 async function run(port) {
@@ -158,7 +161,7 @@ async function run(port) {
   const plain = /^text\/plain\b/i;
   const robots = robotsParser(origin + '/robots.txt', await read('/robots.txt', plain));
   assert.deepEqual(robots.getSitemaps(), [origin + '/sitemap.xml']);
-  const llms = await read('/llms.txt', plain);
+  const llms = await read('/llms.txt', /^text\/plain;\s*charset=utf-8$/i);
   assert.match(llms, /^# BulkTechStack\s+>/);
   assert.match(llms, /\$29.*one-time/);
   const links = [...llms.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map(m => m[1]);
@@ -174,10 +177,16 @@ async function run(port) {
   }
   const indexKey = await read('/indexnow-key.txt', plain);
   assert(/^[A-Za-z0-9-]{8,128}$/.test(indexKey.trim()), 'Invalid IndexNow resource');
+  const graph = new Map();
   for (const path of pages) {
-    try { checkPage(await read(path, /^text\/html\b/i), path, pages); }
+    try { graph.set(path, checkPage(await read(path, /^text\/html\b/i), path, pages)); }
     catch (error) { throw new Error(`${path}: ${error.message}`, { cause: error }); }
   }
+  const reachable = new Set(['/']);
+  for (let hop = 0; hop < 2; hop++) {
+    for (const path of [...reachable]) for (const target of graph.get(path)) reachable.add(target);
+  }
+  assert.deepEqual([...pages].filter(path => !reachable.has(path)), [], 'Beyond two static hops from home');
   const miss = `/seo-gate-${randomUUID()}`;
   for (const path of [miss, miss + '/', miss + '/nested', '/vs-builtwith/unknown/', '/404', miss + '.js']) {
     const response = await get(path, 404);
