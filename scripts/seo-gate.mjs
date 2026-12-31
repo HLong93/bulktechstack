@@ -7,9 +7,11 @@ import { unstable_dev } from 'wrangler';
 
 const origin = 'https://bulktechstack.com';
 const guide = '/vs-builtwith/';
+const bulk = ['/bulk-mx-lookup/', '/bulk-spf-dmarc-checker/', '/bulk-nameserver-lookup/', '/cli-and-extension/'];
 // Independent of the app allowlist: removing both a route and its sitemap entry must fail.
 const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
+  ...bulk,
   '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
   '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
@@ -166,7 +168,7 @@ async function run(port) {
   assert.match(llms, /\$29.*one-time/);
   const links = [...llms.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map(m => m[1]);
   for (const url of links) assert(pages.has(new URL(url).pathname) && url === origin + new URL(url).pathname, url);
-  for (const p of ['/', '/csv-tech-stack-checker/', '/pricing/', guide, '/privacy/']) assert(links.includes(origin + p), `Missing llms.txt link: ${p}`);
+  for (const p of ['/', '/csv-tech-stack-checker/', '/pricing/', guide, '/privacy/', ...bulk]) assert(links.includes(origin + p), `Missing llms.txt link: ${p}`);
   for (const bot of bots) {
     for (const p of [...pages, '/llms.txt', '/sitemap.xml']) assert(robots.isAllowed(origin + p, bot), `${bot} blocked: ${p}`);
     for (const p of ['/api/pay/plan', '/exports/', '/?scan=example.com', '/?x=1&csv=test']) {

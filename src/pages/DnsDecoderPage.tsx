@@ -3,6 +3,7 @@ import { CheckCircle2, ChevronDown, Clipboard, FileJson, Globe, Mail, Search, Se
 import { beginScan, recordExport } from '../analytics/measurement';
 import { refreshBilling, useBilling } from '../billing';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
+import { bulkPages } from '../bulkGuides/routes';
 import { providers } from '../dnsGuides/routes';
 import { faq, heading, intro, schema } from '../decoderContent';
 import { decoderDomain, exampleChecks, EXAMPLES, lookupDomain, SOURCES, type Check } from '../engine/decoderLookup';
@@ -376,6 +377,12 @@ export default function DnsDecoderPage({ copy }: { copy: Copy }) {
         </div>
       </section>}
 
+      <nav className="dec-faq" aria-label="Bulk DNS checks">
+        <h2>Compare domains or check a file</h2>
+        <div className="dec-actions">{Object.values(bulkPages).map(({ path, title }) =>
+          <a key={path} className="bts-btn bts-btn-secondary" href={path}>{title}</a>
+        )}</div>
+      </nav>
       <nav className="dec-faq" aria-label="Provider checks">
         <h2>Check pasted MX or NS records</h2>
         <div className="dec-actions">{Object.entries(providers).map(([slug, name]) =>

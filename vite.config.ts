@@ -7,6 +7,8 @@ import react from '@vitejs/plugin-react';
 import { buildSync } from 'esbuild';
 import { renderToStaticMarkup } from 'react-dom/server';
 import { faq, heading, intro, schema } from './src/decoderContent';
+import { bulkLinks, renderBulk } from './src/bulkGuides/render';
+import { bulkPages, views } from './src/bulkGuides/routes';
 import { guideLinks, renderGuide } from './src/dnsGuides/render';
 import { providers, type Provider } from './src/dnsGuides/routes';
 import { embedHtml, widgetPath } from './src/embed/contract';
@@ -109,8 +111,8 @@ function staticRoutes(): Plugin {
 
 // These documents deliberately never import the React, analytics or account shell.
 function standalonePages(): Plugin {
-  function guideScript() {
-    return buildSync({ entryPoints: ['src/dnsGuides/client.ts'], bundle: true, minify: true, write: false, format: 'iife' }).outputFiles[0].text;
+  function guideScript(directory = 'dnsGuides') {
+    return buildSync({ entryPoints: [`src/${directory}/client.ts`], bundle: true, minify: true, write: false, format: 'iife' }).outputFiles[0].text;
   }
   function render(widget: boolean) {
     const script = buildSync({
@@ -129,6 +131,12 @@ function standalonePages(): Plugin {
     configureServer(server) {
       server.middlewares.use((req, res, next) => {
         const path = req.url?.split('?')[0];
+        const view = views.find(v => bulkPages[v].path === path);
+        if (view) {
+          res.setHeader('Content-Type', 'text/html; charset=utf-8');
+          res.end(stampVersion(renderBulk(view, guideScript('bulkGuides'))));
+          return;
+        }
         const key = /^\/dns\/([a-z0-9-]+)\/$/.exec(path ?? '')?.[1];
         if (key && Object.hasOwn(providers, key)) {
           res.setHeader('Content-Type', 'text/html; charset=utf-8');
@@ -141,6 +149,10 @@ function standalonePages(): Plugin {
       });
     },
     generateBundle() {
+      const bulkScript = guideScript('bulkGuides');
+      for (const view of views) {
+        this.emitFile({ type: 'asset', fileName: bulkPages[view].path.slice(1) + 'index.html', source: stampVersion(renderBulk(view, bulkScript)) });
+      }
       const script = guideScript();
       for (const key of Object.keys(providers) as Provider[]) {
         this.emitFile({ type: 'asset', fileName: `dns/${key}/index.html`, source: stampVersion(renderGuide(key, script)) });
@@ -196,6 +208,7 @@ function routeMetadata(): Plugin {
             html = html.replace(root, () => `<div id="root"><main class="decoder">
               <h1 class="bts-page-title">${escape(heading)}</h1><p>${escape(intro)}</p>
               <p>Enable JavaScript for live DNS queries and saved examples. <a href="/about/">Read the methodology</a></p>
+              <nav aria-label="Bulk DNS checks">${bulkLinks}</nav>
               <nav aria-label="Provider checks">${guideLinks}</nav>
               <h2>DNS stack decoder FAQ</h2>
               ${faq.map(([q, a]) => `<h3>${escape(q)}</h3><p>${escape(a)}</p>`).join('\n')}
