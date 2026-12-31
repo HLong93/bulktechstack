@@ -12,12 +12,49 @@ const analyticsTags = {
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
 const PAGES = new Set([...Object.keys(PAGE_TITLES), ...STATIC_DOCUMENT_PATHS]);
+const FLOW_ID_KEY = 'bts_funnel_flow_v1';
+const FLOW_SEEN_KEY = 'bts_funnel_seen_v1';
+const FLOW_SOURCE_KEY = 'bts_funnel_source_v1';
+const OFFER_SOURCES = new Set<OfferSource>(['direct', 'nav', 'limit', 'external']);
 
-type EventName = 'page_view' | 'task_start' | 'task_complete' | 'task_error' | 'export' | 'tool_job';
+type EventName =
+  | 'page_view'
+  | 'task_start'
+  | 'task_complete'
+  | 'task_error'
+  | 'export'
+  | 'tool_job'
+  | 'paywall_shown'
+  | 'cta_click'
+  | 'free_trial_open'
+  | 'auth_required'
+  | 'checkout_error';
 type Props = Record<string, string | number | boolean>;
 type JobNext = 'play' | 'download' | 'adjust' | 'retry' | 'another' | 'leave';
 type Outcome = 'ok' | 'error' | 'stopped';
 type Failure = 'timeout' | 'provider_error';
+
+export type OfferSurface = 'pricing_csv_pack' | 'limit_banner';
+export type OfferMoment = 'page' | 'limit';
+export type OfferId = 'csv';
+export type OfferVariant = 'bts_pack_units_v1';
+export type OfferSource = 'direct' | 'nav' | 'limit' | 'external';
+export type AuthRequiredReason = 'google_signin_required' | 'sign_in_cancelled';
+export type CheckoutErrorReason =
+  | 'cookies_disabled'
+  | 'storage_blocked'
+  | 'checkout_unavailable'
+  | 'plan_unavailable'
+  | 'navigation_failed';
+
+export interface OfferEventContext {
+  surface: OfferSurface;
+  moment: OfferMoment;
+  offer_id: OfferId;
+  variant: OfferVariant;
+  source?: OfferSource;
+  path?: string;
+}
 
 type MeasurementWindow = Window & {
   __shipsiteEvents?: Array<{ name: EventName; path: string; at: string }>;
@@ -39,6 +76,9 @@ let firstNavigation = true;
 let startedBefore = false;
 let consentEpoch = 0;
 let pendingJob: { path: string; props: Props } | null = null;
+let spaOfferSource: OfferSource | null = null;
+let memoryFlowId: string | null = null;
+const memorySeen = new Set<string>();
 
 function runtime(): MeasurementWindow {
   return window as MeasurementWindow;
@@ -59,6 +99,10 @@ export function eligibleForFunnel(): boolean {
   return eligible() && isProduction() && !isProbe();
 }
 
+export function eligibleForMeasurement(): boolean {
+  return eligible();
+}
+
 function eligible(): boolean {
   if (typeof window === 'undefined' || typeof document === 'undefined') return false;
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
@@ -74,6 +118,103 @@ function eligible(): boolean {
   const preview = import.meta.env.VITE_SHIPSITE_PREVIEW_ORIGIN;
   return typeof preview === 'string' && preview.startsWith('https://') &&
     window.location.origin === preview && isProbe();
+}
+
+function randomFlowId(): string {
+  const bytes = new Uint8Array(8);
+  if (typeof crypto !== 'undefined' && typeof crypto.getRandomValues === 'function') {
+    crypto.getRandomValues(bytes);
+  } else {
+    for (let i = 0; i < bytes.length; i++) bytes[i] = Math.floor(Math.random() * 256);
+  }
+  return 'fl_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
+}
+
+function getOrCreateFlowId(): string | null {
+  if (!eligible()) return null;
+  if (memoryFlowId && /^fl_[a-f0-9]{16}$/.test(memoryFlowId)) return memoryFlowId;
+  try {
+    const existing = sessionStorage.getItem(FLOW_ID_KEY);
+    if (existing && /^fl_[a-f0-9]{16}$/.test(existing)) {
+      memoryFlowId = existing;
+      return existing;
+    }
+  } catch { /* sessionStorage unavailable */ }
+  const created = randomFlowId();
+  memoryFlowId = created;
+  try {
+    sessionStorage.setItem(FLOW_ID_KEY, created);
+  } catch { /* sessionStorage unavailable */ }
+  return created;
+}
+
+function readSeenKeys(): Set<string> {
+  const keys = new Set<string>(memorySeen);
+  try {
+    const raw = sessionStorage.getItem(FLOW_SEEN_KEY);
+    if (raw) {
+      const parsed: unknown = JSON.parse(raw);
+      if (Array.isArray(parsed)) {
+        for (const item of parsed) {
+          if (typeof item === 'string' && item.length <= 96) keys.add(item);
+        }
+      }
+    }
+  } catch { /* sessionStorage unavailable */ }
+  return keys;
+}
+
+function markSeenKey(key: string): boolean {
+  const keys = readSeenKeys();
+  if (keys.has(key)) {
+    memorySeen.add(key);
+    return false;
+  }
+  keys.add(key);
+  memorySeen.add(key);
+  try {
+    sessionStorage.setItem(FLOW_SEEN_KEY, JSON.stringify([...keys].slice(-32)));
+  } catch { /* sessionStorage unavailable */ }
+  return true;
+}
+
+function clearFlowState(): void {
+  memoryFlowId = null;
+  memorySeen.clear();
+  try {
+    sessionStorage.removeItem(FLOW_ID_KEY);
+    sessionStorage.removeItem(FLOW_SEEN_KEY);
+    sessionStorage.removeItem(FLOW_SOURCE_KEY);
+  } catch { /* sessionStorage unavailable */ }
+}
+
+export function setOfferEntrySource(source: OfferSource): void {
+  spaOfferSource = source;
+  if (eligible()) {
+    try { sessionStorage.setItem(FLOW_SOURCE_KEY, source); } catch { /* ignore */ }
+  }
+}
+
+export function getOfferEntrySource(): OfferSource {
+  if (spaOfferSource) return spaOfferSource;
+  if (eligible()) {
+    try {
+      const saved = sessionStorage.getItem(FLOW_SOURCE_KEY) as OfferSource | null;
+      if (saved && OFFER_SOURCES.has(saved)) return saved;
+    } catch { /* ignore */ }
+  }
+  let resolved: OfferSource = 'direct';
+  if (typeof document !== 'undefined' && document.referrer) {
+    try {
+      const ref = new URL(document.referrer);
+      if (ref.hostname === window.location.hostname) resolved = 'nav';
+      else if (ref.protocol === 'https:' || ref.protocol === 'http:') resolved = 'external';
+    } catch { /* ignore malformed referrer */ }
+  }
+  if (eligible()) {
+    try { sessionStorage.setItem(FLOW_SOURCE_KEY, resolved); } catch { /* ignore */ }
+  }
+  return resolved;
 }
 
 function versionId(): string | undefined {
@@ -141,10 +282,14 @@ function sendToVendors(name: EventName, path: string, props: Props): void {
   if (!isProduction() || isProbe() || !publicLocation()) return;
   const w = runtime();
   const url = PRODUCTION_ORIGIN + path;
+  const vendorProps: Props = {};
+  for (const [k, v] of Object.entries(props)) {
+    if (k !== 'flow_id') vendorProps[k] = v;
+  }
   // The standard Plausible script owns its automatic pageviews. Do not add a second one.
   if (name !== 'page_view') {
-    try { w.plausible?.(name, { props: { ...props }, u: url }); } catch { /* optional vendor */ }
-    try { w.gtag?.('event', name, { ...props, page_location: url }); } catch { /* optional vendor */ }
+    try { w.plausible?.(name, { props: vendorProps, u: url }); } catch { /* optional vendor */ }
+    try { w.gtag?.('event', name, { ...vendorProps, page_location: url }); } catch { /* optional vendor */ }
   }
   try {
     w.clarity?.('event', name);
@@ -191,6 +336,7 @@ function discardActivity(): void {
   consentEpoch++;
   pendingJob = null;
   startedBefore = false;
+  clearFlowState();
 }
 
 export function allowMeasurement(value: boolean): void {
@@ -281,4 +427,54 @@ export function beginScan(signal: AbortSignal, next: 'retry' | 'adjust' | 'anoth
 export function recordExport(): void {
   jobNext('download');
   track('export');
+}
+
+function recordOfferEvent(
+  name: 'paywall_shown' | 'cta_click' | 'free_trial_open' | 'auth_required' | 'checkout_error',
+  ctx: OfferEventContext,
+  dedupeSuffix = '',
+  extra: Props = {},
+): boolean {
+  if (!eligible()) return false;
+  const dedupeKey = `${name}:${ctx.surface}:${ctx.offer_id}${dedupeSuffix ? ':' + dedupeSuffix : ''}`;
+  if (!markSeenKey(dedupeKey)) return false;
+  const flowId = getOrCreateFlowId();
+  const props: Props = {
+    surface: ctx.surface,
+    moment: ctx.moment,
+    offer_id: ctx.offer_id,
+    variant: ctx.variant,
+    source: ctx.source ?? getOfferEntrySource(),
+    ...extra,
+  };
+  if (flowId) props.flow_id = flowId;
+  const targetPath = ctx.path ?? currentPath ?? '/pricing/';
+  track(name, props, targetPath);
+  return true;
+}
+
+export function recordPaywallShown(ctx: OfferEventContext): boolean {
+  return recordOfferEvent('paywall_shown', ctx);
+}
+
+export function recordCtaClick(ctx: OfferEventContext): boolean {
+  return recordOfferEvent('cta_click', ctx);
+}
+
+export function recordFreeTrialOpen(ctx: OfferEventContext): boolean {
+  return recordOfferEvent('free_trial_open', ctx);
+}
+
+export function recordAuthRequired(
+  ctx: OfferEventContext,
+  reason: AuthRequiredReason = 'google_signin_required',
+): boolean {
+  return recordOfferEvent('auth_required', ctx, reason, { reason });
+}
+
+export function recordCheckoutError(
+  ctx: OfferEventContext,
+  reason: CheckoutErrorReason,
+): boolean {
+  return recordOfferEvent('checkout_error', ctx, reason, { reason });
 }

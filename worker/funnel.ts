@@ -54,13 +54,43 @@ export async function handleFunnel(request: Request, env: EventEnv) {
 export async function countCheckout(request: Request, env: EventEnv, ref: string, issued303: boolean) {
   if (request.method !== 'POST' || new URL(request.url).pathname !== '/api/pay/checkout' ||
       !allowed(request, env) || isProbe(request.headers, {}, {})) return;
+  let aggregateOk = false;
   try {
     const result = await env.DB.prepare(`INSERT OR IGNORE INTO waffo_checkout_steps(ref,step,release)
       SELECT i.ref,s.step,? FROM waffo_intents i CROSS JOIN
       (SELECT 'checkout_started' AS step UNION ALL SELECT 'checkout_redirect' WHERE ?='1') s
       WHERE i.ref=? AND i.sku='csv' AND i.scope LIKE 'bulktechstack.com|prod|%'`)
       .bind(release, issued303 ? '1' : '0', ref).run();
-    if (result.success) return;
+    aggregateOk = Boolean(result.success);
   } catch { /* The checkout must succeed independently of aggregate storage. */ }
-  console.warn('csv_funnel_write_failed');
+  if (!aggregateOk) console.warn('csv_funnel_write_failed');
+
+  // Mirror server-verified checkout session creation into shipsite_events idempotently.
+  // Keeps private order references out of props while deduplicating strictly per intent.
+  try {
+    const rawVersion = env.SHIPSITE_VERSION_ID ??
+      (env.CF_VERSION_METADATA?.id ? 'ver_' + env.CF_VERSION_METADATA.id.replace(/-/g, '').slice(0, 12) : undefined);
+    const version = typeof rawVersion === 'string' &&
+      /^(?:(?:sv|ver|version|site_version|v)_[a-zA-Z0-9][a-zA-Z0-9_-]{2,47})$/.test(rawVersion)
+      ? rawVersion : null;
+    const rawFlow = request.headers.get('x-shipsite-flow-id');
+    const flowId = rawFlow && /^fl_[a-f0-9]{16}$/.test(rawFlow) ? rawFlow : null;
+    const extra: Record<string, string> = {};
+    if (version) extra.site_version_id = version;
+    if (flowId) extra.flow_id = flowId;
+    await env.DB.prepare(`INSERT OR IGNORE INTO shipsite_events(id,name,path,props,occurred_at,sid)
+      SELECT
+        'evt_waffo_checkout_started_' || replace(i.ref,'-',''),
+        'checkout_started',
+        '/api/pay/checkout',
+        json_patch(
+          json_object('provider','waffo','plan_id',i.sku,'offer_id',i.sku,'surface','pricing_csv_pack'),
+          ?
+        ),
+        strftime('%Y-%m-%dT%H:%M:%fZ',i.created/1000.0,'unixepoch'),
+        ''
+      FROM waffo_intents i
+      WHERE i.ref=? AND i.sku='csv' AND i.scope LIKE 'bulktechstack.com|prod|%'`)
+      .bind(JSON.stringify(extra), ref).run();
+  } catch { /* Independent of checkout and daily aggregate table. */ }
 }

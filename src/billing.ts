@@ -106,18 +106,54 @@ export function useBilling() {
   return useSyncExternalStore(subscribe, () => current, () => empty)
 }
 
-export async function checkout(sku: string, saveDraft?: () => void) {
-  if (current.opening || current.returning || !current.products.includes(sku)) return
+export type CheckoutFailureReason =
+  | 'busy'
+  | 'unavailable'
+  | 'cookies_disabled'
+  | 'storage_blocked'
+  | 'navigation_failed'
+
+export type CheckoutResult =
+  | { ok: true }
+  | { ok: false; reason: CheckoutFailureReason; message?: string }
+
+export async function checkout(
+  sku: string,
+  saveDraft?: () => void,
+  options?: { silent?: boolean },
+): Promise<CheckoutResult> {
+  if (current.opening || current.returning) return { ok: false, reason: 'busy' }
+  if (!current.products.includes(sku)) {
+    return {
+      ok: false,
+      reason: 'unavailable',
+      message: 'Checkout is temporarily unavailable. Free scans still work.',
+    }
+  }
   update({opening:true})
-  let message = 'Checkout requires first-party cookies and tab storage. Enable them for this site and try again.'
+  const cookieMessage = 'Checkout requires first-party cookies and tab storage. Enable them for this site and try again.'
+  let reason: CheckoutFailureReason = 'navigation_failed'
+  let message = 'Could not open checkout. Reload to check your account, or use free scans.'
   try {
-    if (!navigator.cookieEnabled) throw Error('cookies')
-    sessionStorage.removeItem(receiptKey)
+    if (!navigator.cookieEnabled) {
+      reason = 'cookies_disabled'
+      message = cookieMessage
+      throw Error('cookies')
+    }
+    try {
+      sessionStorage.removeItem(receiptKey)
+    } catch {
+      reason = 'storage_blocked'
+      message = cookieMessage
+      throw Error('storage')
+    }
     saveDraft?.()
     window.location.assign('/api/pay/account?sku='+encodeURIComponent(sku))
+    return { ok: true }
   } catch {
     update({opening:false})
     refreshBilling()
-    window.alert(message)
+    if (!options?.silent) window.alert(message)
+    return { ok: false, reason, message }
   }
 }

@@ -51,10 +51,21 @@ export function useFunnel(scope: string | symbol) {
   return funnel;
 }
 
+export interface ObserveOfferOptions {
+  checkPermitted?: () => boolean;
+  onVisibilityChange?: (bothVisible: boolean) => void;
+}
+
 // Require the offer AND its enabled action to be at least half visible for a
 // continuous foreground second. A change of consent starts a fresh interval.
-export function observeOffer(offer: Element, action: Element, report: () => void) {
+export function observeOffer(
+  offer: Element,
+  action: Element,
+  report: () => void,
+  options?: ObserveOfferOptions,
+) {
   if (typeof IntersectionObserver === 'undefined') return;
+  const canObserve = options?.checkPermitted ?? permitted;
   const visible = new Set<Element>();
   let timer: number | undefined;
   const cancel = () => { window.clearTimeout(timer); timer = undefined; };
@@ -65,10 +76,12 @@ export function observeOffer(offer: Element, action: Element, report: () => void
       if (entry.isIntersecting && entry.intersectionRatio >= 0.5) visible.add(entry.target);
       else { visible.delete(entry.target); cancel(); }
     }
-    if (visible.size === 2 && timer === undefined && !action.matches(':disabled') &&
-        document.visibilityState === 'visible' && permitted()) {
+    const bothVisible = visible.size === 2 && !action.matches(':disabled') &&
+      document.visibilityState === 'visible';
+    options?.onVisibilityChange?.(bothVisible);
+    if (bothVisible && timer === undefined && canObserve()) {
       timer = window.setTimeout(() => {
-        if (active && document.visibilityState === 'visible' && permitted() && !action.matches(':disabled')) report();
+        if (active && document.visibilityState === 'visible' && canObserve() && !action.matches(':disabled')) report();
       }, 1000);
     }
   }, { threshold: 0.5 });
@@ -76,7 +89,8 @@ export function observeOffer(offer: Element, action: Element, report: () => void
     cancel();
     observer.disconnect();
     visible.clear();
-    active = document.visibilityState === 'visible' && permitted();
+    options?.onVisibilityChange?.(false);
+    active = document.visibilityState === 'visible' && canObserve();
     if (active) {
       observer.observe(offer);
       observer.observe(action);
@@ -90,6 +104,7 @@ export function observeOffer(offer: Element, action: Element, report: () => void
     active = false;
     cancel();
     observer.disconnect();
+    options?.onVisibilityChange?.(false);
     signals.forEach(name => window.removeEventListener(name, restart));
     document.removeEventListener('visibilitychange', restart);
   };

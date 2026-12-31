@@ -1,7 +1,17 @@
-import {useBilling, checkout} from '../billing';
-import { useOffer } from '../analytics/funnel';
-import React, { useMemo, useRef, useState } from 'react';
-import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
+import { useBilling, checkout, readPlan } from '../billing';
+import { observeOffer, useFunnel } from '../analytics/funnel';
+import {
+  eligibleForMeasurement,
+  getOfferEntrySource,
+  recordAuthRequired,
+  recordCheckoutError,
+  recordCtaClick,
+  recordFreeTrialOpen,
+  recordPaywallShown,
+  type OfferEventContext,
+} from '../analytics/measurement';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import { AlertTriangle, Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
@@ -193,20 +203,125 @@ function MatrixCell({ value }: { value: string | boolean }) {
   return <span style={{ color: 'var(--bts-ink-secondary)', fontSize: '0.8125rem' }}>{value}</span>;
 }
 
+function isElementHalfVisible(el: HTMLElement | null): boolean {
+  if (!el || typeof window === 'undefined') return false;
+  const rect = el.getBoundingClientRect();
+  if (rect.width <= 0 || rect.height <= 0) return false;
+  const vw = window.innerWidth || document.documentElement.clientWidth;
+  const vh = window.innerHeight || document.documentElement.clientHeight;
+  const xOverlap = Math.max(0, Math.min(rect.right, vw) - Math.max(rect.left, 0));
+  const yOverlap = Math.max(0, Math.min(rect.bottom, vh) - Math.max(rect.top, 0));
+  return (xOverlap * yOverlap) / (rect.width * rect.height) >= 0.5;
+}
+
 export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   // The lazy chunk may arrive after the router's initial hash scroll.
-  React.useEffect(() => {
+  useEffect(() => {
     if (window.location.hash === '#csv-pack') document.getElementById('csv-pack')?.scrollIntoView();
   }, []);
   const billing = useBilling();
   const available = billing.phase === 'loaded' && billing.ready && billing.products.includes('csv');
   const pending = billing.returning || billing.opening;
-  const { offer, action, funnel } = useOffer('page', available && !pending && billing.credits === 0);
+  const funnel = useFunnel('page');
+  const offer = useRef<HTMLDivElement>(null);
+  const action = useRef<HTMLButtonElement>(null);
+  const cardVisibleRef = useRef(false);
+  const clickingRef = useRef(false);
+  const [checkoutError, setCheckoutError] = useState<string | null>(null);
+  const [retryingBilling, setRetryingBilling] = useState(false);
+
+  const entrySource = useMemo(() => getOfferEntrySource(), []);
+  const packContext = useMemo<OfferEventContext>(
+    () => ({
+      surface: 'pricing_csv_pack',
+      moment: 'page',
+      offer_id: 'csv',
+      variant: 'bts_pack_units_v1',
+      source: entrySource,
+      path: '/pricing/',
+    }),
+    [entrySource],
+  );
+
+  const emitPaywallShown = useCallback(() => {
+    recordPaywallShown(packContext);
+    funnel.impression('page');
+  }, [funnel, packContext]);
+
+  useEffect(() => {
+    if (!available || pending || billing.credits > 0 || !offer.current || !action.current) {
+      cardVisibleRef.current = false;
+      return;
+    }
+    return observeOffer(offer.current, action.current, emitPaywallShown, {
+      checkPermitted: eligibleForMeasurement,
+      onVisibilityChange: (visible) => {
+        cardVisibleRef.current = visible;
+      },
+    });
+  }, [available, pending, billing.credits, emitPaywallShown]);
+
+  useEffect(() => {
+    const resetClickLock = () => {
+      clickingRef.current = false;
+    };
+    window.addEventListener('pageshow', resetClickLock);
+    return () => window.removeEventListener('pageshow', resetClickLock);
+  }, []);
+
   const buyPack = () => {
-    if (!available || pending) return;
-    if (billing.credits > 0 && !window.confirm(`You have ${billing.credits} credits left. Buy another 5 for $29?`)) return;
-    if (!billing.credits) funnel.buy();
-    void checkout('csv');
+    if (!available || pending || clickingRef.current) return;
+    if (
+      billing.credits > 0 &&
+      !window.confirm(`You have ${billing.credits} credits left. Buy another 5 for $29?`)
+    ) {
+      return;
+    }
+    clickingRef.current = true;
+    setCheckoutError(null);
+    if (!billing.credits) {
+      if (
+        cardVisibleRef.current ||
+        (isElementHalfVisible(offer.current) && isElementHalfVisible(action.current))
+      ) {
+        emitPaywallShown();
+      }
+      recordCtaClick(packContext);
+      funnel.buy();
+    }
+    const needsAuth = !billing.account;
+    void checkout('csv', undefined, { silent: true }).then((result) => {
+      if (result.ok) {
+        if (needsAuth) recordAuthRequired(packContext, 'google_signin_required');
+        return;
+      }
+      clickingRef.current = false;
+      if (result.reason !== 'busy') {
+        const mappedReason =
+          result.reason === 'unavailable' ? 'checkout_unavailable' : result.reason;
+        recordCheckoutError(packContext, mappedReason);
+        setCheckoutError(
+          result.message ?? 'Could not open checkout. Try again or use free 10-domain scans.',
+        );
+      }
+    });
+  };
+
+  const handleRetryBilling = () => {
+    if (retryingBilling) return;
+    setRetryingBilling(true);
+    setCheckoutError(null);
+    void readPlan()
+      .catch(() => {
+        recordCheckoutError(packContext, 'plan_unavailable');
+        setCheckoutError('Checkout is still unavailable. Free 10-domain scans still work.');
+      })
+      .finally(() => setRetryingBilling(false));
+  };
+
+  const handleFreeTrialOpen = (event: React.MouseEvent<HTMLAnchorElement>) => {
+    recordFreeTrialOpen(packContext);
+    go(event, '/csv-tech-stack-checker/');
   };
   const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
@@ -293,83 +408,120 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
             <article id="csv-pack" className="pricing-live-plate pack-card" aria-label="CSV Pack">
               <div>
                 <div className="pricing-band-label is-live">
-                  <span>One-time pack · No subscription</span>
-                  <span className="bts-num">5 × 250 unique hosts</span>
+                  <span>One-time pack</span>
+                  <span className="bts-mono">USD before tax</span>
                 </div>
 
                 <div className="pricing-tier-col pack-body">
                   <div ref={offer} className="pack-offer">
                     <div className="pack-head">
-                      <div>
-                        <h2 className="bts-display">CSV Pack</h2>
-                        <p className="pack-lead">
-                          Prepaid enrichment credits for event exports, QBR lists, and territory sweeps.
-                        </p>
-                      </div>
+                      <h2 className="bts-display pack-title">CSV Pack — $29 once</h2>
+                      {billing.credits > 0 && (
+                        <span className="bts-badge bts-badge-signal bts-mono bts-num">
+                          {billing.credits} {billing.credits === 1 ? 'batch' : 'batches'} left
+                        </span>
+                      )}
                     </div>
 
-                    <div className="pack-price-row">
-                      <div className="pricing-price bts-num">$29</div>
-                      <div className="pack-price-meta">
-                        <span className="bts-mono">USD once, before tax</span>
-                        <span>No auto-renewal. Unused credits never expire.</span>
-                      </div>
-                    </div>
+                    <p className="pack-units bts-num">
+                      5 batches · up to 250 unique domains per batch
+                    </p>
 
-                    <dl className="pack-specs" aria-label="CSV Pack specifications">
-                      <div>
-                        <dt>Credits</dt>
-                        <dd className="bts-mono bts-num">5 batches</dd>
-                      </div>
-                      <div>
-                        <dt>Per batch</dt>
-                        <dd className="bts-mono bts-num">250 hosts</dd>
-                      </div>
-                      <div>
-                        <dt>Expiry</dt>
-                        <dd className="bts-mono">Never</dd>
-                      </div>
-                    </dl>
+                    <p className="pack-lead">
+                      Check each domain once. Match results back to your original rows.
+                    </p>
 
-                    {available ? (
-                      <button
-                        ref={action}
-                        type="button"
-                        className="bts-btn bts-btn-primary pack-buy"
-                        disabled={pending}
-                        onClick={buyPack}
-                      >
-                        {billing.opening
-                          ? 'Opening checkout…'
-                          : billing.returning
-                            ? 'Checking payment…'
-                            : billing.credits
-                              ? 'Buy 5 more batches · $29 once'
-                              : 'Buy CSV Pack · $29 once'}
-                      </button>
-                    ) : (
-                      <p role="status" className="pack-unavailable">
-                        {billing.phase === 'loading'
-                          ? 'Checking checkout availability…'
-                          : 'Checkout is temporarily unavailable. Free scans still work.'}
-                      </p>
+                    {billing.credits > 0 && (
+                      <div className="pack-owned-banner" role="status">
+                        <span>
+                          You already have <strong className="bts-num">{billing.credits}</strong>{' '}
+                          paid {billing.credits === 1 ? 'batch credit' : 'batch credits'} ready to
+                          use.
+                        </span>
+                        <a
+                          href="/csv-tech-stack-checker/"
+                          onClick={(e) => go(e, '/csv-tech-stack-checker/')}
+                          className="bts-btn bts-btn-secondary bts-btn-sm"
+                        >
+                          Open CSV Studio
+                        </a>
+                      </div>
                     )}
 
-                    <p className="pack-trust">
-                      <ShieldCheck size={14} aria-hidden="true" />
-                      <span>
-                        Sign in with Google before paying via Waffo. Use the same account to restore
-                        credits.
-                      </span>
-                    </p>
+                    <div className="pack-actions">
+                      {available ? (
+                        <button
+                          ref={action}
+                          type="button"
+                          className="bts-btn bts-btn-primary pack-buy"
+                          disabled={pending}
+                          aria-busy={pending || undefined}
+                          onClick={buyPack}
+                        >
+                          {billing.opening
+                            ? 'Opening checkout…'
+                            : billing.returning
+                              ? 'Checking payment…'
+                              : billing.credits > 0
+                                ? 'Buy 5 more batches — $29'
+                                : 'Continue with CSV Pack — $29'}
+                        </button>
+                      ) : (
+                        <div role="status" className="pack-unavailable">
+                          <span>
+                            {billing.phase === 'loading' || retryingBilling
+                              ? 'Checking checkout availability…'
+                              : 'Checkout is temporarily unavailable. Free scans still work.'}
+                          </span>
+                          {billing.phase === 'failed' && (
+                            <button
+                              type="button"
+                              className="bts-btn bts-btn-secondary bts-btn-sm"
+                              disabled={retryingBilling}
+                              onClick={handleRetryBilling}
+                            >
+                              {retryingBilling ? 'Checking…' : 'Retry'}
+                            </button>
+                          )}
+                        </div>
+                      )}
+
+                      {checkoutError && (
+                        <div role="alert" className="bts-alert bts-alert-error pack-checkout-error">
+                          <AlertTriangle
+                            size={15}
+                            style={{ flexShrink: 0, marginTop: '2px' }}
+                            aria-hidden="true"
+                          />
+                          <span>{checkoutError}</span>
+                        </div>
+                      )}
+
+                      <p className="pack-trust">
+                        <ShieldCheck size={14} aria-hidden="true" />
+                        <span>
+                          {billing.account
+                            ? 'No monthly fee.'
+                            : 'Sign in with Google before payment. No monthly fee.'}
+                        </span>
+                      </p>
+
+                      <a
+                        href="/csv-tech-stack-checker/"
+                        onClick={handleFreeTrialOpen}
+                        className="bts-btn bts-btn-ghost pack-free-link"
+                      >
+                        Try up to 10 unique domains free
+                      </a>
+                    </div>
                   </div>
 
                   <ul className="pricing-features">
                     {[
-                      `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
-                      'Duplicate-host lookup dedupe with Account ID rejoin',
+                      `All ${TOTAL_VENDOR_COUNT} vendor checks + RFC 7208 SPF & DMARC`,
+                      'Preserves custom CSV columns & UTF-8 BOM export',
                       'Runs locally via browser DoH — zero server storage',
-                      'Stopped or failed batches use zero credits',
+                      'Unused credits never expire · stopped or failed batches use zero credits',
                     ].map((line) => (
                       <li key={line}>
                         <Check

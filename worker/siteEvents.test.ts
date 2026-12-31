@@ -291,7 +291,7 @@ describe('anonymous event ingestion', () => {
     for (const body of ['{', [], null, {}, { ...event, props: [] }, { ...event, path: 'https://example.org' }, { ...event, path: '//example.org' }]) {
       expect((await post(body)).status).toBe(400);
     }
-    for (const name of ['purchase', 'refund', 'paid_task', 'checkout_started', 'checkout_completed', 'checkout_expired', 'payment_failed', 'checkout_error', 'arbitrary']) {
+    for (const name of ['purchase', 'refund', 'paid_task', 'checkout_started', 'checkout_completed', 'checkout_expired', 'payment_failed', 'arbitrary']) {
       expect((await post({ ...event, name })).status).toBe(400);
     }
     expect((await post('x'.repeat(4097))).status).toBe(413);
@@ -308,6 +308,49 @@ describe('anonymous event ingestion', () => {
       expect(result.status).toBe(204);
       expect(JSON.parse(rows().at(-1).props)).toEqual(props);
     }
+  });
+
+  it('keeps only approved conversion funnel enums and valid flow_id, stripping user content and unknown reasons', async () => {
+    const flow_id = 'fl_0123456789abcdef';
+    for (const [name, extra, expected] of [
+      ['paywall_shown', {}, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id }],
+      ['cta_click', {}, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id }],
+      ['free_trial_open', {}, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id }],
+      ['auth_required', { reason: 'google_signin_required' }, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id, reason: 'google_signin_required' }],
+      ['checkout_error', { reason: 'cookies_disabled' }, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id, reason: 'cookies_disabled' }],
+      ['checkout_error', { reason: 'raw_stack_trace_with_email@example.org' }, { surface: 'pricing_csv_pack', moment: 'page', offer_id: 'csv', variant: 'bts_pack_units_v1', source: 'direct', flow_id, reason: 'checkout_unavailable' }],
+    ] as const) {
+      const result = await post({
+        name,
+        path: '/pricing/#csv-pack',
+        sid: 'ignored-client-sid',
+        props: {
+          surface: 'pricing_csv_pack',
+          moment: 'page',
+          offer_id: 'csv',
+          variant: 'bts_pack_units_v1',
+          source: 'direct',
+          flow_id,
+          domain: 'secret.example',
+          email: 'buyer@secret.example',
+          order_id: 'ORD_forged',
+          ...extra,
+        },
+      });
+      expect(result.status).toBe(204);
+      const saved = rows().at(-1);
+      expect(saved.path).toBe('/pricing/');
+      expect(saved.sid).toBe('');
+      expect(JSON.parse(saved.props)).toEqual(expected);
+      expect(JSON.stringify(saved)).not.toMatch(/secret\.example|buyer@|ORD_forged/);
+    }
+    // Malformed flow_id and unknown surface/offer/variant are dropped.
+    expect((await post({
+      name: 'paywall_shown',
+      path: '/pricing/',
+      props: { surface: 'evil', offer_id: 'fake_sku', variant: 'other', flow_id: 'user@example.org' },
+    })).status).toBe(204);
+    expect(JSON.parse(rows().at(-1).props)).toEqual({});
   });
 
   it('limits bursts per QA visitor, not across all QA visits', async () => {

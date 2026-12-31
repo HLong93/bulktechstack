@@ -42,9 +42,15 @@ async function setup(options: {
     requests.push(JSON.parse(String(init?.body)));
     return new Response(null, { status: 204 });
   });
+  const store = new Map<string, string>();
   vi.stubGlobal('window', win);
   vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'analytics-choice-v3'
     ? (options.choice === undefined ? 'yes' : options.choice) : null });
+  vi.stubGlobal('sessionStorage', {
+    getItem: (key: string) => store.get(key) ?? null,
+    setItem: (key: string, value: string) => { store.set(key, value); },
+    removeItem: (key: string) => { store.delete(key); },
+  });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('navigator', {
     webdriver: options.webdriver ?? false, userAgent: 'Browser',
@@ -55,7 +61,7 @@ async function setup(options: {
   const helper = await import('./measurement');
   helper.installMeasurement();
   helper.installMeasurement();
-  return { helper, scripts, requests, win, fetchMock };
+  return { helper, scripts, requests, win, fetchMock, sessionStore: store };
 }
 
 afterEach(() => {
@@ -265,5 +271,76 @@ describe('anonymous site measurement', () => {
     expect(requests[5].props.retry).toBe(true);
     expect(requests[6].props.reason).toBe('timeout');
     expect(requests[9].props).toMatchObject({ outcome: 'stopped', next: 'leave' });
+  });
+
+  it('tracks CSV Pack offer events with a shared anonymous flow_id, deduplicates per flow, and wipes state on opt-out', async () => {
+    const { helper, requests, win, sessionStore } = await setup();
+    helper.pageView('/pricing/');
+    helper.setOfferEntrySource('limit');
+    const ctx = {
+      surface: 'pricing_csv_pack' as const,
+      moment: 'page' as const,
+      offer_id: 'csv' as const,
+      variant: 'bts_pack_units_v1' as const,
+      path: '/pricing/',
+    };
+    expect(helper.recordPaywallShown(ctx)).toBe(true);
+    expect(helper.recordPaywallShown(ctx)).toBe(false);
+    expect(helper.recordCtaClick(ctx)).toBe(true);
+    expect(helper.recordCtaClick(ctx)).toBe(false);
+    expect(helper.recordAuthRequired(ctx, 'google_signin_required')).toBe(true);
+    expect(helper.recordAuthRequired(ctx, 'google_signin_required')).toBe(false);
+    expect(helper.recordCheckoutError(ctx, 'cookies_disabled')).toBe(true);
+    expect(helper.recordFreeTrialOpen(ctx)).toBe(true);
+    expect(helper.recordFreeTrialOpen(ctx)).toBe(false);
+
+    const funnelEvents = requests.filter((r) => r.name !== 'page_view');
+    expect(funnelEvents.map((r) => r.name)).toEqual([
+      'paywall_shown', 'cta_click', 'auth_required', 'checkout_error', 'free_trial_open',
+    ]);
+    const flowId = String(funnelEvents[0].props.flow_id);
+    expect(flowId).toMatch(/^fl_[a-f0-9]{16}$/);
+    for (const evt of funnelEvents) {
+      expect(evt.path).toBe('/pricing/');
+      expect(evt.sid).toBe('');
+      expect(evt.props).toMatchObject({
+        surface: 'pricing_csv_pack',
+        moment: 'page',
+        offer_id: 'csv',
+        variant: 'bts_pack_units_v1',
+        source: 'limit',
+        flow_id: flowId,
+      });
+    }
+    expect(funnelEvents[2].props.reason).toBe('google_signin_required');
+    expect(funnelEvents[3].props.reason).toBe('cookies_disabled');
+    // Third-party vendors never receive first-party flow_id.
+    for (const [, opts] of win.plausible.mock.calls) {
+      expect(opts.props).not.toHaveProperty('flow_id');
+    }
+
+    // Withdrawing consent clears flow storage and suppresses further events.
+    win.dispatchEvent(Object.assign(new Event('shipsite:analytics-consent'), { detail: false }));
+    expect(sessionStore.size).toBe(0);
+    expect(helper.recordFreeTrialOpen(ctx)).toBe(false);
+    expect(requests.filter((r) => r.name !== 'page_view')).toHaveLength(5);
+  });
+
+  it('never writes flow storage or sends offer events when consent is denied or DNT/GPC is set', async () => {
+    for (const opts of [{ choice: null }, { choice: 'no' as const }, { dnt: '1' }, { gpc: true }]) {
+      const { helper, requests, sessionStore } = await setup(opts);
+      const ctx = {
+        surface: 'pricing_csv_pack' as const,
+        moment: 'page' as const,
+        offer_id: 'csv' as const,
+        variant: 'bts_pack_units_v1' as const,
+        path: '/pricing/',
+      };
+      expect(helper.recordPaywallShown(ctx)).toBe(false);
+      expect(helper.recordCtaClick(ctx)).toBe(false);
+      expect(helper.recordFreeTrialOpen(ctx)).toBe(false);
+      expect(requests).toEqual([]);
+      expect(sessionStore.size).toBe(0);
+    }
   });
 });

@@ -14,7 +14,7 @@ import {
   useRef,
   useState,
 } from 'react';
-import { beginScan, jobNext, pageView, recordExport } from './analytics/measurement';
+import { beginScan, jobNext, pageView, recordExport, setOfferEntrySource } from './analytics/measurement';
 import { useFunnel } from './analytics/funnel';
 import { TopBar } from './components/TopBar';
 import { alternates } from './i18n/home';
@@ -422,7 +422,10 @@ export default function App() {
       return;
     }
     const next = normalizeRoutePath(rawPath);
-    if (next.path === '/pricing/' && route.path !== next.path) funnel.pricing(source);
+    if (next.path === '/pricing/' && route.path !== next.path) {
+      setOfferEntrySource(source === 'limit' ? 'limit' : 'nav');
+      funnel.pricing(source);
+    }
     const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
     const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
     if (fullUrl !== currentUrl) {

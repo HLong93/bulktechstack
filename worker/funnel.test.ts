@@ -7,6 +7,7 @@ import { countCheckout } from './funnel';
 
 const { DatabaseSync } = createRequire(import.meta.url)('node:sqlite');
 const schema = readFileSync(new URL('../migrations/0002_csv_funnel.sql', import.meta.url), 'utf8');
+const eventsSchema = readFileSync(new URL('../migrations/0001_shipsite_events.sql', import.meta.url), 'utf8');
 const ledger = readFileSync(new URL('../billing/schema.sql', import.meta.url), 'utf8');
 const origin = 'https://bulktechstack.com';
 const consent = { origin, 'x-shipsite-analytics-consent': '1' };
@@ -95,7 +96,7 @@ describe('first-party CSV funnel', () => {
 
 describe('trusted checkout boundary (mock provider, in-memory ledger only)', () => {
   const url = origin + '/api/pay/checkout';
-  const req = (headers = consent) => new Request(url, { method: 'POST', headers });
+  const req = (headers: Record<string, string> = consent) => new Request(url, { method: 'POST', headers });
   async function checkout(allowed = true) {
     const token = 'a'.repeat(64);
     db.prepare('INSERT OR IGNORE INTO purchase_sessions VALUES(?,?,?,?,?,?)').run(
@@ -152,6 +153,48 @@ describe('trusted checkout boundary (mock provider, in-memory ledger only)', () 
     }
     expect(rows()).toEqual([]);
     expect(db.prepare('SELECT * FROM waffo_checkout_steps').all()).toEqual([]);
+  });
+
+  it('mirrors server-verified checkout_started idempotently into shipsite_events without exposing ref in props', async () => {
+    db.exec(eventsSchema);
+    createSession.mockResolvedValue({ checkoutUrl: 'https://pancake.waffo.ai/' });
+    const token = 'b'.repeat(64);
+    db.prepare('INSERT OR IGNORE INTO purchase_sessions VALUES(?,?,?,?,?,?)').run(
+      createHash('sha256').update(token).digest('hex'), 'synthetic', 'masked', 'test', Date.now() + 60000, 'test');
+    const pending: Promise<void>[] = [];
+    const flow_id = 'fl_abcdef0123456789';
+    const res = await worker.fetch(new Request(url, {
+      method: 'POST',
+      headers: {
+        ...consent,
+        'content-type': 'application/json',
+        cookie: '__Host-purchase=' + token,
+        'x-shipsite-flow-id': flow_id,
+      },
+      body: JSON.stringify({ sku: 'csv', confirmation: 'test' }),
+    }), { ...env, SHIPSITE_VERSION_ID: 'ver_bts_hlo681' }, { waitUntil: task => pending.push(task) });
+    await Promise.all(pending);
+    expect(res.status).toBe(200);
+    const { ref } = await res.json();
+    // Re-invoking countCheckout for the same intent is strictly idempotent.
+    await countCheckout(req({ ...consent, 'x-shipsite-flow-id': flow_id }), { ...env, SHIPSITE_VERSION_ID: 'ver_bts_hlo681' }, ref, false);
+    const siteRows = db.prepare('SELECT * FROM shipsite_events').all() as Array<{ id: string; name: string; path: string; props: string; sid: string }>;
+    expect(siteRows).toHaveLength(1);
+    expect(siteRows[0]).toMatchObject({
+      id: 'evt_waffo_checkout_started_' + ref.replaceAll('-', ''),
+      name: 'checkout_started',
+      path: '/api/pay/checkout',
+      sid: '',
+    });
+    expect(JSON.parse(siteRows[0].props)).toEqual({
+      provider: 'waffo',
+      plan_id: 'csv',
+      offer_id: 'csv',
+      surface: 'pricing_csv_pack',
+      site_version_id: 'ver_bts_hlo681',
+      flow_id,
+    });
+    expect(siteRows[0].props).not.toContain(ref);
   });
 
   it('never lets telemetry failure change the checkout response', async () => {

@@ -26,6 +26,19 @@ const productionOrigin = 'https://bulktechstack.com';
 const maxBytes = 4096;
 const eventNames = new Set([
   'page_view', 'task_start', 'task_complete', 'task_error', 'export', 'tool_job',
+  'paywall_shown', 'cta_click', 'free_trial_open', 'auth_required', 'checkout_error',
+]);
+const funnelEvents = new Set([
+  'paywall_shown', 'cta_click', 'free_trial_open', 'auth_required', 'checkout_error',
+]);
+const funnelSurfaces = new Set(['pricing_csv_pack', 'limit_banner']);
+const funnelMoments = new Set(['page', 'limit']);
+const funnelOffers = new Set(['csv']);
+const funnelVariants = new Set(['bts_pack_units_v1']);
+const funnelSources = new Set(['direct', 'nav', 'limit', 'external']);
+const authReasons = new Set(['google_signin_required', 'sign_in_cancelled']);
+const checkoutErrorReasons = new Set([
+  'cookies_disabled', 'storage_blocked', 'checkout_unavailable', 'plan_unavailable', 'navigation_failed',
 ]);
 const reasons = new Set([
   'invalid_input', 'invalid_domain', 'no_valid_domains', 'unsupported_format',
@@ -78,6 +91,10 @@ function campaignLabel(value: unknown): value is string {
     !/(?:[0-9]{7}|[a-f0-9]{16}|^(?:user|uid|sid|email|customer|account)[_-])/i.test(value);
 }
 
+function safeFlowId(value: unknown): value is string {
+  return typeof value === 'string' && /^fl_[a-f0-9]{16}$/.test(value);
+}
+
 function cleanProps(name: string, input: ObjectValue, probe: boolean, env: EventEnv): SafeProps {
   const props: SafeProps = {};
   if (probe) props.probe = 1;
@@ -125,6 +142,22 @@ function cleanProps(name: string, input: ObjectValue, probe: boolean, env: Event
     if (input.lane === 'device') props.lane = 'device';
     if (typeof input.ms === 'number' && Number.isFinite(input.ms) && input.ms >= 0 && input.ms <= 86400000) props.ms = Math.round(input.ms);
     if (typeof input.fmt === 'string' && ['csv', 'txt', 'csv+txt'].includes(input.fmt)) props.fmt = input.fmt;
+  }
+  if (funnelEvents.has(name)) {
+    if (typeof input.surface === 'string' && funnelSurfaces.has(input.surface)) props.surface = input.surface;
+    if (typeof input.moment === 'string' && funnelMoments.has(input.moment)) props.moment = input.moment;
+    if (typeof input.offer_id === 'string' && funnelOffers.has(input.offer_id)) props.offer_id = input.offer_id;
+    if (typeof input.variant === 'string' && funnelVariants.has(input.variant)) props.variant = input.variant;
+    if (typeof input.source === 'string' && funnelSources.has(input.source)) props.source = input.source;
+    if (safeFlowId(input.flow_id)) props.flow_id = input.flow_id;
+    if (name === 'auth_required') {
+      props.reason = typeof input.reason === 'string' && authReasons.has(input.reason)
+        ? input.reason : 'google_signin_required';
+    }
+    if (name === 'checkout_error') {
+      props.reason = typeof input.reason === 'string' && checkoutErrorReasons.has(input.reason)
+        ? input.reason : 'checkout_unavailable';
+    }
   }
   return props;
 }
