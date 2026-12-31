@@ -29,6 +29,24 @@ const content = {
     detail: 'This is a potential lookup budget, not a sender-IP test. The trace stops at the eleventh term. Depth shows the most nested includes reached, not the number of DNS packets. A dash means the trace could not be completed.',
     next: links(['dmarc', 'policy', 'agency']),
   },
+  dkim: {
+    description: 'Check seven common DKIM selectors across up to 10 sending domains. Find published keys, revoked keys and records that need review before a mail migration.',
+    action: 'Check DKIM selectors', headers: ['Sending domain', 'Selector', 'Key type', 'TXT evidence'],
+    detail: 'Each row represents one selector, not a verdict on the domain. No key found means this name returned no matching TXT record. Unavailable means the query failed. Neither proves the sender has DKIM turned off.',
+    next: links(['dmarc', 'spf', 'agency']),
+  },
+  caa: {
+    description: 'Compare certificate issuer rules and DNSSEC evidence for up to 10 zone apexes before a renewal or DNS migration.',
+    action: 'Check CAA and DNSSEC', headers: ['Zone apex', 'Exact CAA rules', 'DS count', 'DNSKEY count', 'DNSSEC evidence'],
+    detail: 'Enter zone apexes, not website URLs. Only records at the exact name are shown. No exact CAA is not permission to issue: check aliases and parent labels for inherited restrictions. Unavailable means the lookup failed.',
+    next: links(['ns', 'headers', 'agency']),
+  },
+  headers: {
+    description: 'Audit HTTPS redirects, HSTS and Content Security Policy across client websites. Track each response separately from your DNS and CSV inventory.',
+    action: 'Preview DNS providers', headers: ['Domain', 'Mail hint', 'DNS hint', 'CDN hint', 'DNS status'],
+    detail: 'This preview checks DNS only. A CDN hint does not establish which headers reached a browser. Neither this preview nor CSV Studio tests redirects, HSTS or CSP.',
+    next: links(['caa', 'agency', 'ns']),
+  },
   agency: {
     description: 'Preview email, DNS and CDN provider hints for 10 client domains. Then enrich a Web Agency or RevOps account list and join the CSV back to your CRM.',
     action: 'Preview client domains', headers: ['Domain', 'Mail hint', 'DNS hint', 'CDN hint', 'Status'],
@@ -56,7 +74,28 @@ const workflows = `<div class="workflows"><section><h2>Check a file with Node.js
 <pre>python extensions/chrome-bulktechstack/build.py</pre>
 <ol><li>Open <code>chrome://extensions</code> and enable Developer mode.</li><li>Choose <strong>Load unpacked</strong> and select <code>extensions/chrome-bulktechstack/dist/</code>.</li><li>On a regular web page, open the extension and click <strong>Check DNS</strong>.</li></ol><p>Only the current hostname goes to Google Public DNS, not the full URL.</p></section></div>`;
 
+const checklist = `<fieldset data-checklist><legend>Manual checklist · one website at a time</legend>
+<p>Use the Network panel with Preserve log on. Keep the status, final URL and response headers in a working copy of your client list. Tick a step when you have recorded the result, even if it failed.</p>
+<label><input type="checkbox"> 1. Trace the HTTP → HTTPS redirect</label>
+<p>Check the apex and www host separately. Record each status and Location through to the expected HTTPS page. A browser’s internal HSTS upgrade does not prove the server redirects HTTP. Flag loops and any return to HTTP.</p>
+<label><input type="checkbox"> 2. Read HSTS on the HTTPS response</label>
+<p>Copy <code>Strict-Transport-Security</code> and its max-age in seconds. Zero clears the host’s policy. Note includeSubDomains and confirm coverage with the owner before extending it to other hosts.</p>
+<label><input type="checkbox"> 3. Separate enforced CSP from reporting</label>
+<p>On the final HTML document, record <code>Content-Security-Policy</code> and its script-src or default-src. <code>Content-Security-Policy-Report-Only</code> reports violations without blocking them. Repeat on login and app pages where policies may differ.</p>
+<output aria-live="polite"></output></fieldset>
+<h2>Match observations to client accounts</h2><p>Keep one row per URL with account ID, timestamp, redirect chain, HSTS, CSP mode and owner. For example, a 301 followed by a 200 with report-only CSP needs a CSP review, not a redirect fix.</p>
+<p><a href="/csv-tech-stack-checker/">Check up to 10 unique domains free in CSV Studio</a>. Join provider hints by account ID. Keep the header evidence in your own columns.</p>
+<h2>Preview DNS provider hints only</h2>`;
+
 const notes: Partial<Record<View, string>> = {
+  dkim: `<h2>Which selector does your sender use?</h2>
+<p>Read <code>d=</code> and <code>s=</code> in the DKIM-Signature of a recent message. For <code>d=example.org; s=google</code>, the name is <code>google._domainkey.example.org</code>. Enter the signing domain here, not the recipient’s domain.</p>
+<p>Common defaults: Google Workspace (google), Microsoft 365 (selector1 and selector2), Mailchimp (k1), SendGrid (s1 and s2) and Resend (resend). These names are not unique to a provider. Custom selectors need a separate lookup.</p>
+<p>An empty <code>p=</code> revokes a key. Multiple records or malformed tags need review with the sender. A published key is a TXT observation, not a signature verification or evidence that a selector is active. Confirm the message result in Authentication-Results.</p>`,
+  caa: `<div class="workflows"><section><h2>Can the renewal use this issuer?</h2>
+<p>Compare <code>issue</code> with the planned certificate authority. For wildcard names, use <code>issuewild</code> if present; otherwise use issue. A lone semicolon denies all issuers for that rule, but another applicable record can still permit one. Check parameters and any flagged records before renewal. <code>iodef</code> is a reporting destination, not an issuer.</p></section>
+<section><h2>Is the delegation authenticated?</h2>
+<p>Enabled requires both a parent DS and a zone DNSKEY with Google Public DNS’s authenticated data (AD) flag on both answers. No DS observed is not proof that an individual subdomain is unsigned. A DS without a key, a validation failure or an unauthenticated response needs review with the DNS operator. This tool does not validate the chain independently.</p></section></div>`,
   dmarc: `<h2>Who reviews the reports?</h2>
 <p>Start with <code>p=none</code> rows. The domain asks for monitoring, not filtering. If <code>rua</code> is missing, ask the client how they track legitimate senders. If it lists a former agency, confirm who controls that mailbox before the handoff.</p>
 <p><code>p=quarantine</code> asks receivers to treat failing mail as suspicious. <code>p=reject</code> asks them to refuse it. Receivers make the final decision. Check legitimate mail streams before recommending a stricter policy.</p>`,
@@ -78,6 +117,8 @@ export function renderBulk(view: View, script: string) {
   const schema = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin + url })) };
   const requests = view === 'spf' ? 'The check requests SPF TXT records for each host and its include and redirect targets.'
     : view === 'dmarc' ? 'The check requests only _dmarc TXT records. No reports are sent.'
+    : view === 'dkim' ? 'Each domain sends seven selector TXT queries. No email or message content is needed.'
+    : view === 'caa' ? 'Each domain sends CAA, DS and DNSKEY queries.'
     : 'Each check requests MX, NS, CNAME, SPF and DMARC records.';
   const fixture = sampleRows(view).map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
@@ -88,15 +129,15 @@ p{max-width:68ch}a,output{color:#096574}a{display:inline-flex;align-items:center
 .workflows{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,360px),1fr));gap:24px}section{min-width:0}form,footer{border-block:1px solid #cbd2d7;margin:24px 0;padding:20px 0}
 textarea,pre,code,td{font:1rem/1.55 'IBM Plex Mono',monospace;white-space:pre-wrap;font-variant-numeric:tabular-nums}textarea{display:block;width:100%;min-height:152px;padding:12px;margin:8px 0;border:1px solid #68747c}
 button{font:inherit;min-height:44px;padding:8px 14px;background:#171b21;color:white;border:0;cursor:pointer;margin:4px 0}button+button,th,pre{background:#e6ebee;color:#171b21}button:disabled{background:#515c63;cursor:wait}output{display:block}
-.scroll{overflow:auto}table{border-collapse:collapse;width:100%;background:white}caption,label{font-weight:600}th,td,caption,pre{padding:12px;text-align:left}td,th{min-width:9rem;border-bottom:1px solid #cbd2d7;vertical-align:top}td{font-size:.9rem}a:hover{text-decoration-thickness:2px}:focus-visible{outline:3px solid #096574;outline-offset:3px}.skip:not(:focus){position:absolute;clip-path:inset(100%)}
+fieldset{min-width:0;margin:24px 0;border:1px solid #cbd2d7;padding:16px;background:white}legend{font-weight:600}fieldset label{display:flex;align-items:center;gap:12px;min-height:44px;cursor:pointer}fieldset input{flex:none;width:20px;height:20px;accent-color:#096574}fieldset p{margin:4px 0 16px}.scroll{overflow:auto}table{border-collapse:collapse;width:100%;background:white}caption,label{font-weight:600}th,td,caption,pre{padding:12px;text-align:left}td,th{min-width:9rem;border-bottom:1px solid #cbd2d7;vertical-align:top}td{font-size:.9rem}a:hover{text-decoration-thickness:2px}:focus-visible{outline:3px solid #096574;outline-offset:3px}.skip:not(:focus){position:absolute;clip-path:inset(100%)}
 </style></head><body><a class="skip" href="#main">Skip to content</a><nav><a href="/">BulkTechStack</a> / <a href="/dns-stack-decoder/">DNS Stack Decoder</a></nav>
-<main id="main"><h1>${title}</h1><p>${description}</p>${view === 'all' ? workflows : ''}
+<main id="main"><h1>${title}</h1><p>${description}</p>${view === 'all' ? workflows : view === 'headers' ? checklist : ''}
 <form data-view="${view}" hidden><label for="hosts">One public hostname per line</label> · Up to 10 unique domains
 <textarea id="hosts" autocomplete="off" autocapitalize="none" spellcheck="false" aria-describedby="privacy" placeholder="example.org&#10;example.net"></textarea>
 <p id="privacy">Only check domains you’re authorized to use. Google Public DNS receives the hostnames and your IP address. ${requests}</p>
 <button type="submit">${action}</button> <button type="button">Load sample</button><output aria-live="polite"></output></form>
 <noscript>Enable JavaScript to run a browser check. The example below uses local sample data.</noscript>
 <div class="scroll" tabindex="0" role="region" aria-label="DNS results"><table><caption>Sample results · illustrative only</caption><thead><tr>${headers.map(h => `<th scope="col">${h}</th>`).join('')}</tr></thead><tbody>${fixture}</tbody></table></div>
-<p>${detail}</p>${notes[view] ?? ''}<footer><a href="/csv-tech-stack-checker/">Keep account IDs with your results → CSV Studio</a><br><a href="/pricing/#csv-pack">CSV Pack — $29 once · 5 batches of up to 250 unique domains each</a></footer>
+<p>${detail}</p>${notes[view] ?? ''}<footer><a href="/csv-tech-stack-checker/">Keep account IDs with ${['dkim', 'caa', 'headers'].includes(view) ? 'a separate provider inventory' : 'your results'} → CSV Studio</a><br><a href="/pricing/#csv-pack">CSV Pack — $29 once · 5 batches of up to 250 unique domains each</a></footer>
 <h2>Related checks</h2>${next}</main><script>${script}</script></body></html>`;
 }

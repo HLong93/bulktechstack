@@ -24,11 +24,20 @@ function identify(records, table) {
   return [...new Set(matches.map(([, vendor]) => vendor))]
 }
 
+// Opt-in browser checks only. Do not expand the CLI/extension's five-question inspect().
+const security = { dkim: ['TXT', 16], caa: ['CAA', 257], ds: ['DS', 43], dnskey: ['DNSKEY', 48] }
+export function querySecurity(name, field, request = fetch) {
+  if (!Object.hasOwn(security, field)) throw new Error('Expected a security field.')
+  return query(name, field, request)
+}
+
 async function query(domain, field, request) {
-  const [type, code] = questions[field]
+  const [type, code] = questions[field] ?? security[field]
   const name = field === 'dmarc' ? `_dmarc.${domain}` : domain
   const url = new URL('https://dns.google/resolve')
+  if (name.length > 253) return { field, values: [], error: `${field}:NAME_TOO_LONG` }
   url.search = new URLSearchParams({ name, type }).toString()
+  if (field === 'ds' || field === 'dnskey') url.searchParams.set('do', '1')
   const failure = reason => ({ field, values: [], error: `${field}:${reason}` })
   try {
     const response = await request(url, {
@@ -40,13 +49,17 @@ async function query(domain, field, request) {
     if (!Number.isInteger(body?.Status) || body.TC || (body.Answer !== undefined && !Array.isArray(body.Answer))) return failure('INVALID_RESPONSE')
     if (body.Status === 3) return { field, values: [], missing: true }
     if (body.Status !== 0) return failure(`DNS_${body.Status}`)
-    let values = (body.Answer ?? []).filter(item => item?.type === code).map(item => item.data)
+    // TXT may be reached through a provider CNAME. Never credit an alias target's zone to the input apex.
+    const exact = field === 'caa' || field === 'ds' || field === 'dnskey'
+    let values = (body.Answer ?? []).filter(item => item?.type === code &&
+      (!exact || item.name?.toLowerCase().replace(/\.$/, '') === name)).map(item => item.data)
     if (values.some(value => typeof value !== 'string')) return failure('INVALID_RESPONSE')
     if (type === 'TXT') {
       const version = field === 'spf' ? /^v=spf1(?:\s|$)/i : /^v=DMARC1\s*;/i
-      values = values.map(value => value.replace(/^"|"$/g, '').replace(/"\s*"/g, '')).filter(value => version.test(value))
+      values = values.map(value => value.replace(/^"|"$/g, '').replace(/"\s*"/g, ''))
+      if (field !== 'dkim') values = values.filter(value => version.test(value))
     }
-    return { field, values: [...new Set(values)].sort() }
+    return { field, values: [...new Set(values)].sort(), authenticated: body.AD === true }
   } catch (error) {
     if (error.name === 'TimeoutError') return failure('TIMEOUT')
     return failure(error.name === 'SyntaxError' ? 'INVALID_RESPONSE' : 'NETWORK')
