@@ -1,4 +1,5 @@
 import type { CanonicalPath } from './pageMeta';
+import { RunsOnWhatRejoinExample } from './components/RunsOnWhatRejoinExample';
 import BuiltWithPage from './pages/BuiltWithPage';
 import { LegalPage } from './pages/LegalPages';
 
@@ -37,6 +38,20 @@ function content(path: Exclude<CanonicalPath, '/404'>) {
     return <LegalPage kind={policies[path]} onNavigate={() => {}} />;
   }
   const [heading, summary] = summaries[path];
+  if (path === '/vs-runsonwhat/') {
+    return (
+      <>
+        <section className="bts-page-head">
+          <div className="bts-container-wide">
+            <h1 className="bts-page-title">{heading}</h1>
+            <p className="bts-page-lead">{summary}</p>
+            <noscript><p className="bts-muted">Enable JavaScript to use the interactive tools and account features.</p></noscript>
+          </div>
+        </section>
+        <RunsOnWhatRejoinExample />
+      </>
+    );
+  }
   return (
     <section className="bts-page-head" id={path === '/pricing/' ? 'csv-pack' : undefined}>
       <div className="bts-container">
