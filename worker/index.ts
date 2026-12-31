@@ -241,6 +241,9 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
     status = 404;
   }
   const headers = new Headers(asset.headers);
+  if (pathname === '/llms.txt' && status === 200) {
+    headers.set('Content-Type', 'text/plain; charset=utf-8');
+  }
   headers.set('Cache-Control', noStore['Cache-Control']);
   headers.delete('Cloudflare-CDN-Cache-Control');
   headers.delete('CDN-Cache-Control');
