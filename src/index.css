@@ -2007,7 +2007,7 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
   .locale-hint, .bts-skip-link, .bts-header, .bts-footer, .bts-toast-stack, .bts-drawer-backdrop,
   .cmd-backdrop, .obs-rail, .obs-hud-top, .obs-hud-bottom,
   .obs-xray-pills, .obs-canvas-lens, .obs-hover-lens, .wb-playbook-bar, .wb-pack-strip,
-  .wb-ai-bridge-actions, .wb-ai-bridge-tabs, .wb-ai-bridge-channels { display: none !important; }
+  .wb-ai-bridge-actions, .wb-ai-bridge-tabs, .wb-ai-bridge-channels, .bts-email-band { display: none !important; }
   .obs-cockpit, .wb-body, .atlas-layout, .csv-workspace { display: block; min-height: auto; }
   .wb-inspector-rail, .atlas-plate { position: static; max-height: none; border-left: 0; }
   * { backdrop-filter: none !important; -webkit-backdrop-filter: none !important; box-shadow: none !important; }
@@ -2021,3 +2021,171 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .bts-pack-balance > div { flex:1 1 360px; }
 .bts-pack-balance p { color:var(--bts-ink-muted); margin:3px 0 0; }
 .bts-pack-balance strong, .bts-pack-balance a { color:var(--bts-signal-bright); }
+
+/* 15. First-Party Tech Stack CSV Summary Email Dispatch Band */
+
+.bts-email-band {
+  width: 100%;
+  background: var(--bts-bg-base);
+  border-bottom: var(--bd);
+  padding-block: 24px;
+}
+.bts-email-shell {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1.05fr) minmax(0, 1fr);
+  gap: 24px;
+  align-items: center;
+  padding: 20px 22px;
+  background: var(--bts-bg-elevated);
+  border: var(--bd);
+}
+.bts-email-shell::before {
+  content: '';
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 2px;
+  background: var(--bts-signal);
+}
+.bts-email-copy {
+  display: grid;
+  gap: 6px;
+  min-width: 0;
+}
+.bts-email-eyebrow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 600;
+  letter-spacing: 0.05em;
+  color: var(--bts-signal-bright);
+}
+.bts-email-title {
+  margin: 0;
+  font: 600 1.25rem/1.15 var(--bts-font-display);
+  letter-spacing: -0.015em;
+  color: var(--bts-ink-primary);
+}
+.bts-email-lead {
+  margin: 0;
+  font-size: 0.875rem;
+  line-height: 1.5;
+  color: var(--bts-ink-secondary);
+  max-width: 62ch;
+}
+.bts-email-form {
+  display: grid;
+  gap: 10px;
+  min-width: 0;
+}
+.bts-hp-field {
+  position: absolute;
+  left: -9999px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.bts-email-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 10px;
+  align-items: end;
+}
+.bts-email-field {
+  display: grid;
+  gap: 5px;
+  min-width: 0;
+}
+.bts-email-label {
+  font-size: 0.72rem;
+  font-weight: 500;
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+  color: var(--bts-ink-muted);
+}
+.bts-email-field .bts-input {
+  height: 40px;
+  min-height: 40px;
+  width: 100%;
+}
+.bts-email-submit {
+  height: 40px;
+  min-height: 40px;
+  padding-inline: 16px;
+  white-space: nowrap;
+}
+.bts-email-optin {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+  font-size: 0.8125rem;
+  line-height: 1.4;
+  color: var(--bts-ink-secondary);
+  cursor: pointer;
+}
+.bts-email-optin input[type='checkbox'] {
+  width: 16px;
+  height: 16px;
+  margin-top: 2px;
+  flex-shrink: 0;
+  accent-color: var(--bts-signal);
+  cursor: pointer;
+}
+.bts-email-status {
+  margin: 0;
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 7px 10px;
+  border-radius: 2px;
+  font-size: 0.8125rem;
+  font-weight: 500;
+}
+.bts-email-status.is-ok {
+  background: var(--bts-bg-wire);
+  border: 1px solid var(--bts-status-ok-dot);
+  color: var(--bts-status-ok);
+}
+.bts-email-status.is-err {
+  background: var(--bts-bg-wire);
+  border: 1px solid var(--bts-status-err-dot);
+  color: var(--bts-status-err);
+}
+
+@media (max-width: 960px) {
+  .bts-email-shell {
+    grid-template-columns: 1fr;
+    gap: 16px;
+  }
+}
+@media (max-width: 768px), (pointer: coarse) {
+  .bts-email-field .bts-input,
+  .bts-email-submit {
+    min-height: 44px;
+    height: 44px;
+  }
+  .bts-email-optin {
+    min-height: 44px;
+    align-items: center;
+  }
+}
+@media (max-width: 540px) {
+  .bts-email-shell {
+    padding: 16px;
+  }
+  .bts-email-row {
+    grid-template-columns: 1fr;
+  }
+  .bts-email-submit {
+    width: 100%;
+  }
+}
+@media (max-width: 480px) {
+  .bts-email-field .bts-input {
+    font-size: 1rem;
+  }
+}

@@ -27,6 +27,7 @@ import {
   type ActiveSnapshotDiffState,
 } from './components/IntelligenceWorkbench';
 import { Footer } from './components/Footer';
+import { EmailReportCard } from './components/EmailReportCard';
 import {
   buildExportCsv,
   hasBinaryOrPdfSignature,
@@ -1844,6 +1845,9 @@ export default function App() {
                 deepSubdomains={deepSubdomains}
               />
             </section>
+
+            {/* First-party CSV Summary Email Capture */}
+            <EmailReportCard sourcePath="/" results={results} isSnapshot={isSnapshot} />
 
             {/* Act III — 134+2 Specimen Directory Atlas (#signals) */}
             <Suspense

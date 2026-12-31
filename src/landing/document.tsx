@@ -38,6 +38,9 @@ export function renderDocument(shell: string, path: string): string {
   }
   let html = shell.replace('<html lang="en"', `<html lang="${lang}"`)
     .replace(/<title>[^<]+<\/title>/, () => tags.join('\n    '));
+  if (path !== '/') {
+    html = html.replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '');
+  }
   for (const [name, value] of Object.entries({
     description, 'og:title': title, 'og:description': description,
     'twitter:title': title, 'twitter:description': description,

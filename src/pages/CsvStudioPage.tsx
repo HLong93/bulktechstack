@@ -5,6 +5,7 @@ import {
   IntelligenceWorkbench,
   type ActiveSnapshotDiffState,
 } from '../components/IntelligenceWorkbench';
+import { EmailReportCard } from '../components/EmailReportCard';
 import { getDetectedVendors } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import type {
@@ -608,6 +609,12 @@ export function CsvStudioPage({
           deepSubdomains={deepSubdomains}
         />
       </section>
+
+      <EmailReportCard
+        sourcePath="/csv-tech-stack-checker/"
+        results={results}
+        isSnapshot={isSnapshot}
+      />
     </div>
   );
 }
