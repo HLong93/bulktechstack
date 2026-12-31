@@ -1,0 +1,13 @@
+{
+  "name": "bulktechstack-cli",
+  "version": "0.1.0",
+  "description": "Turn public DNS and email records into evidence-backed CSV or JSON rows.",
+  "license": "MIT",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "bin": { "bulktechstack-cli": "cli.mjs" },
+  "files": ["cli.mjs", "dns.mjs", "io.mjs"],
+  "scripts": { "test": "node --test checks/dns.mjs checks/io.mjs" },
+  "repository": { "type": "git", "url": "git+https://github.com/HLong93/bulktechstack.git", "directory": "packages/cli" },
+  "homepage": "https://bulktechstack.com/"
+}

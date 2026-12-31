@@ -1,0 +1,20 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>BulkTechStack DNS Inspector</title>
+<link rel="stylesheet" href="popup.css">
+<header><img src="icons/32.png" width="24" height="24" alt="">BulkTechStack <span>DNS Inspector</span></header>
+<main>
+  <h1>Current hostname</h1>
+  <p id="notice">Checking sends this hostname and its _dmarc name to Google Public DNS. No page content or URL path is sent.</p>
+  <button type="button" disabled aria-describedby="notice">Check DNS</button>
+  <p role="status" aria-live="polite">Reading the current tab…</p>
+  <dl></dl>
+</main>
+<footer>
+  <a href="https://bulktechstack.com/" target="_blank" rel="noopener noreferrer">Scan 10–250 domains on BulkTechStack</a>
+  <p>10 free per batch · Up to 250 with CSV Pack</p>
+</footer>
+<script type="module" src="main.mjs"></script>
+</html>
