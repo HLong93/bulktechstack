@@ -88,6 +88,11 @@ import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
 import { recordExport } from '../analytics/measurement';
 import { useBilling } from '../billing';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
+import {
+  canShowPackUpgrade,
+  formatWorkbenchPackHeadline,
+  formatWorkbenchPackLead,
+} from '../engine/packCopy';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
   copyTextReliable,
@@ -281,6 +286,7 @@ export function IntelligenceWorkbench({
 }: IntelligenceWorkbenchProps) {
   const wbId = useId();
   const billing = useBilling();
+  const showPackUpgrade = canShowPackUpgrade(billing);
   const isSnapshotMode = Boolean(isSnapshot ?? isSample);
   const isDeepSubdomains = Boolean(deepSubdomains ?? deepSubdomainScan);
 
@@ -1896,9 +1902,8 @@ export function IntelligenceWorkbench({
             <Clock size={14} aria-hidden="true" />
             <span>
               <strong>{deferredList.length}</strong> additional unique{' '}
-              {deferredList.length === 1 ? 'host' : 'hosts'} deferred in the
-              10-host free browser slice (excluded from matched/maturity KPI
-              denominators).
+              {deferredList.length === 1 ? 'host' : 'hosts'} deferred in this
+              batch (excluded from matched/maturity KPI denominators).
             </span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
@@ -1911,7 +1916,7 @@ export function IntelligenceWorkbench({
                 Scan Next {Math.min(FREE_ROWS, deferredList.length)}
               </button>
             )}
-            {onViewPack && billing.credits === 0 && (
+            {onViewPack && showPackUpgrade && (
               <button
                 type="button"
                 className="bts-btn bts-btn-secondary bts-btn-sm"
@@ -3045,23 +3050,26 @@ export function IntelligenceWorkbench({
         )}
       </div>
 
-      {/* Calm, non-pushy Free vs $29 once CSV Pack scale strip shown after results load */}
-      {scannedResults.length > 0 && !isScanning && onViewPack && billing.credits === 0 && (
+      {/* Calm, non-pushy Free vs $29 once CSV Pack scale strip shown only when balance is known to be 0 */}
+      {scannedResults.length > 0 && !isScanning && onViewPack && showPackUpgrade && (
         <aside className="wb-pack-strip" aria-label="Scale up to larger CSV exports with CSV Pack">
           <div className="wb-pack-strip-main">
             <div className="wb-pack-strip-head">
               <h3 className="bts-display wb-pack-strip-title">
-                {deferredList.length > 0
-                  ? `Finish all ${sheet.uniqueHosts.length} unique domains without manual slicing`
-                  : isSample
-                    ? 'Ready to enrich a full CRM export without a subscription?'
-                    : 'Enriching a larger territory or event list next?'}
+                {formatWorkbenchPackHeadline(
+                  sheet.uniqueHosts.length,
+                  deferredList.length,
+                  Boolean(isSample),
+                  PACK_ROWS
+                )}
               </h3>
               <p className="wb-pack-strip-lead">
-                Batches up to <span className="bts-num">{FREE_ROWS}</span> unique domains stay free
-                with full UTF-8 BOM CSV export. For a <span className="bts-num">{PACK_ROWS}</span>
-                -account list, Free takes <span className="bts-num">25</span> separate slices — CSV
-                Pack runs all <span className="bts-num">{PACK_ROWS}</span> unique domains in one pass.
+                {formatWorkbenchPackLead(
+                  sheet.uniqueHosts.length,
+                  deferredList.length,
+                  FREE_ROWS,
+                  PACK_ROWS
+                )}
               </p>
             </div>
 
@@ -3072,8 +3080,8 @@ export function IntelligenceWorkbench({
                   <span className="bts-mono bts-num wb-pack-tier-price">$0</span>
                 </div>
                 <div className="wb-pack-tier-facts bts-mono bts-num">
-                  <span>Up to {FREE_ROWS} unique domains / batch</span>
-                  <span>Free BOM CSV export · 25 slices for {PACK_ROWS} hosts</span>
+                  <span>Up to {FREE_ROWS} unique domains / free run</span>
+                  <span>1 upload, 1 unified CSV export · 25 free runs for {PACK_ROWS} hosts</span>
                 </div>
               </div>
 
@@ -3083,8 +3091,8 @@ export function IntelligenceWorkbench({
                   <span className="bts-mono bts-num wb-pack-tier-price">$29 once</span>
                 </div>
                 <div className="wb-pack-tier-facts bts-mono bts-num">
-                  <span>5 batches × {PACK_ROWS} unique domains (1,250 total)</span>
-                  <span>No subscription · credits never expire · ~$0.023/host</span>
+                  <span>5 paid runs × {PACK_ROWS} unique domains (1,250 total)</span>
+                  <span>1 paid run for {PACK_ROWS} hosts · 1 upload, 1 unified export · ~$0.023/host</span>
                 </div>
               </div>
             </div>

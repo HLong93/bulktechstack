@@ -42,7 +42,12 @@ import {
   isValidDomain,
   normalizeDomain,
 } from './engine/domainSignals';
-import { getPresetById } from './engine/presets';
+import { getPresetById, INDUSTRY_DEMO_OPTIONS } from './engine/presets';
+import {
+  createDemoRequestGate,
+  hasCustomBatchWork,
+  loadIndustryDemosModule,
+} from './engine/industryDemoFlow';
 import {
   isAudioTelemetryEnabled,
   playCompleteChime,
@@ -255,6 +260,11 @@ export default function App() {
   const [selectedColumn, setSelectedColumn] = useState<string>('Domain');
   const [activePresetId, setActivePresetId] = useState<PresetBatch['id'] | null>('ai-giants');
   const [activeIndustryDemoId, setActiveIndustryDemoId] = useState<IndustryDemoId | null>(null);
+  const [loadingIndustryDemoId, setLoadingIndustryDemoId] = useState<IndustryDemoId | null>(null);
+  const [industryDemoError, setIndustryDemoError] = useState<{
+    demoId: IndustryDemoId;
+    message: string;
+  } | null>(null);
 
   const [results, setResults] = useState<Record<string, DomainScanResult>>(() => ({
     ...VERIFIED_SNAPSHOT_RESULTS,
@@ -315,6 +325,21 @@ export default function App() {
   const pendingProgressRef = useRef<BatchProgress | null>(null);
   const didHydrateUrlRef = useRef<boolean>(false);
   const shareTimerRef = useRef<number | null>(null);
+  const demoGateRef = useRef(createDemoRequestGate());
+  const sampleBaselineRef = useRef<{ untouched: boolean; baselineText: string | null }>({
+    untouched: true,
+    baselineText: VERIFIED_SNAPSHOT_HOSTS.join('\n'),
+  });
+
+  const invalidatePendingBatchRequests = useCallback(() => {
+    demoGateRef.current.invalidate();
+    setLoadingIndustryDemoId(null);
+    setIndustryDemoError(null);
+  }, []);
+
+  const markCustomBatchWork = useCallback(() => {
+    sampleBaselineRef.current = { untouched: false, baselineText: null };
+  }, []);
 
   // Sync theme to document root + meta theme-color + localStorage
   useEffect(() => {
@@ -385,6 +410,7 @@ export default function App() {
   // Cleanup any in-flight scan or timers on unmount
   useEffect(() => {
     return () => {
+      demoGateRef.current.invalidate();
       if (abortRef.current) {
         abortRef.current.abort();
       }
@@ -569,10 +595,12 @@ export default function App() {
       if (abortRef.current) {
         abortRef.current.abort();
       }
+      invalidatePendingBatchRequests();
       if (hostsToRun.length === 0) {
         setError('Enter at least one valid domain such as stripe.com.');
         return;
       }
+      markCustomBatchWork();
 
       const controller = new AbortController();
       abortRef.current = controller;
@@ -707,7 +735,16 @@ export default function App() {
         }
       }
     },
-    [deepSubdomains, flushStreamImmediately, results, scheduleStreamFlush, traces, settle]
+    [
+      deepSubdomains,
+      flushStreamImmediately,
+      invalidatePendingBatchRequests,
+      markCustomBatchWork,
+      results,
+      scheduleStreamFlush,
+      traces,
+      settle,
+    ]
   );
 
   const executeScanForSheet = useCallback(
@@ -717,6 +754,7 @@ export default function App() {
       deepOverride?: boolean,
       measurementAction: 'retry' | 'adjust' | 'another' | 'hydrate' = 'another'
     ) => {
+      invalidatePendingBatchRequests();
       if (targetSheet.uniqueHosts.length === 0) {
         setError('Enter at least one valid domain such as stripe.com.');
         return;
@@ -773,7 +811,7 @@ export default function App() {
         customNotice: statusNote,
       });
     },
-    [runLiveHosts, debit]
+    [invalidatePendingBatchRequests, runLiveHosts, debit]
   );
 
   // One-shot Shareable URL Hydration (?scan=stripe.com,linear.app&deep=1&playbook=...&view=...)
@@ -842,6 +880,8 @@ export default function App() {
       return;
     }
 
+    invalidatePendingBatchRequests();
+    markCustomBatchWork();
     setCsvRawText(null);
     setSheet(null);
     setSelectedColumn('Domain');
@@ -855,9 +895,10 @@ export default function App() {
 
     const parsed = parseDomainListText(uniqueValid.join('\n'), 'shared-url');
     void executeScanForSheet(parsed, true, parsedDeep, 'hydrate');
-  }, [executeScanForSheet]);
+  }, [executeScanForSheet, invalidatePendingBatchRequests, markCustomBatchWork]);
 
   const handleStopScan = useCallback(() => {
+    invalidatePendingBatchRequests();
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -866,7 +907,7 @@ export default function App() {
     setBusy(false);
     if (!payingCredit.current && !debit) setCreditNote('Stopped before completion. No credit used.');
     setNotice('Scan stopped. Resolved hosts remain inspectable below.');
-  }, [flushStreamImmediately, debit]);
+  }, [flushStreamImmediately, invalidatePendingBatchRequests, debit]);
 
   const handleRunScan = useCallback(() => {
     const targetSheet =
@@ -937,6 +978,8 @@ export default function App() {
         setError(`"${rawDomain}" is not a valid domain hostname.`);
         return;
       }
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       setCsvRawText(null);
       setSheet(null);
       setSelectedColumn('Domain');
@@ -951,7 +994,7 @@ export default function App() {
       }
       void executeScanForSheet(parsed, true);
     },
-    [executeScanForSheet, navigate, route.path]
+    [executeScanForSheet, invalidatePendingBatchRequests, markCustomBatchWork, navigate, route.path]
   );
 
   const handleLaunchXRayBatch = useCallback(
@@ -963,6 +1006,8 @@ export default function App() {
         navigate('/');
         return;
       }
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       setCsvRawText(null);
       setSheet(null);
       setSelectedColumn('Domain');
@@ -974,7 +1019,7 @@ export default function App() {
       const parsed = parseDomainListText(cleanHosts.join('\n'), 'xray-batch');
       void executeScanForSheet(parsed, true);
     },
-    [executeScanForSheet, navigate]
+    [executeScanForSheet, invalidatePendingBatchRequests, markCustomBatchWork, navigate]
   );
 
   const handleCopyShareUrl = useCallback(async () => {
@@ -1083,6 +1128,8 @@ export default function App() {
 
   const handleDomainsTextChange = useCallback(
     (value: string) => {
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       setDomainsText(value);
       setError(null);
       setActivePresetId(null);
@@ -1092,63 +1139,80 @@ export default function App() {
         setCsvRawText(null);
       }
     },
-    [sheet]
+    [invalidatePendingBatchRequests, markCustomBatchWork, sheet]
   );
 
-  const handleFileUpload = useCallback(async (file: File) => {
-    setError(null);
-    setNotice(null);
-    const parsed = await parseUploadedFile(file);
-    if (parsed.error) {
-      setError(parsed.error);
-      setSheet(null);
-      setCsvRawText(null);
-      return;
-    }
-
-    try {
-      const buf = await file.arrayBuffer();
-      const bytes = new Uint8Array(buf);
-      if (hasBinaryOrPdfSignature(bytes)) {
-        setError(UNSUPPORTED_FILE_ERROR);
+  const handleFileUpload = useCallback(
+    async (file: File) => {
+      const uploadToken = demoGateRef.current.next();
+      setLoadingIndustryDemoId(null);
+      setIndustryDemoError(null);
+      setError(null);
+      setNotice(null);
+      const parsed = await parseUploadedFile(file);
+      if (!demoGateRef.current.isCurrent(uploadToken)) return;
+      if (parsed.error) {
+        setError(parsed.error);
         setSheet(null);
         setCsvRawText(null);
         return;
       }
-      const text = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
-      setCsvRawText(text);
-    } catch {
-      setCsvRawText(null);
-    }
 
-    setSheet(parsed);
-    setSelectedColumn(parsed.domainColumn);
-    setActivePresetId(null);
-    setActiveIndustryDemoId(null);
-    setDomainsText(parsed.uniqueHosts.join('\n'));
-    setResults({});
-    setTraces([]);
-    setSnapshotKind(null);
-    setDeferredHosts(parsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
-    setActiveSnapshotDiff(null);
-    setInspectedHost(null);
-    setNotice(
-      `Loaded ${parsed.sourceName}: ${parsed.totalRows} row${parsed.totalRows === 1 ? '' : 's'} (${parsed.uniqueHosts.length} unique host${parsed.uniqueHosts.length === 1 ? '' : 's'}).`
-    );
-  }, []);
+      let decodedText: string | null = null;
+      try {
+        const buf = await file.arrayBuffer();
+        if (!demoGateRef.current.isCurrent(uploadToken)) return;
+        const bytes = new Uint8Array(buf);
+        if (hasBinaryOrPdfSignature(bytes)) {
+          setError(UNSUPPORTED_FILE_ERROR);
+          setSheet(null);
+          setCsvRawText(null);
+          return;
+        }
+        decodedText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
+      } catch {
+        if (!demoGateRef.current.isCurrent(uploadToken)) return;
+        decodedText = null;
+      }
+
+      markCustomBatchWork();
+      setCsvRawText(decodedText);
+      setSheet(parsed);
+      setSelectedColumn(parsed.domainColumn);
+      setActivePresetId(null);
+      setActiveIndustryDemoId(null);
+      setDomainsText(parsed.uniqueHosts.join('\n'));
+      setResults({});
+      setTraces([]);
+      setSnapshotKind(null);
+      setDeferredHosts(parsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
+      setActiveSnapshotDiff(null);
+      setInspectedHost(null);
+      setNotice(
+        `Loaded ${parsed.sourceName}: ${parsed.totalRows} row${parsed.totalRows === 1 ? '' : 's'} (${parsed.uniqueHosts.length} unique host${parsed.uniqueHosts.length === 1 ? '' : 's'}).`
+      );
+    },
+    [markCustomBatchWork]
+  );
 
   const handleClearFile = useCallback(() => {
+    invalidatePendingBatchRequests();
+    markCustomBatchWork();
     setSheet(null);
     setCsvRawText(null);
     setSelectedColumn('Domain');
+    setActiveIndustryDemoId(null);
     setError(null);
     setNotice(null);
     setDeferredHosts([]);
-  }, []);
+  }, [invalidatePendingBatchRequests, markCustomBatchWork]);
 
   const handleSelectColumn = useCallback(
     (column: string) => {
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       setSelectedColumn(column);
+      setActiveIndustryDemoId(null);
       if (csvRawText && sheet) {
         const reparsed = parseCsvText(csvRawText, sheet.sourceName, column);
         if (!reparsed.error) {
@@ -1164,11 +1228,13 @@ export default function App() {
         }
       }
     },
-    [csvRawText, sheet]
+    [csvRawText, invalidatePendingBatchRequests, markCustomBatchWork, sheet]
   );
 
   const handleLoadPreset = useCallback(
     (presetId: PresetBatch['id']) => {
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       const preset = getPresetById(presetId);
       setError(null);
       setProgress(null);
@@ -1194,7 +1260,7 @@ export default function App() {
         void executeScanForSheet(parsed, false);
       }
     },
-    [executeScanForSheet]
+    [executeScanForSheet, invalidatePendingBatchRequests, markCustomBatchWork]
   );
 
   const handleRunQuickScan = useCallback(() => {
@@ -1216,7 +1282,7 @@ export default function App() {
     setNotice('Downloaded 4-row sample CSV (accounts-sample.csv).');
   }, []);
 
-  const handleReset = useCallback(() => {
+  const clearBatchState = useCallback(() => {
     if (abortRef.current) {
       abortRef.current.abort();
       abortRef.current = null;
@@ -1244,58 +1310,126 @@ export default function App() {
     setNotice(null);
   }, []);
 
+  const handleReset = useCallback(() => {
+    invalidatePendingBatchRequests();
+    markCustomBatchWork();
+    clearBatchState();
+  }, [clearBatchState, invalidatePendingBatchRequests, markCustomBatchWork]);
+
   const handleLoadIndustryDemo = useCallback(
-    async (demoId: IndustryDemoId, preferCsv = false) => {
-      if (busy || checkingCredit.current || payingCredit.current) return;
-      const defaultSample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
-      const hasCustomUserWork =
-        !isSample &&
-        (Boolean(sheet) ||
-          (domainsText.trim().length > 0 && domainsText.trim() !== defaultSample));
+    async (
+      demoId: IndustryDemoId,
+      preferCsv = false,
+      options?: { navigateTo?: CanonicalPath }
+    ) => {
+      if (busy || checkingCredit.current || payingCredit.current) return false;
+      const needsConfirm = hasCustomBatchWork({
+        domainsText,
+        hasUploadedSheet: Boolean(sheet && !sheet.error),
+        hasResults: Object.keys(results).length > 0,
+        isSampleSnapshot: isSample,
+        isUntouchedSample: sampleBaselineRef.current.untouched,
+        sampleBaselineText: sampleBaselineRef.current.baselineText,
+      });
       if (
-        hasCustomUserWork &&
+        needsConfirm &&
         !window.confirm('Replace the current batch with this 10-domain industry demo?')
       ) {
-        return;
+        return false;
       }
-      funnel.sample();
-      const { getIndustryDemoBatch } = await import('./engine/industryDemos');
-      const demo = getIndustryDemoBatch(demoId);
-      handleReset();
-      setSampleVersion((version) => version + 1);
-      setActiveIndustryDemoId(demo.meta.id);
-      setDomainsText(demo.domainsText);
-      if (preferCsv) {
-        setCsvRawText(demo.csvText);
-        setSheet(demo.csvSheet);
-        setSelectedColumn(demo.csvSheet.domainColumn);
-      } else {
-        setCsvRawText(null);
-        setSheet(null);
-        setSelectedColumn('Domain');
+
+      if (options?.navigateTo) {
+        navigate(options.navigateTo);
       }
-      setSnapshotKind('sample');
-      setSnapshotDateLabel(demo.capturedUtc);
-      setResults({ ...demo.results });
-      pendingResultsRef.current = { ...demo.results };
-      setTraces(flattenResultTraces(demo.results));
-      setActivePlaybook(getPlaybookById(demo.meta.playbookId));
-      setViewMode('table');
-      setActiveCategory('all');
-      setNotice(
-        `${demo.meta.label} loaded (${demo.capturedUtc}). Inspect all 10 accounts or export the free CSV below — click Resolve 10 domains for live DoH.`
-      );
+
+      const requestToken = demoGateRef.current.next();
+      setLoadingIndustryDemoId(demoId);
+      setIndustryDemoError(null);
+
+      try {
+        const { getIndustryDemoBatch } = await loadIndustryDemosModule();
+        const demo = getIndustryDemoBatch(demoId);
+        if (
+          !demoGateRef.current.isCurrent(requestToken) ||
+          checkingCredit.current ||
+          payingCredit.current
+        ) {
+          return false;
+        }
+        funnel.sample();
+        clearBatchState();
+        sampleBaselineRef.current = {
+          untouched: true,
+          baselineText: demo.domainsText,
+        };
+        setLoadingIndustryDemoId(null);
+        setIndustryDemoError(null);
+        setSampleVersion((version) => version + 1);
+        setActiveIndustryDemoId(demo.meta.id);
+        setDomainsText(demo.domainsText);
+        if (preferCsv) {
+          setCsvRawText(demo.csvText);
+          setSheet(demo.csvSheet);
+          setSelectedColumn(demo.csvSheet.domainColumn);
+        } else {
+          setCsvRawText(null);
+          setSheet(null);
+          setSelectedColumn('Domain');
+        }
+        setSnapshotKind('sample');
+        setSnapshotDateLabel(demo.capturedUtc);
+        setResults({ ...demo.results });
+        pendingResultsRef.current = { ...demo.results };
+        setTraces(flattenResultTraces(demo.results));
+        setActivePlaybook(getPlaybookById(demo.meta.playbookId));
+        setViewMode('table');
+        setActiveCategory('all');
+        setNotice(
+          `${demo.meta.label} loaded (${demo.capturedUtc}). Inspect all 10 accounts or export the free CSV below — click Resolve 10 domains for live DoH.`
+        );
+        return true;
+      } catch {
+        if (!demoGateRef.current.isCurrent(requestToken)) {
+          return false;
+        }
+        const label =
+          INDUSTRY_DEMO_OPTIONS.find((item) => item.id === demoId)?.label ??
+          '10-domain industry demo';
+        setLoadingIndustryDemoId(null);
+        setIndustryDemoError({
+          demoId,
+          message: `Could not load the ${label} sample module. Your current batch was kept intact — retry when ready.`,
+        });
+        return false;
+      }
     },
-    [busy, domainsText, funnel, handleReset, isSample, sheet]
+    [busy, clearBatchState, domainsText, funnel, isSample, navigate, results, sheet]
   );
 
   const handleSample = () => {
     if (busy || checkingCredit.current || payingCredit.current) return;
     const sample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
-    if ((sheet || (domainsText.trim() && domainsText.trim() !== sample)) &&
-        !window.confirm('Replace the current batch with the five-domain sample?')) return;
+    const needsConfirm = hasCustomBatchWork({
+      domainsText,
+      hasUploadedSheet: Boolean(sheet && !sheet.error),
+      hasResults: Object.keys(results).length > 0,
+      isSampleSnapshot: isSample,
+      isUntouchedSample: sampleBaselineRef.current.untouched,
+      sampleBaselineText: sampleBaselineRef.current.baselineText,
+    });
+    if (
+      needsConfirm &&
+      !window.confirm('Replace the current batch with the five-domain sample?')
+    ) {
+      return;
+    }
+    invalidatePendingBatchRequests();
     funnel.sample();
-    handleReset();
+    clearBatchState();
+    sampleBaselineRef.current = {
+      untouched: true,
+      baselineText: sample,
+    };
     // Clear workbench-only filters even when the same snapshot is loaded twice.
     setSampleVersion(version => version + 1);
     setDomainsText(sample);
@@ -1375,33 +1509,45 @@ export default function App() {
     window.requestAnimationFrame(() => scrollToId('workbench'));
   }, []);
 
-  const handleLoadSnapshot = useCallback((snapshot: SavedSnapshot) => {
-    if (abortRef.current) {
-      abortRef.current.abort();
-      abortRef.current = null;
-    }
-    setBusy(false);
-    setSheet(null);
-    setCsvRawText(null);
-    setActivePresetId(null);
-    setActiveIndustryDemoId(null);
-    setDomainsText(snapshot.hosts.join('\n'));
-    setResults({ ...snapshot.results });
-    setTraces(flattenResultTraces(snapshot.results));
-    setSnapshotKind(snapshot.isSample === true ? 'sample' : 'saved');
-    setSnapshotDateLabel(snapshot.savedDateLabel);
-    setDeferredHosts([]);
-    setActiveSnapshotDiff(null);
-    setInspectedHost(null);
-    setNotice(`Loaded saved snapshot "${snapshot.label}" (${snapshot.savedDateLabel}).`);
-  }, []);
+  const handleLoadSnapshot = useCallback(
+    (snapshot: SavedSnapshot) => {
+      invalidatePendingBatchRequests();
+      if (abortRef.current) {
+        abortRef.current.abort();
+        abortRef.current = null;
+      }
+      setBusy(false);
+      setSheet(null);
+      setCsvRawText(null);
+      setActivePresetId(null);
+      setActiveIndustryDemoId(null);
+      const snapshotDomains = snapshot.hosts.join('\n');
+      sampleBaselineRef.current =
+        snapshot.isSample === true
+          ? { untouched: true, baselineText: snapshotDomains }
+          : { untouched: false, baselineText: null };
+      setDomainsText(snapshotDomains);
+      setResults({ ...snapshot.results });
+      setTraces(flattenResultTraces(snapshot.results));
+      setSnapshotKind(snapshot.isSample === true ? 'sample' : 'saved');
+      setSnapshotDateLabel(snapshot.savedDateLabel);
+      setDeferredHosts([]);
+      setActiveSnapshotDiff(null);
+      setInspectedHost(null);
+      setNotice(`Loaded saved snapshot "${snapshot.label}" (${snapshot.savedDateLabel}).`);
+    },
+    [invalidatePendingBatchRequests]
+  );
 
   const handleRescanAndDiffSnapshot = useCallback(
     (snapshot: SavedSnapshot) => {
+      invalidatePendingBatchRequests();
+      markCustomBatchWork();
       const hostsToRun = snapshot.hosts.slice(0, FREE_BATCH_LIMIT);
       setSheet(null);
       setCsvRawText(null);
       setActivePresetId(null);
+      setActiveIndustryDemoId(null);
       setDomainsText(snapshot.hosts.join('\n'));
       setInspectedHost(null);
       void runLiveHosts(hostsToRun, {
@@ -1415,7 +1561,7 @@ export default function App() {
         customNotice: `Re-scanning ${hostsToRun.length} host${hostsToRun.length === 1 ? '' : 's'} to diff against "${snapshot.label}"...`,
       });
     },
-    [runLiveHosts]
+    [invalidatePendingBatchRequests, markCustomBatchWork, runLiveHosts]
   );
 
   const handleSelectVendorFromPalette = useCallback(
@@ -1576,6 +1722,8 @@ export default function App() {
                 onLoadPreset={handleLoadPreset}
                 onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, false)}
                 activeIndustryDemoId={activeIndustryDemoId}
+                loadingIndustryDemoId={loadingIndustryDemoId}
+                industryDemoError={industryDemoError}
                 onDownloadActiveCsv={() => handleExportCsv()}
                 onJumpToResults={() => scrollToId('workbench')}
                 onSample={handleSample}
@@ -1716,6 +1864,8 @@ export default function App() {
               isSnapshot={isSnapshot}
               activePresetId={activePresetId}
               activeIndustryDemoId={activeIndustryDemoId}
+              loadingIndustryDemoId={loadingIndustryDemoId}
+              industryDemoError={industryDemoError}
               onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, true)}
               onJumpToResults={() => scrollToId('workbench')}
               onFileUpload={handleFileUpload}
@@ -1796,8 +1946,7 @@ export default function App() {
               onNavigate={navigate}
               onLoadSampleCsv={handleLoadCrmSampleLive}
               onLaunchIndustryDemo={(id) => {
-                navigate('/');
-                void handleLoadIndustryDemo(id, false);
+                void handleLoadIndustryDemo(id, false, { navigateTo: '/' });
               }}
             />
           </Suspense>

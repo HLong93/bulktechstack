@@ -21,6 +21,7 @@ import type { BatchProgress, DomainScanResult, IndustryDemoId, ParsedSheet, Pres
 import { INDUSTRY_DEMO_OPTIONS, XRAY_QUICK_DOMAINS } from '../engine/presets';
 import { isValidDomain, normalizeDomain } from '../engine/domainSignals';
 import { parseDomainListText, sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
+import { canShowPackUpgrade, formatPackLimitCopy } from '../engine/packCopy';
 import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
@@ -35,6 +36,8 @@ export interface InputDockProps {
   onLoadPreset: (presetId: PresetBatch['id']) => void;
   onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
   activeIndustryDemoId?: IndustryDemoId | null;
+  loadingIndustryDemoId?: IndustryDemoId | null;
+  industryDemoError?: { demoId: IndustryDemoId; message: string } | null;
   onDownloadActiveCsv?: () => void;
   onJumpToResults?: () => void;
   onRunScan: () => void;
@@ -88,6 +91,8 @@ export function InputDock({
   onLoadPreset,
   onLoadIndustryDemo,
   activeIndustryDemoId = null,
+  loadingIndustryDemoId = null,
+  industryDemoError = null,
   onDownloadActiveCsv,
   onJumpToResults,
   onRunScan,
@@ -295,8 +300,7 @@ export function InputDock({
   // A new upload or crossing the limit starts a new offer. Edits within a
   // batch, billing refreshes and Scan Next must not duplicate impressions.
   const limitInstance = useMemo(() => Symbol(), [sheet, overLimit]);
-  const showPack = !busy && overLimit && plan.phase === 'loaded' && plan.ready &&
-    plan.products.includes('csv') && !plan.credits && !plan.opening && !plan.returning;
+  const showPack = !busy && overLimit && canShowPackUpgrade(plan);
   const { offer, action } = useOffer('limit', showPack, limitInstance);
   const displayLimit = plan.credits > 0 ? PACK_ROWS : FREE_BATCH_LIMIT;
   const scannableCount = Math.min(liveStats.uniqueCount, displayLimit);
@@ -305,7 +309,7 @@ export function InputDock({
       ? `0/${displayLimit}`
       : liveStats.uniqueCount <= displayLimit
         ? `${liveStats.uniqueCount}/${displayLimit}`
-        : `${liveStats.uniqueCount} hosts (${displayLimit}/slice)`;
+        : `${liveStats.uniqueCount} hosts (${displayLimit}/run)`;
 
   const primaryActionLabel =
     csvMode && hasValidCsvSheet
@@ -317,6 +321,11 @@ export function InputDock({
   const activeDemoOption = useMemo(
     () => INDUSTRY_DEMO_OPTIONS.find((item) => item.id === activeIndustryDemoId) ?? null,
     [activeIndustryDemoId]
+  );
+
+  const loadingDemoOption = useMemo(
+    () => INDUSTRY_DEMO_OPTIONS.find((item) => item.id === loadingIndustryDemoId) ?? null,
+    [loadingIndustryDemoId]
   );
 
   const rootClassName = csvMode ? undefined : 'obs-rail';
@@ -344,12 +353,14 @@ export function InputDock({
         <div className="obs-demo-grid" role="group" aria-label="Select a 10-domain industry sample">
           {INDUSTRY_DEMO_OPTIONS.map((demo) => {
             const isActive = activeIndustryDemoId === demo.id;
+            const isLoadingThis = loadingIndustryDemoId === demo.id;
             return (
               <button
                 key={demo.id}
                 type="button"
-                className={`obs-demo-btn${isActive ? ' is-active' : ''}`}
+                className={`obs-demo-btn${isActive ? ' is-active' : ''}${isLoadingThis ? ' is-loading' : ''}`}
                 aria-pressed={isActive}
+                aria-busy={isLoadingThis || undefined}
                 title={demo.description}
                 data-shipsite-sample=""
                 disabled={busy}
@@ -362,12 +373,38 @@ export function InputDock({
                 }}
               >
                 <span className="obs-demo-btn-label">{demo.shortLabel}</span>
-                <small className="bts-mono bts-num">{demo.count} hosts</small>
+                <small className="bts-mono bts-num">
+                  {isLoadingThis ? 'Loading…' : `${demo.count} hosts`}
+                </small>
               </button>
             );
           })}
         </div>
-        {activeDemoOption && hasResults && !busy && (
+        {loadingDemoOption && !busy && (
+          <div className="obs-demo-loading" role="status" aria-live="polite">
+            <span className="bts-mono">Loading {loadingDemoOption.shortLabel} sample…</span>
+          </div>
+        )}
+        {industryDemoError && !busy && (
+          <div className="obs-demo-error" role="alert">
+            <AlertTriangle
+              size={14}
+              style={{ flexShrink: 0, marginTop: '2px' }}
+              aria-hidden="true"
+            />
+            <span className="obs-demo-error-msg">{industryDemoError.message}</span>
+            {onLoadIndustryDemo && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm obs-demo-retry-btn"
+                onClick={() => onLoadIndustryDemo(industryDemoError.demoId)}
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+        {activeDemoOption && hasResults && !busy && !loadingDemoOption && (
           <div className="obs-demo-ready" role="status" aria-live="polite">
             <span className="bts-mono bts-num obs-demo-ready-label">
               {activeDemoOption.shortLabel} · {activeDemoOption.count}/{FREE_BATCH_LIMIT} scored
@@ -587,13 +624,11 @@ export function InputDock({
           <div className="pack-limit-head">
             <span className="bts-mono">Larger list detected</span>
             <span className="bts-mono bts-num">
-              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free slice
+              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free run
             </span>
           </div>
           <p className="pack-limit-copy">
-            Run {FREE_BATCH_LIMIT} at a time for free ({Math.ceil(liveStats.uniqueCount / FREE_BATCH_LIMIT)}{' '}
-            manual slices), or enrich all {Math.min(liveStats.uniqueCount, PACK_ROWS)} unique hosts
-            in one pass with CSV Pack (5 × {PACK_ROWS} hosts, no subscription).
+            {formatPackLimitCopy(liveStats.uniqueCount, FREE_BATCH_LIMIT, PACK_ROWS)}
           </p>
           <button
             ref={action}

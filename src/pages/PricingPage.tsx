@@ -371,7 +371,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
 
                   <ul className="pricing-features">
                     {[
-                      `Skip 25 manual 10-host slices on a ${PACK_ROWS}-account CRM list`,
+                      `Resolve ${PACK_ROWS} unique domains in 1 paid run instead of 25 free runs`,
                       `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
                       'Duplicate-host lookup dedupe with Account ID rejoin',
                       'Runs locally via browser DoH — zero server storage',
@@ -477,7 +477,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
               aria-label="Free tier versus CSV Pack time and batch comparison"
             >
               <div className="pricing-band-label">
-                <span>Why teams pick $29 once over manual slicing</span>
+                <span>Why teams pick 1 paid run over 25 free runs</span>
                 <span className="bts-num">Free ≤ {FREE_ROWS} vs. CSV Pack 5 × {PACK_ROWS}</span>
               </div>
               <div className="pricing-anchor-grid">
@@ -485,16 +485,16 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                   <span className="pricing-anchor-k">Batch throughput</span>
                   <div className="pricing-anchor-v bts-mono bts-num">25× per run</div>
                   <p className="pricing-anchor-note">
-                    Free resolves up to {FREE_ROWS} unique domains per batch. CSV Pack resolves up to{' '}
-                    {PACK_ROWS} unique domains in a single pass.
+                    Free resolves up to {FREE_ROWS} unique domains per run. CSV Pack resolves up to{' '}
+                    {PACK_ROWS} unique domains in 1 paid run.
                   </p>
                 </div>
                 <div className="pricing-anchor-cell">
-                  <span className="pricing-anchor-k">250-account CRM export</span>
-                  <div className="pricing-anchor-v bts-mono bts-num">1 upload vs. 25 slices</div>
+                  <span className="pricing-anchor-k">{PACK_ROWS} unique domains</span>
+                  <div className="pricing-anchor-v bts-mono bts-num">25 free runs vs. 1 paid run</div>
                   <p className="pricing-anchor-note">
-                    Avoid splitting a territory CSV into 25 ten-row files and manually stitching
-                    exports back together.
+                    Both tiers use 1 upload and 1 unified CSV export. CSV Pack finishes all{' '}
+                    {PACK_ROWS} unique domains in 1 paid run instead of 25 free 10-domain runs.
                   </p>
                 </div>
                 <div className="pricing-anchor-cell">

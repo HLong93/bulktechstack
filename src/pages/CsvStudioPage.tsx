@@ -35,6 +35,8 @@ export interface CsvStudioPageProps {
   isSample: boolean;
   activePresetId: PresetBatch['id'] | null;
   activeIndustryDemoId?: IndustryDemoId | null;
+  loadingIndustryDemoId?: IndustryDemoId | null;
+  industryDemoError?: { demoId: IndustryDemoId; message: string } | null;
   onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
   onJumpToResults?: () => void;
   onFileUpload: (file: File) => void | Promise<void>;
@@ -172,6 +174,8 @@ export function CsvStudioPage({
   isSample,
   activePresetId,
   activeIndustryDemoId = null,
+  loadingIndustryDemoId = null,
+  industryDemoError = null,
   onLoadIndustryDemo,
   onJumpToResults,
   onFileUpload,
@@ -310,9 +314,9 @@ export function CsvStudioPage({
           <p className="bts-page-lead">
             Preserve every Account ID, custom column, and duplicate row locally while resolving all{' '}
             <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks once per unique
-            host. Export up to <span className="bts-num">10</span> unique domains free per batch, or
+            host. Resolve up to <span className="bts-num">10</span> unique domains free per run, or
             unlock <span className="bts-num">5 × 250</span> unique hosts with the{' '}
-            <span className="bts-num">$29</span> once CSV Pack.
+            <span className="bts-num">$29</span> once CSV Pack (1 upload, 1 unified export on both).
           </p>
         </div>
 
@@ -353,6 +357,8 @@ export function CsvStudioPage({
             onLoadPreset={onLoadPreset}
             onLoadIndustryDemo={onLoadIndustryDemo}
             activeIndustryDemoId={activeIndustryDemoId}
+            loadingIndustryDemoId={loadingIndustryDemoId}
+            industryDemoError={industryDemoError}
             onDownloadActiveCsv={() => onExportCsv(activeSheet.rows)}
             onJumpToResults={onJumpToResults}
             onRunScan={onRunScan}

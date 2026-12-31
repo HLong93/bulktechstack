@@ -396,6 +396,13 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .obs-demo-btn-label { font-size: 0.75rem; font-weight: 600; line-height: 1.2; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%; }
 .obs-demo-btn small { font-size: 0.67rem; color: var(--bts-ink-subtle); }
 .obs-demo-btn.is-active small { color: var(--bts-signal-bright); }
+.obs-demo-btn.is-loading { background: var(--bts-bg-hover); color: var(--bts-ink-primary); }
+.obs-demo-btn.is-loading small { color: var(--bts-signal-bright); }
+.obs-demo-loading { display: flex; align-items: center; gap: 6px; padding: 6px 8px; border-top: var(--bds); background: var(--bts-bg-elevated); font-size: 0.69rem; color: var(--bts-ink-secondary); }
+.obs-demo-error { position: relative; display: flex; align-items: flex-start; gap: 7px; padding: 7px 8px 7px 10px; border-top: 1px solid var(--bts-status-err); background: var(--bts-bg-elevated); color: var(--bts-status-err); font-size: 0.72rem; line-height: 1.4; }
+.obs-demo-error::before { content: ''; position: absolute; left: 0; top: 0; bottom: 0; width: 2px; background: var(--bts-status-err); }
+.obs-demo-error-msg { flex: 1 1 auto; min-width: 0; color: var(--bts-ink-primary); }
+.obs-demo-retry-btn { flex-shrink: 0; height: 26px; padding: 0 9px; font-size: 0.72rem; }
 .obs-demo-ready { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px; padding: 6px 8px; border-top: var(--bds); background: var(--bts-bg-elevated); }
 .obs-demo-ready-label { font-size: 0.69rem; color: var(--bts-status-ok); }
 .obs-demo-ready-actions { display: inline-flex; align-items: center; gap: 4px; }
@@ -1245,7 +1252,7 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
   .bts-btn, .bts-btn-sm, .bts-chip, .bts-segmented-btn, .bts-popover-trigger, .bts-popover-item,
   .wb-inspect-btn, .wb-vendor-tick, .atlas-item, .obs-preset-cell, .obs-preset-btn, .meth-bus-node, .cmd-item,
   .obs-xray-pill, .obs-xray-deep-toggle, .obs-deep-toggle, .obs-canvas-lens-btn,
-  .obs-demo-btn, .obs-demo-inline-btn, .obs-dup-test-btn,
+  .obs-demo-btn, .obs-demo-inline-btn, .obs-demo-retry-btn, .obs-dup-test-btn,
   .wb-playbook-chip, .wb-channel-tab, .cmp-tab, .roi-slider { min-height: 44px; height: auto; }
   .obs-rail-actions .bts-btn-lg { min-height: 44px; height: auto; }
   .obs-domain-textarea { height: auto; }
@@ -1297,7 +1304,7 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
   .bts-btn, .bts-btn-sm, .bts-chip, .bts-segmented-btn, .bts-popover-trigger, .bts-popover-item,
   .wb-inspect-btn, .atlas-item, .obs-preset-cell, .obs-preset-btn, .cmd-item,
   .obs-xray-pill, .obs-xray-deep-toggle, .obs-deep-toggle, .obs-canvas-lens-btn,
-  .obs-demo-btn, .obs-demo-inline-btn, .obs-dup-test-btn,
+  .obs-demo-btn, .obs-demo-inline-btn, .obs-demo-retry-btn, .obs-dup-test-btn,
   .wb-playbook-chip, .wb-channel-tab, .cmp-tab, .roi-slider { min-height: 44px; height: auto; }
   .bts-btn-icon, .bts-btn-icon.bts-btn-sm, .bts-input-clear, .wb-watchlist-star, .wb-watch-star { min-width: 44px; min-height: 44px; }
 }
