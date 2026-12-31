@@ -10,7 +10,7 @@ const policies = {
 } as const;
 
 type SummaryPath = Exclude<CanonicalPath, '/404' | '/vs-builtwith/' | keyof typeof policies>;
-const summaries: Record<SummaryPath, [string, string]> = {
+export const summaries: Record<SummaryPath, [string, string]> = {
   '/': ['Catch the stack browser extensions miss.',
     'Check public DNS records for the domains you supply. Inspect mail routes, sender policies and verification signals in the browser. A match is a lead for review, not proof of a purchase.'],
   '/dns-stack-decoder/': ['DNS Stack Decoder',
