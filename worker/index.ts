@@ -3,8 +3,8 @@ import { payment } from '../billing/payment.mjs';
 import { endpoint, widgetPath } from '../src/embed/contract';
 import { resolvePublicRoute } from '../src/normalizeRoutePath';
 import { handleDns, type DnsEnv } from './dnsCheck';
-import { countCheckout, handleFunnel } from './funnel';
-import { handleSiteEvent, type EventEnv } from './siteEvents';
+import { countCheckout, countCheckoutUnavailable, handleFunnel } from './funnel';
+import { handleSiteEvent, readBody, type EventEnv } from './siteEvents';
 import { serveWidget } from './widget';
 export { DnsCheck } from './dnsCheck';
 
@@ -96,9 +96,37 @@ export default {
     const { pathname } = url;
     if (pathname.startsWith('/metrics/')) return googleGateway(request);
     if (/^\/api\/pay\/[^/]+\/*$/.test(pathname)) {
-      return payment(request, env, (ref: string, issued303: boolean) => {
+      const isCheckoutPost = request.method === 'POST' && /^\/api\/pay\/checkout\/*$/.test(pathname);
+      const checkoutCopy = isCheckoutPost ? request.clone() : null;
+      let started = false;
+      const response = await payment(request, env, (ref: string, issued303: boolean) => {
+        started = true;
         ctx?.waitUntil(countCheckout(request, env, ref, issued303));
       });
+      if (isCheckoutPost && response.status === 503 && !started) {
+        const observe503 = (async () => {
+          let sku: string | undefined;
+          try {
+            const parsed = await readBody(checkoutCopy!, 4096);
+            if (
+              parsed &&
+              typeof parsed === 'object' &&
+              !Array.isArray(parsed) &&
+              typeof (parsed as { sku?: unknown }).sku === 'string'
+            ) {
+              sku = (parsed as { sku: string }).sku;
+            }
+          } catch { /* unreadable/invalid JSON */ }
+          if (sku === 'csv') {
+            await countCheckoutUnavailable(request, env, { sku });
+          }
+        })().catch(() => {});
+        if (ctx) ctx.waitUntil(observe503);
+        else await observe503;
+      } else if (checkoutCopy) {
+        void checkoutCopy.body?.cancel().catch(() => {});
+      }
+      return response;
     }
     if (pathname === '/_funnel') return handleFunnel(request, env);
     if (pathname === endpoint) return handleDns(request, env);

@@ -339,8 +339,91 @@ describe('anonymous site measurement', () => {
       expect(helper.recordPaywallShown(ctx)).toBe(false);
       expect(helper.recordCtaClick(ctx)).toBe(false);
       expect(helper.recordFreeTrialOpen(ctx)).toBe(false);
+      expect(helper.getCheckoutFlowId('csv')).toBeNull();
       expect(requests).toEqual([]);
       expect(sessionStore.size).toBe(0);
     }
+  });
+
+  it('enforces same-tab CSV click gating, fixed 30-minute non-renewing TTL, withdrawal cleanup, and duplicate-tab rejection', async () => {
+    vi.useFakeTimers();
+    const t0 = Date.parse('2026-12-31T02:00:00.000Z');
+    vi.setSystemTime(t0);
+    const channels = new Set<FakeBroadcastChannel>();
+    class FakeBroadcastChannel {
+      onmessage: ((ev: MessageEvent) => void) | null = null;
+      constructor(public name: string) { channels.add(this); }
+      postMessage(data: unknown) {
+        for (const peer of channels) {
+          if (peer !== this && peer.name === this.name) {
+            peer.onmessage?.({ data } as MessageEvent);
+          }
+        }
+      }
+      close() { channels.delete(this); }
+    }
+    vi.stubGlobal('BroadcastChannel', FakeBroadcastChannel);
+
+    const options = { choice: 'yes' as 'yes' | 'no' | null };
+    const { helper, win, sessionStore } = await setup(options);
+    const ctx = {
+      surface: 'pricing_csv_pack' as const,
+      moment: 'page' as const,
+      offer_id: 'csv' as const,
+      variant: 'bts_pack_units_v1' as const,
+      path: '/pricing/',
+    };
+
+    // paywall_shown alone does NOT authorize checkout flow_id.
+    expect(helper.recordPaywallShown(ctx)).toBe(true);
+    expect(helper.getCheckoutFlowId('csv')).toBeNull();
+    const initialRaw = JSON.parse(sessionStore.get(helper.FLOW_ID_KEY)!);
+    expect(initialRaw.expiresAt - initialRaw.createdAt).toBe(helper.FLOW_TTL_MS);
+
+    // Clicking CSV CTA at T+20m authorizes checkout flow_id WITHOUT extending the fixed 30m expiry.
+    vi.setSystemTime(t0 + 20 * 60 * 1000);
+    expect(helper.recordCtaClick(ctx)).toBe(true);
+    const clickedFlowId = helper.getCheckoutFlowId('csv');
+    expect(clickedFlowId).toBe(initialRaw.id);
+    expect(helper.getCheckoutFlowId('other')).toBeNull();
+    const afterClickRaw = JSON.parse(sessionStore.get(helper.FLOW_ID_KEY)!);
+    expect(afterClickRaw.createdAt).toBe(t0);
+    expect(afterClickRaw.expiresAt).toBe(t0 + 30 * 60 * 1000);
+
+    // Still valid at exact 30m boundary, expired and wiped at 30m + 1ms.
+    vi.setSystemTime(t0 + 30 * 60 * 1000);
+    expect(helper.getCheckoutFlowId('csv')).toBe(clickedFlowId);
+    vi.setSystemTime(t0 + 30 * 60 * 1000 + 1);
+    expect(helper.getCheckoutFlowId('csv')).toBeNull();
+    expect(sessionStore.size).toBe(0);
+
+    // Withdrawal -> re-consent clears old flow_id completely; fresh click gets a brand-new flow_id.
+    expect(helper.recordCtaClick(ctx)).toBe(true);
+    const beforeWithdrawId = helper.getCheckoutFlowId('csv');
+    expect(beforeWithdrawId).toMatch(/^fl_[a-f0-9]{16}$/);
+    expect(beforeWithdrawId).not.toBe(clickedFlowId);
+
+    options.choice = 'no';
+    win.dispatchEvent(new Event('bts:analytics-choice'));
+    expect(sessionStore.size).toBe(0);
+    expect(helper.getCheckoutFlowId('csv')).toBeNull();
+
+    options.choice = 'yes';
+    win.dispatchEvent(new Event('bts:analytics-choice'));
+    // Re-consenting does NOT restore the pre-withdrawal flow_id.
+    expect(helper.getCheckoutFlowId('csv')).toBeNull();
+
+    // Fresh click after re-consent produces a distinct flow_id, and a peer occupied reply invalidates duplicates.
+    expect(helper.recordCtaClick(ctx)).toBe(true);
+    const reconsentedId = helper.getCheckoutFlowId('csv');
+    expect(reconsentedId).toMatch(/^fl_[a-f0-9]{16}$/);
+    expect(reconsentedId).not.toBe(beforeWithdrawId);
+
+    const peer = new FakeBroadcastChannel('bts-flow-lock-v1');
+    peer.postMessage({ type: 'occupied', id: reconsentedId, from: 'original-tab' });
+    expect(helper.getCheckoutFlowId('csv')).toBeNull();
+    expect(sessionStore.size).toBe(0);
+    peer.close();
+    vi.useRealTimers();
   });
 });

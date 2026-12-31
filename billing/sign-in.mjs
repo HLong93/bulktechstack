@@ -563,8 +563,78 @@ ${privacy?`<main class="stage-privacy"><article class="privacy-sheet"><p class="
 <section class="observatory" aria-hidden="true">${observatoryArt}</section>
 </div>
 <script nonce="${nonce}">
-const sku=${JSON.stringify(sku)}, el=id=>document.getElementById(id)
+const sku=${JSON.stringify(sku)}, home=${JSON.stringify(landing)}, el=id=>document.getElementById(id)
 const say=text=>el('msg').textContent=text
+const FLOW_KEY='bts_funnel_flow_v1', FLOW_TTL=1800000, FLOW_CH='bts-flow-lock-v1'
+const FLOW_KEYS=[FLOW_KEY,'bts_funnel_seen_v1','bts_funnel_source_v1']
+let flowRevoked=false, flowDuplicated=false, flowChan=null
+const flowTabId=String(Math.random()).slice(2)+Date.now().toString(36)
+function canMeasure(){
+  try{
+    return location.origin==='https://bulktechstack.com' &&
+      localStorage.getItem('analytics-choice-v3')==='yes' &&
+      window.__shipsiteAnalyticsConsent!==false && window.__SHIPSITE_ANALYTICS_CONSENT__!==false &&
+      window.__btsAnalyticsChoice!==false &&
+      !navigator.globalPrivacyControl && !navigator.webdriver && !window.__shipsiteProbe &&
+      !/HeadlessChrome|Playwright|Puppeteer/i.test(navigator.userAgent||'') &&
+      ![navigator.doNotTrack,navigator.msDoNotTrack,window.doNotTrack].some(v=>/^(1|yes)$/i.test(v))
+  }catch{return false}
+}
+function clearFlow(){
+  try{
+    if(typeof sessionStorage?.removeItem==='function')FLOW_KEYS.forEach(k=>sessionStorage.removeItem(k))
+  }catch{}
+}
+function readCsvFlow(){
+  if(sku!=='csv'||flowRevoked||flowDuplicated||!canMeasure())return null
+  try{
+    if(typeof sessionStorage?.getItem!=='function')return null
+    const raw=sessionStorage.getItem(FLOW_KEY)
+    if(!raw)return null
+    const rec=JSON.parse(raw), now=Date.now()
+    if(!rec||rec.v!==1||typeof rec.id!=='string'||!/^fl_[a-f0-9]{16}$/.test(rec.id)||
+       typeof rec.createdAt!=='number'||typeof rec.expiresAt!=='number'||
+       !Number.isFinite(rec.createdAt)||!Number.isFinite(rec.expiresAt)||
+       rec.expiresAt-rec.createdAt!==FLOW_TTL||now<rec.createdAt||now>rec.expiresAt||
+       typeof rec.csvClickAt!=='number'||!Number.isFinite(rec.csvClickAt)||
+       rec.csvClickAt<rec.createdAt||rec.csvClickAt>rec.expiresAt||rec.csvClickAt>now||
+       rec.offerId!=='csv'||rec.surface!=='pricing_csv_pack'){
+      clearFlow()
+      return null
+    }
+    return rec.id
+  }catch{clearFlow();return null}
+}
+function revokeFlow(){
+  flowRevoked=true
+  clearFlow()
+  try{flowChan?.close();flowChan=null}catch{}
+}
+function initFlowGuard(){
+  try{
+    if(!canMeasure()){clearFlow();return}
+    const id=readCsvFlow()
+    if(id&&typeof BroadcastChannel==='function'){
+      flowChan=new BroadcastChannel(FLOW_CH)
+      flowChan.onmessage=ev=>{
+        const m=ev&&ev.data
+        if(!m||m.from===flowTabId||m.id!==id)return
+        if(m.type==='probe')flowChan.postMessage({type:'occupied',id,from:flowTabId})
+        else if(m.type==='occupied'){flowDuplicated=true;clearFlow()}
+      }
+      flowChan.postMessage({type:'probe',id,from:flowTabId})
+    }
+  }catch{}
+}
+try{
+  if(typeof addEventListener==='function'){
+    addEventListener('storage',e=>{if(!e||e.key===null||e.key==='analytics-choice-v3'){if(!canMeasure())revokeFlow()}})
+    addEventListener('bts:analytics-choice',e=>{if((e&&e.detail===false)||!canMeasure())revokeFlow()})
+    addEventListener('shipsite:analytics-consent',e=>{if((e&&e.detail===false)||!canMeasure())revokeFlow()})
+    addEventListener('pagehide',()=>{try{flowChan?.close();flowChan=null}catch{}})
+  }
+}catch{}
+initFlowGuard()
 async function call(path,data,headers={}){
   const r=await fetch('/api/pay/'+path,{cache:'no-store',headers:{'Content-Type':'application/json',...headers},method:data?'POST':'GET',body:data?JSON.stringify(data):undefined,signal:AbortSignal.timeout(25000)})
   if(!r.ok)throw Error('request failed')
@@ -574,6 +644,24 @@ async function start(){
   const p=await call('plan')
   if(!p.account){
     el('heading').textContent=sku?'Sign in to continue':'Sign in with Google'
+    try{
+      if(sku==='csv'&&typeof document.querySelectorAll==='function'){
+        let sentCancel=false
+        for(const link of document.querySelectorAll('a[href]')){
+          if(link.getAttribute('href')===home){
+            link.addEventListener('click',()=>{
+              if(sentCancel||!canMeasure())return
+              sentCancel=true
+              const props={surface:'pricing_csv_pack',moment:'page',offer_id:'csv',variant:'bts_pack_units_v1',reason:'sign_in_cancelled'}
+              const fid=readCsvFlow()
+              if(fid)props.flow_id=fid
+              const payload=JSON.stringify({name:'auth_required',path:'/pricing/',props,sid:''})
+              try{void fetch('/api/_site/events',{method:'POST',mode:'same-origin',credentials:'omit',redirect:'error',referrerPolicy:'no-referrer',keepalive:true,headers:{'Content-Type':'application/json'},body:payload}).catch(()=>{})}catch{}
+            })
+          }
+        }
+      }
+    }catch{}
     say('Loading Google sign-in…')
     const script=document.createElement('script')
     script.src='https://accounts.google.com/gsi/client'
@@ -603,11 +691,13 @@ async function start(){
       sessionStorage.removeItem('checkout.ref.v1')
       const headers={}
       try {
-        if(location.origin==='https://bulktechstack.com' && localStorage.getItem('analytics-choice-v3')==='yes' &&
-          window.__shipsiteAnalyticsConsent!==false && window.__SHIPSITE_ANALYTICS_CONSENT__!==false &&
-          !navigator.globalPrivacyControl && !navigator.webdriver && !window.__shipsiteProbe &&
-          ![navigator.doNotTrack,navigator.msDoNotTrack,window.doNotTrack].some(v=>/^(1|yes)$/i.test(v)))
+        if(canMeasure()){
           headers['X-Shipsite-Analytics-Consent']='1'
+          const fid=readCsvFlow()
+          if(fid)headers['X-Shipsite-Flow-Id']=fid
+        } else {
+          clearFlow()
+        }
       } catch {}
       const {redirect,ref}=await call('checkout',{sku,confirmation:p.account.confirmation},headers)
       const target=new URL(redirect)
@@ -616,6 +706,7 @@ async function start(){
            target.hostname === domain || target.hostname.endsWith('.' + domain)) ||
          !/^[a-f0-9-]{36}$/.test(ref))throw Error()
       if((await call('plan',null,{'X-Checkout-Ref':ref})).receiptStatus!=='pending')throw Error()
+      clearFlow()
       sessionStorage.setItem('checkout.ref.v1',ref)
       location.assign(target.href)
     }catch{say('Could not start checkout. Reload to check your account and purchases.')}

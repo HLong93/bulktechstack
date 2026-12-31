@@ -12,10 +12,22 @@ const analyticsTags = {
 const EVENT_PATH = '/api/_site/events';
 const PRODUCTION_ORIGIN = `https://${analyticsTags.plausible.domain}`;
 const PAGES = new Set([...Object.keys(PAGE_TITLES), ...STATIC_DOCUMENT_PATHS]);
-const FLOW_ID_KEY = 'bts_funnel_flow_v1';
+export const FLOW_ID_KEY = 'bts_funnel_flow_v1';
 const FLOW_SEEN_KEY = 'bts_funnel_seen_v1';
 const FLOW_SOURCE_KEY = 'bts_funnel_source_v1';
+export const FLOW_TTL_MS = 30 * 60 * 1000;
+const FLOW_CHANNEL_NAME = 'bts-flow-lock-v1';
 const OFFER_SOURCES = new Set<OfferSource>(['direct', 'nav', 'limit', 'external']);
+
+export interface StoredFlowRecord {
+  v: 1;
+  id: string;
+  createdAt: number;
+  expiresAt: number;
+  csvClickAt?: number;
+  offerId?: 'csv';
+  surface?: 'pricing_csv_pack';
+}
 
 type EventName =
   | 'page_view'
@@ -77,7 +89,11 @@ let startedBefore = false;
 let consentEpoch = 0;
 let pendingJob: { path: string; props: Props } | null = null;
 let spaOfferSource: OfferSource | null = null;
-let memoryFlowId: string | null = null;
+let memoryFlow: StoredFlowRecord | null = null;
+let flowDuplicated = false;
+let flowChannel: BroadcastChannel | null = null;
+let flowChannelId: string | null = null;
+const tabInstanceId = `${Math.random().toString(36).slice(2)}${Date.now().toString(36)}`;
 const memorySeen = new Set<string>();
 
 function runtime(): MeasurementWindow {
@@ -130,21 +146,131 @@ function randomFlowId(): string {
   return 'fl_' + Array.from(bytes, (b) => b.toString(16).padStart(2, '0')).join('');
 }
 
-function getOrCreateFlowId(): string | null {
-  if (!eligible()) return null;
-  if (memoryFlowId && /^fl_[a-f0-9]{16}$/.test(memoryFlowId)) return memoryFlowId;
+function closeFlowChannel(): void {
   try {
-    const existing = sessionStorage.getItem(FLOW_ID_KEY);
-    if (existing && /^fl_[a-f0-9]{16}$/.test(existing)) {
-      memoryFlowId = existing;
-      return existing;
+    flowChannel?.close();
+  } catch { /* ignore */ }
+  flowChannel = null;
+  flowChannelId = null;
+}
+
+function bindFlowChannel(flowId: string): void {
+  if (typeof BroadcastChannel !== 'function') return;
+  if (flowChannel && flowChannelId === flowId) return;
+  closeFlowChannel();
+  try {
+    const channel = new BroadcastChannel(FLOW_CHANNEL_NAME);
+    flowChannel = channel;
+    flowChannelId = flowId;
+    channel.onmessage = (event: MessageEvent) => {
+      const msg = event.data as { type?: string; id?: string; from?: string } | null;
+      if (!msg || msg.from === tabInstanceId || msg.id !== flowId) return;
+      if (msg.type === 'probe') {
+        try { channel.postMessage({ type: 'occupied', id: flowId, from: tabInstanceId }); } catch { /* ignore */ }
+      } else if (msg.type === 'occupied') {
+        flowDuplicated = true;
+        clearFlowState();
+      }
+    };
+    channel.postMessage({ type: 'probe', id: flowId, from: tabInstanceId });
+  } catch { /* BroadcastChannel unavailable */ }
+}
+
+function parseFlowRecord(raw: string | null, now: number): StoredFlowRecord | null {
+  if (!raw) return null;
+  try {
+    const parsed = JSON.parse(raw) as Partial<StoredFlowRecord> | null;
+    if (!parsed || typeof parsed !== 'object' || parsed.v !== 1) return null;
+    if (typeof parsed.id !== 'string' || !/^fl_[a-f0-9]{16}$/.test(parsed.id)) return null;
+    if (
+      typeof parsed.createdAt !== 'number' || !Number.isFinite(parsed.createdAt) ||
+      typeof parsed.expiresAt !== 'number' || !Number.isFinite(parsed.expiresAt) ||
+      parsed.expiresAt - parsed.createdAt !== FLOW_TTL_MS ||
+      now < parsed.createdAt || now > parsed.expiresAt
+    ) {
+      return null;
     }
-  } catch { /* sessionStorage unavailable */ }
-  const created = randomFlowId();
-  memoryFlowId = created;
+    const record: StoredFlowRecord = {
+      v: 1,
+      id: parsed.id,
+      createdAt: parsed.createdAt,
+      expiresAt: parsed.expiresAt,
+    };
+    if (parsed.csvClickAt !== undefined) {
+      if (
+        typeof parsed.csvClickAt !== 'number' || !Number.isFinite(parsed.csvClickAt) ||
+        parsed.csvClickAt < parsed.createdAt || parsed.csvClickAt > parsed.expiresAt ||
+        parsed.csvClickAt > now || parsed.offerId !== 'csv' || parsed.surface !== 'pricing_csv_pack'
+      ) {
+        return null;
+      }
+      record.csvClickAt = parsed.csvClickAt;
+      record.offerId = 'csv';
+      record.surface = 'pricing_csv_pack';
+    }
+    return record;
+  } catch {
+    return null;
+  }
+}
+
+function persistFlowRecord(record: StoredFlowRecord): void {
   try {
-    sessionStorage.setItem(FLOW_ID_KEY, created);
+    sessionStorage.setItem(FLOW_ID_KEY, JSON.stringify(record));
   } catch { /* sessionStorage unavailable */ }
+}
+
+function readValidFlowRecord(now = Date.now()): StoredFlowRecord | null {
+  if (!eligible()) {
+    clearFlowState();
+    return null;
+  }
+  if (memoryFlow) {
+    if (
+      memoryFlow.expiresAt - memoryFlow.createdAt === FLOW_TTL_MS &&
+      now >= memoryFlow.createdAt &&
+      now <= memoryFlow.expiresAt
+    ) {
+      return memoryFlow;
+    }
+    clearFlowState();
+    return null;
+  }
+  let raw: string | null = null;
+  try {
+    raw = sessionStorage.getItem(FLOW_ID_KEY);
+  } catch { /* sessionStorage unavailable */ }
+  if (!raw) return null;
+  const parsed = parseFlowRecord(raw, now);
+  if (!parsed) {
+    clearFlowState();
+    return null;
+  }
+  memoryFlow = parsed;
+  bindFlowChannel(parsed.id);
+  return parsed;
+}
+
+function getOrCreateFlowRecord(now = Date.now()): StoredFlowRecord | null {
+  if (!eligible()) {
+    clearFlowState();
+    return null;
+  }
+  const existing = readValidFlowRecord(now);
+  if (existing && !flowDuplicated) return existing;
+  // Fixed 30-minute window from creation, never extended or renewed.
+  flowDuplicated = false;
+  memorySeen.clear();
+  try { sessionStorage.removeItem(FLOW_SEEN_KEY); } catch { /* ignore */ }
+  const created: StoredFlowRecord = {
+    v: 1,
+    id: randomFlowId(),
+    createdAt: now,
+    expiresAt: now + FLOW_TTL_MS,
+  };
+  memoryFlow = created;
+  persistFlowRecord(created);
+  bindFlowChannel(created.id);
   return created;
 }
 
@@ -179,13 +305,36 @@ function markSeenKey(key: string): boolean {
 }
 
 function clearFlowState(): void {
-  memoryFlowId = null;
+  memoryFlow = null;
   memorySeen.clear();
+  spaOfferSource = null;
+  closeFlowChannel();
   try {
     sessionStorage.removeItem(FLOW_ID_KEY);
     sessionStorage.removeItem(FLOW_SEEN_KEY);
     sessionStorage.removeItem(FLOW_SOURCE_KEY);
   } catch { /* sessionStorage unavailable */ }
+}
+
+export function clearCheckoutFlow(): void {
+  clearFlowState();
+}
+
+export function getCheckoutFlowId(sku = 'csv', now = Date.now()): string | null {
+  if (sku !== 'csv' || flowDuplicated || !eligibleForFunnel()) {
+    if (!eligible()) clearFlowState();
+    return null;
+  }
+  const record = readValidFlowRecord(now);
+  if (
+    !record ||
+    typeof record.csvClickAt !== 'number' ||
+    record.offerId !== 'csv' ||
+    record.surface !== 'pricing_csv_pack'
+  ) {
+    return null;
+  }
+  return record.id;
 }
 
 export function setOfferEntrySource(source: OfferSource): void {
@@ -351,6 +500,8 @@ export function allowMeasurement(value: boolean): void {
 export function installMeasurement(): void {
   if (installed || typeof window === 'undefined') return;
   installed = true;
+  if (!eligible()) clearFlowState();
+  else readValidFlowRecord();
   window.addEventListener('shipsite:analytics-consent', (event) => {
     const detail: unknown = (event as CustomEvent).detail;
     if (typeof detail === 'boolean') allowMeasurement(detail);
@@ -365,7 +516,10 @@ export function installMeasurement(): void {
   window.addEventListener('storage', (event) => {
     if (event.key === null || event.key === 'analytics-choice-v3') choiceChanged();
   });
-  window.addEventListener('pagehide', () => jobNext('leave'));
+  window.addEventListener('pagehide', () => {
+    closeFlowChannel();
+    jobNext('leave');
+  });
   document.addEventListener('visibilitychange', () => {
     if (document.visibilityState === 'hidden') jobNext('leave');
   });
@@ -435,10 +589,22 @@ function recordOfferEvent(
   dedupeSuffix = '',
   extra: Props = {},
 ): boolean {
-  if (!eligible()) return false;
+  if (!eligible()) {
+    clearFlowState();
+    return false;
+  }
+  const now = Date.now();
+  const flow = getOrCreateFlowRecord(now);
+  if (!flow) return false;
   const dedupeKey = `${name}:${ctx.surface}:${ctx.offer_id}${dedupeSuffix ? ':' + dedupeSuffix : ''}`;
   if (!markSeenKey(dedupeKey)) return false;
-  const flowId = getOrCreateFlowId();
+  if (name === 'cta_click' && ctx.offer_id === 'csv' && ctx.surface === 'pricing_csv_pack') {
+    // Stamp same-tab CSV click without extending the fixed 30-minute expiry.
+    flow.csvClickAt = now;
+    flow.offerId = 'csv';
+    flow.surface = 'pricing_csv_pack';
+    persistFlowRecord(flow);
+  }
   const props: Props = {
     surface: ctx.surface,
     moment: ctx.moment,
@@ -446,8 +612,8 @@ function recordOfferEvent(
     variant: ctx.variant,
     source: ctx.source ?? getOfferEntrySource(),
     ...extra,
+    flow_id: flow.id,
   };
-  if (flowId) props.flow_id = flowId;
   const targetPath = ctx.path ?? currentPath ?? '/pricing/';
   track(name, props, targetPath);
   return true;

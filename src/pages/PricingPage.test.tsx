@@ -29,6 +29,7 @@ vi.mock('../billing', () => ({
 }));
 
 const mocks = vi.hoisted(() => ({
+  clearCheckoutFlow: vi.fn(),
   eligibleForMeasurement: vi.fn(() => true),
   getOfferEntrySource: vi.fn(() => 'direct' as const),
   recordPaywallShown: vi.fn(() => true),
@@ -42,6 +43,7 @@ const mocks = vi.hoisted(() => ({
 }));
 
 vi.mock('../analytics/measurement', () => ({
+  clearCheckoutFlow: mocks.clearCheckoutFlow,
   eligibleForMeasurement: mocks.eligibleForMeasurement,
   getOfferEntrySource: mocks.getOfferEntrySource,
   recordPaywallShown: mocks.recordPaywallShown,
@@ -261,6 +263,17 @@ describe('PricingPage CSV Pack Spec B', () => {
     expect(confirmSpy).toHaveBeenCalledTimes(1);
     expect(checkoutMock).not.toHaveBeenCalled();
     expect(mocks.recordCtaClick).not.toHaveBeenCalled();
+    expect(mocks.clearCheckoutFlow).not.toHaveBeenCalled();
+
+    // Confirming a top-up clears any stale paywall flow instead of emitting a paywall CTA click.
+    confirmSpy.mockReturnValueOnce(true);
+    await act(async () => {
+      btn.click();
+      await Promise.resolve();
+    });
+    expect(mocks.clearCheckoutFlow).toHaveBeenCalledTimes(1);
+    expect(mocks.recordCtaClick).not.toHaveBeenCalled();
+    expect(checkoutMock).toHaveBeenCalledTimes(1);
   });
 
   it('keeps free trial accessible and allows retry when billing plan fails to load', async () => {

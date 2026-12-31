@@ -1,6 +1,7 @@
 import { useBilling, checkout, readPlan } from '../billing';
 import { observeOffer, useFunnel } from '../analytics/funnel';
 import {
+  clearCheckoutFlow,
   eligibleForMeasurement,
   getOfferEntrySource,
   recordAuthRequired,
@@ -288,6 +289,9 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
       }
       recordCtaClick(packContext);
       funnel.buy();
+    } else {
+      // Top-up purchases do not emit a paywall CTA click; clear any stale tab flow.
+      clearCheckoutFlow();
     }
     const needsAuth = !billing.account;
     void checkout('csv', undefined, { silent: true }).then((result) => {

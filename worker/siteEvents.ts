@@ -1,11 +1,45 @@
 import { resolvePublicRoute } from '../src/normalizeRoutePath';
 
-interface EventDatabase {
+export interface EventDatabase {
   prepare(sql: string): {
-    bind(...values: string[]): {
-      run(): Promise<{ success: boolean }>;
+    bind(...values: Array<string | number>): {
+      run(): Promise<{ success: boolean; meta?: { changes?: number } }>;
+      first?<T = Record<string, unknown>>(): Promise<T | null> | T | null;
     };
   };
+}
+
+export interface SyntheticFlowVerification {
+  valid: boolean;
+  createdAt?: number;
+  clickedAt?: number;
+  revoked?: boolean;
+}
+
+/**
+ * Test-only synthetic fixture contract for short-lived flow verification/revocation
+ * state and independent checkout attempt markers. Never bound or enabled in production.
+ */
+export interface SyntheticTelemetryFixture {
+  recordFlowEvent?(event: {
+    name: string;
+    path: string;
+    flowId: string;
+    offerId?: string;
+    surface?: string;
+    probe?: boolean;
+    occurredAtMs: number;
+  }): void;
+  verifyFlow?(
+    flowId: string,
+    scope: { offerId: string; surface: string; path: string },
+    nowMs: number,
+  ): SyntheticFlowVerification;
+  isFlowRevoked?(flowId: string): boolean;
+  isFlowClaimedByOther?(flowId: string, ref: string): boolean;
+  claimFlow?(flowId: string, ref: string): void;
+  resolveCheckoutAttemptKey?(request: Request): string | null;
+  destroy?(): void;
 }
 
 export interface EventEnv {
@@ -17,6 +51,8 @@ export interface EventEnv {
   SHIPSITE_PLACEMENT_CODES?: string;
   SHIPSITE_VERSION_ID?: string;
   CF_VERSION_METADATA?: { id?: string };
+  // Isolated synthetic test fixture only; never configured in wrangler.toml or production.
+  SYNTHETIC_TELEMETRY_FIXTURE?: SyntheticTelemetryFixture;
 }
 
 type ObjectValue = Record<string, unknown>;
@@ -250,10 +286,28 @@ export async function handleSiteEvent(request: Request, env: EventEnv): Promise<
   if (preview && !probe) return response(403);
   const props = cleanProps(body.name, input, probe, env);
   const id = 'evt_' + Array.from(crypto.getRandomValues(new Uint8Array(8)), (n) => n.toString(16).padStart(2, '0')).join('');
+  const occurredAtMs = Date.now();
+  const occurredAt = new Date(occurredAtMs).toISOString();
   try {
     const result = await env.DB.prepare(
       'INSERT INTO shipsite_events (id, name, path, props, occurred_at, sid) VALUES (?, ?, ?, ?, ?, ?)'
-    ).bind(id, body.name, path, JSON.stringify(props), new Date().toISOString(), '').run();
+    ).bind(id, body.name, path, JSON.stringify(props), occurredAt, '').run();
+    if (result.success) {
+      const fixture = env.SYNTHETIC_TELEMETRY_FIXTURE;
+      if (fixture && typeof fixture.recordFlowEvent === 'function' && typeof props.flow_id === 'string') {
+        try {
+          fixture.recordFlowEvent({
+            name: body.name,
+            path,
+            flowId: props.flow_id,
+            offerId: typeof props.offer_id === 'string' ? props.offer_id : undefined,
+            surface: typeof props.surface === 'string' ? props.surface : undefined,
+            probe,
+            occurredAtMs,
+          });
+        } catch { /* isolated fixture errors must never affect ingestion */ }
+      }
+    }
     return response(result.success ? 204 : 503);
   } catch {
     return response(503);
