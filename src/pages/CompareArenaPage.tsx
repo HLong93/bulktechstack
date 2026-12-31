@@ -1,6 +1,7 @@
 import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ExternalLink, Radar, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { GlassSelect, type GlassSelectOption } from '../components/GlassSelect';
+import { RunsOnWhatRejoinExample } from '../components/RunsOnWhatRejoinExample';
 import { getDetectedVendors, getVendorExtensionStats } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT, getVendorSpec } from '../engine/vendorCatalog';
 import { VERIFIED_SNAPSHOT_RESULTS } from '../engine/verifiedSnapshot';
@@ -451,6 +452,10 @@ export function CompareArenaPage({
           </div>
         </div>
       </section>
+
+      {focusTab === 'runsonwhat' && (
+        <RunsOnWhatRejoinExample onNavigate={onNavigate} />
+      )}
 
       {/* Live Verified Proof Split: Browser Extension vs Live DNS */}
       <section className="bts-section">
