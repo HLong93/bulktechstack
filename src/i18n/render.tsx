@@ -1,7 +1,7 @@
 import { renderToString } from 'react-dom/server';
 import { canonicalUrl, englishPage, PAGE_DESCRIPTIONS, PAGE_TITLES } from '../pageMeta';
-import { StaticPage, summaries } from '../StaticPage';
-import { pageSchema } from '../pageSchema';
+import { StaticPage } from '../StaticPage';
+import { routeSchema } from '../pageSchema';
 import { copy } from './copy';
 import { alternates, homePaths, translationAt, type Translation } from './home';
 import { LanguageMenu } from './Language';
@@ -38,11 +38,8 @@ export function renderPage(shell: string, requestPath: string): string {
   const description = escape(lang ? copy[lang].description : PAGE_DESCRIPTIONS[path]);
   const url = canonicalUrl(lang ? homePaths[lang] : path);
   const head = [`<title>${title}</title>`, `<link rel="canonical" href="${url}" />`];
-  if (requestPath === '/csv-tech-stack-checker/' || requestPath === '/compare/' ||
-      requestPath === '/builtwith-alternative/' || requestPath === '/wappalyzer-alternative/' ||
-      requestPath === '/vs-runsonwhat/') {
-    head.push(pageSchema(requestPath, 'en', ...summaries[requestPath]));
-  }
+  const schemaTags = routeSchema(requestPath);
+  if (schemaTags) head.push(schemaTags);
   let html = shell;
   if (requestPath !== '/') {
     html = html.replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '');
