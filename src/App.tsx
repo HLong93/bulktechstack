@@ -44,8 +44,8 @@ import {
 } from './engine/domainSignals';
 import { getPresetById, INDUSTRY_DEMO_OPTIONS } from './engine/presets';
 import {
+  confirmSampleReplacement,
   createDemoRequestGate,
-  hasCustomBatchWork,
   loadIndustryDemosModule,
 } from './engine/industryDemoFlow';
 import {
@@ -1270,12 +1270,36 @@ export default function App() {
     handleLoadPreset('ai-giants');
   }, [handleLoadPreset, navigate, route.path]);
 
-  const handleLoadCrmSampleLive = useCallback(() => {
+  const getBatchProtectionState = useCallback(
+    () => ({
+      domainsText,
+      hasUploadedSheet: Boolean(sheet && !sheet.error),
+      hasResults: Object.keys(results).length > 0,
+      isSampleSnapshot: isSample,
+      isUntouchedSample: sampleBaselineRef.current.untouched,
+      sampleBaselineText: sampleBaselineRef.current.baselineText,
+    }),
+    [domainsText, isSample, results, sheet]
+  );
+
+  const handleLoadCrmSampleLive = useCallback((): boolean => {
+    const allowed = confirmSampleReplacement({
+      busy,
+      checkingCredit: checkingCredit.current,
+      payingCredit: payingCredit.current,
+      protection: getBatchProtectionState(),
+      confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+      confirm: (message) => window.confirm(message),
+    });
+    if (!allowed) {
+      return false;
+    }
     handleLoadPreset('crm-dup-test');
     if (route.path !== '/csv-tech-stack-checker/') {
       navigate('/csv-tech-stack-checker/');
     }
-  }, [handleLoadPreset, navigate, route.path]);
+    return true;
+  }, [busy, getBatchProtectionState, handleLoadPreset, navigate, route.path]);
 
   const handleDownloadSampleCsv = useCallback(() => {
     triggerCsvDownload(`\uFEFF${sampleAccountsCsv()}`, 'accounts-sample.csv');
@@ -1322,19 +1346,15 @@ export default function App() {
       preferCsv = false,
       options?: { navigateTo?: CanonicalPath }
     ) => {
-      if (busy || checkingCredit.current || payingCredit.current) return false;
-      const needsConfirm = hasCustomBatchWork({
-        domainsText,
-        hasUploadedSheet: Boolean(sheet && !sheet.error),
-        hasResults: Object.keys(results).length > 0,
-        isSampleSnapshot: isSample,
-        isUntouchedSample: sampleBaselineRef.current.untouched,
-        sampleBaselineText: sampleBaselineRef.current.baselineText,
+      const allowed = confirmSampleReplacement({
+        busy,
+        checkingCredit: checkingCredit.current,
+        payingCredit: payingCredit.current,
+        protection: getBatchProtectionState(),
+        confirmMessage: 'Replace the current batch with this 10-domain industry demo?',
+        confirm: (message) => window.confirm(message),
       });
-      if (
-        needsConfirm &&
-        !window.confirm('Replace the current batch with this 10-domain industry demo?')
-      ) {
+      if (!allowed) {
         return false;
       }
 
@@ -1403,26 +1423,22 @@ export default function App() {
         return false;
       }
     },
-    [busy, clearBatchState, domainsText, funnel, isSample, navigate, results, sheet]
+    [busy, clearBatchState, funnel, getBatchProtectionState, navigate]
   );
 
   const handleSample = () => {
-    if (busy || checkingCredit.current || payingCredit.current) return;
-    const sample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
-    const needsConfirm = hasCustomBatchWork({
-      domainsText,
-      hasUploadedSheet: Boolean(sheet && !sheet.error),
-      hasResults: Object.keys(results).length > 0,
-      isSampleSnapshot: isSample,
-      isUntouchedSample: sampleBaselineRef.current.untouched,
-      sampleBaselineText: sampleBaselineRef.current.baselineText,
+    const allowed = confirmSampleReplacement({
+      busy,
+      checkingCredit: checkingCredit.current,
+      payingCredit: payingCredit.current,
+      protection: getBatchProtectionState(),
+      confirmMessage: 'Replace the current batch with the five-domain sample?',
+      confirm: (message) => window.confirm(message),
     });
-    if (
-      needsConfirm &&
-      !window.confirm('Replace the current batch with the five-domain sample?')
-    ) {
+    if (!allowed) {
       return;
     }
+    const sample = VERIFIED_SNAPSHOT_HOSTS.join('\n');
     invalidatePendingBatchRequests();
     funnel.sample();
     clearBatchState();

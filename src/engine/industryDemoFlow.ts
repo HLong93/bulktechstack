@@ -46,6 +46,34 @@ export function hasCustomBatchWork(state: BatchProtectionState): boolean {
   return false;
 }
 
+export interface SampleReplacementOptions {
+  busy: boolean;
+  checkingCredit?: boolean;
+  payingCredit?: boolean;
+  protection: BatchProtectionState;
+  confirmMessage: string;
+  confirm: (message: string) => boolean;
+}
+
+/**
+ * Shared guard for sample/demo replacement actions (10-domain industry demos,
+ * 5-domain snapshot, Studio "Load 4-row sample", and Pricing "Open in CSV Studio").
+ *
+ * Returns `false` (blocking navigation, queries, and any batch/column/result
+ * mutation) when a scan/credit operation is in flight or when real custom batch
+ * work exists and the user declines confirmation. Returns `true` immediately
+ * without prompting when there is no custom work.
+ */
+export function confirmSampleReplacement(options: SampleReplacementOptions): boolean {
+  if (options.busy || options.checkingCredit || options.payingCredit) {
+    return false;
+  }
+  if (!hasCustomBatchWork(options.protection)) {
+    return true;
+  }
+  return options.confirm(options.confirmMessage);
+}
+
 export interface DemoRequestGate {
   /** Start a new tracked request, invalidating any previous in-flight request. */
   next: () => number;

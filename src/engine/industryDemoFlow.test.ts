@@ -6,6 +6,7 @@ import { PricingPage } from '../pages/PricingPage';
 import { buildExportCsv } from './csvParser';
 import { getIndustryDemoBatch } from './industryDemos';
 import {
+  confirmSampleReplacement,
   createDemoRequestGate,
   createIndustryDemosLoader,
   hasCustomBatchWork,
@@ -132,6 +133,117 @@ describe('P1-1: edit-state batch protection and stale-request invalidation', () 
     const thirdDemo = gate.next();
     expect(gate.isCurrent(secondDemo)).toBe(false);
     expect(gate.isCurrent(thirdDemo)).toBe(true);
+  });
+
+  it('confirmSampleReplacement allows 1-click loads without custom work, prompts on custom edits/uploads, and blocks while busy', () => {
+    const confirmSpy = vi.fn().mockReturnValue(false);
+
+    // Untouched default 5-domain snapshot -> 1-click allowed without prompting
+    expect(
+      confirmSampleReplacement({
+        busy: false,
+        protection: {
+          domainsText: defaultSample,
+          hasUploadedSheet: false,
+          hasResults: true,
+          isSampleSnapshot: true,
+          isUntouchedSample: true,
+          sampleBaselineText: defaultSample,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(true);
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    // Empty / reset batch -> 1-click allowed without prompting
+    expect(
+      confirmSampleReplacement({
+        busy: false,
+        protection: {
+          domainsText: '',
+          hasUploadedSheet: false,
+          hasResults: false,
+          isSampleSnapshot: false,
+          isUntouchedSample: false,
+          sampleBaselineText: null,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(true);
+    expect(confirmSpy).not.toHaveBeenCalled();
+
+    // Manual edit -> cancel returns false
+    expect(
+      confirmSampleReplacement({
+        busy: false,
+        protection: {
+          domainsText: 'acme.example\nglobex.example',
+          hasUploadedSheet: false,
+          hasResults: true,
+          isSampleSnapshot: true,
+          isUntouchedSample: false,
+          sampleBaselineText: null,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(false);
+    expect(confirmSpy).toHaveBeenCalledTimes(1);
+
+    // Uploaded CSV with Account ID & remapped column -> confirm returns true
+    confirmSpy.mockReturnValueOnce(true);
+    expect(
+      confirmSampleReplacement({
+        busy: false,
+        protection: {
+          domainsText: 'northstar.example',
+          hasUploadedSheet: true,
+          hasResults: false,
+          isSampleSnapshot: false,
+          isUntouchedSample: false,
+          sampleBaselineText: null,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(true);
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
+
+    // Active scan or credit operation -> blocked without prompting
+    expect(
+      confirmSampleReplacement({
+        busy: true,
+        protection: {
+          domainsText: defaultSample,
+          hasUploadedSheet: false,
+          hasResults: true,
+          isSampleSnapshot: true,
+          isUntouchedSample: true,
+          sampleBaselineText: defaultSample,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(false);
+    expect(
+      confirmSampleReplacement({
+        busy: false,
+        checkingCredit: true,
+        protection: {
+          domainsText: '',
+          hasUploadedSheet: false,
+          hasResults: false,
+          isSampleSnapshot: false,
+          isUntouchedSample: false,
+          sampleBaselineText: null,
+        },
+        confirmMessage: 'Replace the current batch with the 4-row CRM sample CSV?',
+        confirm: confirmSpy,
+      })
+    ).toBe(false);
+    expect(confirmSpy).toHaveBeenCalledTimes(2);
   });
 });
 

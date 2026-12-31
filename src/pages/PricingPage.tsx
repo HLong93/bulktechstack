@@ -9,7 +9,7 @@ import type { IndustryDemoId } from '../engine/types';
 
 export interface PricingPageProps {
   onNavigate: (path: string) => void;
-  onLoadSampleCsv?: () => void;
+  onLoadSampleCsv?: () => boolean | void;
   onLaunchIndustryDemo?: (demoId: IndustryDemoId) => void;
 }
 
@@ -260,7 +260,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
   };
 
   const handleOpenStudio = () => {
-    onLoadSampleCsv?.();
+    if (onLoadSampleCsv) {
+      const loaded = onLoadSampleCsv();
+      if (loaded === false || loaded === true) return;
+    }
     onNavigate('/csv-tech-stack-checker/');
   };
 
