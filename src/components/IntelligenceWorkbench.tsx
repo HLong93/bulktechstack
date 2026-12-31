@@ -86,6 +86,13 @@ import {
 } from '../engine/watchlistStore';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
 import { recordExport } from '../analytics/measurement';
+import { useBilling } from '../billing';
+import { FREE_ROWS, PACK_ROWS } from '../credits';
+import {
+  canShowPackUpgrade,
+  formatWorkbenchPackHeadline,
+  formatWorkbenchPackLead,
+} from '../engine/packCopy';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
   copyTextReliable,
@@ -157,6 +164,8 @@ export interface IntelligenceWorkbenchProps {
   ) => void;
   /** Optional custom CSV download handler. */
   onExportCsv?: (filteredRows: BatchRow[]) => void;
+  /** Navigate to the $29 once CSV Pack pricing anchor. */
+  onViewPack?: () => void;
   /** Re-query only timed-out or partial-failure hosts and merge cleanly. */
   onRetryFailed?: (failedHosts: string[]) => void;
   /** Scan the next 10 deferred unique hosts. */
@@ -249,6 +258,7 @@ export function IntelligenceWorkbench({
   onComparePairChange,
   onOpenBrief,
   onExportCsv,
+  onViewPack,
   onRetryFailed,
   onScanNextSlice,
   onLiveRescan,
@@ -275,6 +285,8 @@ export function IntelligenceWorkbench({
   deepSubdomains,
 }: IntelligenceWorkbenchProps) {
   const wbId = useId();
+  const billing = useBilling();
+  const showPackUpgrade = canShowPackUpgrade(billing);
   const isSnapshotMode = Boolean(isSnapshot ?? isSample);
   const isDeepSubdomains = Boolean(deepSubdomains ?? deepSubdomainScan);
 
@@ -1890,20 +1902,30 @@ export function IntelligenceWorkbench({
             <Clock size={14} aria-hidden="true" />
             <span>
               <strong>{deferredList.length}</strong> additional unique{' '}
-              {deferredList.length === 1 ? 'host' : 'hosts'} deferred in the
-              10-host free browser slice (excluded from matched/maturity KPI
-              denominators).
+              {deferredList.length === 1 ? 'host' : 'hosts'} deferred in this
+              batch (excluded from matched/maturity KPI denominators).
             </span>
           </div>
-          {onScanNextSlice && (
-            <button
-              type="button"
-              className="bts-btn bts-btn-signal bts-btn-sm"
-              onClick={onScanNextSlice}
-            >
-              Scan Next {Math.min(10, deferredList.length)}
-            </button>
-          )}
+          <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+            {onScanNextSlice && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-signal bts-btn-sm"
+                onClick={onScanNextSlice}
+              >
+                Scan Next {Math.min(FREE_ROWS, deferredList.length)}
+              </button>
+            )}
+            {onViewPack && showPackUpgrade && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                onClick={onViewPack}
+              >
+                Run up to {PACK_ROWS} at once ($29 once)
+              </button>
+            )}
+          </div>
         </div>
       )}
 
@@ -3027,6 +3049,84 @@ export function IntelligenceWorkbench({
           </Suspense>
         )}
       </div>
+
+      {/* Calm, non-pushy Free vs $29 once CSV Pack scale strip shown only when balance is known to be 0 */}
+      {scannedResults.length > 0 && !isScanning && onViewPack && showPackUpgrade && (
+        <aside className="wb-pack-strip" aria-label="Scale up to larger CSV exports with CSV Pack">
+          <div className="wb-pack-strip-main">
+            <div className="wb-pack-strip-head">
+              <h3 className="bts-display wb-pack-strip-title">
+                {formatWorkbenchPackHeadline(
+                  sheet.uniqueHosts.length,
+                  deferredList.length,
+                  Boolean(isSample),
+                  PACK_ROWS
+                )}
+              </h3>
+              <p className="wb-pack-strip-lead">
+                {formatWorkbenchPackLead(
+                  sheet.uniqueHosts.length,
+                  deferredList.length,
+                  FREE_ROWS,
+                  PACK_ROWS
+                )}
+              </p>
+            </div>
+
+            <div className="wb-pack-compare" role="list" aria-label="Free tier versus CSV Pack summary">
+              <div className="wb-pack-tier" role="listitem">
+                <div className="wb-pack-tier-head">
+                  <span className="wb-pack-tier-name">Free in browser</span>
+                  <span className="bts-mono bts-num wb-pack-tier-price">$0</span>
+                </div>
+                <div className="wb-pack-tier-facts bts-mono bts-num">
+                  <span>Up to {FREE_ROWS} unique domains / free run</span>
+                  <span>1 upload, 1 unified CSV export · 25 free runs for {PACK_ROWS} hosts</span>
+                </div>
+              </div>
+
+              <div className="wb-pack-tier is-pack" role="listitem">
+                <div className="wb-pack-tier-head">
+                  <span className="wb-pack-tier-name">CSV Pack</span>
+                  <span className="bts-mono bts-num wb-pack-tier-price">$29 once</span>
+                </div>
+                <div className="wb-pack-tier-facts bts-mono bts-num">
+                  <span>5 paid runs × {PACK_ROWS} unique domains (1,250 total)</span>
+                  <span>1 paid run for {PACK_ROWS} hosts · 1 upload, 1 unified export · ~$0.023/host</span>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div className="wb-pack-strip-actions">
+            <div className="wb-pack-strip-btns">
+              {filteredRows.length > 0 && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-secondary"
+                  onClick={handleDownloadCsv}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>
+                    Download free CSV ({filteredRows.length}{' '}
+                    {filteredRows.length === 1 ? 'row' : 'rows'})
+                  </span>
+                </button>
+              )}
+              <button
+                type="button"
+                className="bts-btn bts-btn-signal"
+                onClick={onViewPack}
+              >
+                View CSV Pack · $29 once
+              </button>
+            </div>
+            <p className="wb-pack-strip-meta bts-mono">
+              Same browser-local DoH engine · duplicate CRM rows stay free · stopped or failed batches use 0 credits
+            </p>
+          </div>
+        </aside>
+      )}
     </section>
   );
 }

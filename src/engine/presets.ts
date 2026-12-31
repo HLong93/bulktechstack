@@ -1,4 +1,31 @@
-import type { PresetBatch } from './types';
+import type { IndustryDemoOption, PresetBatch } from './types';
+
+export const INDUSTRY_DEMO_OPTIONS: readonly IndustryDemoOption[] = [
+  {
+    id: 'ai-saas-10',
+    label: 'AI SaaS (10 domains)',
+    shortLabel: 'AI SaaS',
+    count: 10,
+    highlight: '10 SaaS',
+    description: '10 modern AI & SaaS accounts with verified public DNS records and ready-to-download CSV.',
+  },
+  {
+    id: 'dtc-shopify-10',
+    label: 'DTC Shopify (10 domains)',
+    shortLabel: 'DTC Shopify',
+    count: 10,
+    highlight: '10 DTC',
+    description: '10 DTC Shopify brands exposing Klaviyo, Shopify, mail relays, and DMARC posture.',
+  },
+  {
+    id: 'devtools-10',
+    label: 'DevTools (10 domains)',
+    shortLabel: 'DevTools',
+    count: 10,
+    highlight: '10 DevTools',
+    description: '10 developer infrastructure companies with dense AI, cloud, and zero-trust DNS signals.',
+  },
+] as const;
 
 export const PRESET_BATCHES: readonly PresetBatch[] = [
   {

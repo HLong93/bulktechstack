@@ -331,6 +331,17 @@ export interface ParsedSheet {
   error: string | null;
 }
 
+export type IndustryDemoId = 'ai-saas-10' | 'dtc-shopify-10' | 'devtools-10';
+
+export interface IndustryDemoOption {
+  id: IndustryDemoId;
+  label: string;
+  shortLabel: string;
+  count: number;
+  highlight: string;
+  description: string;
+}
+
 export interface PresetBatch {
   id: 'ai-giants' | 'enterprise-sec' | 'plg-saas' | 'crm-dup-test';
   label: string;

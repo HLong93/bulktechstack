@@ -17,10 +17,11 @@ import {
   Upload,
   X,
 } from 'lucide-react';
-import type { BatchProgress, DomainScanResult, ParsedSheet, PresetBatch } from '../engine/types';
-import { PRESET_BATCHES, XRAY_QUICK_DOMAINS } from '../engine/presets';
+import type { BatchProgress, DomainScanResult, IndustryDemoId, ParsedSheet, PresetBatch } from '../engine/types';
+import { INDUSTRY_DEMO_OPTIONS, XRAY_QUICK_DOMAINS } from '../engine/presets';
 import { isValidDomain, normalizeDomain } from '../engine/domainSignals';
 import { parseDomainListText, sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
+import { canShowPackUpgrade, formatPackLimitCopy } from '../engine/packCopy';
 import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 
@@ -33,6 +34,12 @@ export interface InputDockProps {
   selectedColumn: string;
   onSelectColumn: (column: string) => void;
   onLoadPreset: (presetId: PresetBatch['id']) => void;
+  onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
+  activeIndustryDemoId?: IndustryDemoId | null;
+  loadingIndustryDemoId?: IndustryDemoId | null;
+  industryDemoError?: { demoId: IndustryDemoId; message: string } | null;
+  onDownloadActiveCsv?: () => void;
+  onJumpToResults?: () => void;
   onRunScan: () => void;
   onSample: () => void;
   onViewPack: () => void;
@@ -71,13 +78,6 @@ export interface InputDockProps {
   hideSampleDownload?: boolean;
 }
 
-const PRESET_META: Record<PresetBatch['id'], { title: string; sub: string }> = {
-  'ai-giants': { title: 'AI Giants', sub: '5 SaaS hosts' },
-  'enterprise-sec': { title: 'Enterprise Sec', sub: '5 zero-trust' },
-  'plg-saas': { title: 'PLG SaaS', sub: '5 collab apps' },
-  'crm-dup-test': { title: 'CRM Dup-ID', sub: '4 rows · 1 dup' },
-};
-
 const FREE_BATCH_LIMIT = 10;
 
 export function InputDock({
@@ -89,6 +89,12 @@ export function InputDock({
   selectedColumn,
   onSelectColumn,
   onLoadPreset,
+  onLoadIndustryDemo,
+  activeIndustryDemoId = null,
+  loadingIndustryDemoId = null,
+  industryDemoError = null,
+  onDownloadActiveCsv,
+  onJumpToResults,
   onRunScan,
   onSample,
   onViewPack,
@@ -294,8 +300,7 @@ export function InputDock({
   // A new upload or crossing the limit starts a new offer. Edits within a
   // batch, billing refreshes and Scan Next must not duplicate impressions.
   const limitInstance = useMemo(() => Symbol(), [sheet, overLimit]);
-  const showPack = !busy && overLimit && plan.phase === 'loaded' && plan.ready &&
-    plan.products.includes('csv') && !plan.credits && !plan.opening && !plan.returning;
+  const showPack = !busy && overLimit && canShowPackUpgrade(plan);
   const { offer, action } = useOffer('limit', showPack, limitInstance);
   const displayLimit = plan.credits > 0 ? PACK_ROWS : FREE_BATCH_LIMIT;
   const scannableCount = Math.min(liveStats.uniqueCount, displayLimit);
@@ -304,7 +309,7 @@ export function InputDock({
       ? `0/${displayLimit}`
       : liveStats.uniqueCount <= displayLimit
         ? `${liveStats.uniqueCount}/${displayLimit}`
-        : `${liveStats.uniqueCount} hosts (${displayLimit}/slice)`;
+        : `${liveStats.uniqueCount} hosts (${displayLimit}/run)`;
 
   const primaryActionLabel =
     csvMode && hasValidCsvSheet
@@ -312,6 +317,16 @@ export function InputDock({
       : scannableCount > 0
         ? `Resolve ${scannableCount} ${scannableCount === 1 ? 'domain' : 'domains'}`
         : 'Resolve live DNS';
+
+  const activeDemoOption = useMemo(
+    () => INDUSTRY_DEMO_OPTIONS.find((item) => item.id === activeIndustryDemoId) ?? null,
+    [activeIndustryDemoId]
+  );
+
+  const loadingDemoOption = useMemo(
+    () => INDUSTRY_DEMO_OPTIONS.find((item) => item.id === loadingIndustryDemoId) ?? null,
+    [loadingIndustryDemoId]
+  );
 
   const rootClassName = csvMode ? undefined : 'obs-rail';
   const rootStyle = csvMode
@@ -329,19 +344,96 @@ export function InputDock({
         onChange={(e) => handleFiles(e.target.files)}
       />
 
-      <button
-        type="button"
-        className="bts-btn bts-btn-signal pack-sample"
-        data-shipsite-sample=""
-        disabled={busy}
-        onClick={onSample}
-      >
-        <span className="pack-sample-label">
-          <FileSpreadsheet size={14} aria-hidden="true" />
-          <span>Try 5-Domain Sample</span>
-        </span>
-        <span className="bts-mono pack-sample-meta">Instant</span>
-      </button>
+      {/* 1-Click 10-Domain Industry Demo Strip (<1s verified public DNS + free 10-row CSV) */}
+      <div className="obs-demo-panel" aria-label="One-click 10-domain industry demos">
+        <div className="obs-demo-head">
+          <span className="obs-demo-title">1-click industry demos</span>
+          <span className="bts-mono bts-num obs-demo-meta">10 domains · free CSV</span>
+        </div>
+        <div className="obs-demo-grid" role="group" aria-label="Select a 10-domain industry sample">
+          {INDUSTRY_DEMO_OPTIONS.map((demo) => {
+            const isActive = activeIndustryDemoId === demo.id;
+            const isLoadingThis = loadingIndustryDemoId === demo.id;
+            return (
+              <button
+                key={demo.id}
+                type="button"
+                className={`obs-demo-btn${isActive ? ' is-active' : ''}${isLoadingThis ? ' is-loading' : ''}`}
+                aria-pressed={isActive}
+                aria-busy={isLoadingThis || undefined}
+                title={demo.description}
+                data-shipsite-sample=""
+                disabled={busy}
+                onClick={() => {
+                  if (onLoadIndustryDemo) {
+                    onLoadIndustryDemo(demo.id);
+                  } else {
+                    onSample();
+                  }
+                }}
+              >
+                <span className="obs-demo-btn-label">{demo.shortLabel}</span>
+                <small className="bts-mono bts-num">
+                  {isLoadingThis ? 'Loading…' : `${demo.count} hosts`}
+                </small>
+              </button>
+            );
+          })}
+        </div>
+        {loadingDemoOption && !busy && (
+          <div className="obs-demo-loading" role="status" aria-live="polite">
+            <span className="bts-mono">Loading {loadingDemoOption.shortLabel} sample…</span>
+          </div>
+        )}
+        {industryDemoError && !busy && (
+          <div className="obs-demo-error" role="alert">
+            <AlertTriangle
+              size={14}
+              style={{ flexShrink: 0, marginTop: '2px' }}
+              aria-hidden="true"
+            />
+            <span className="obs-demo-error-msg">{industryDemoError.message}</span>
+            {onLoadIndustryDemo && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm obs-demo-retry-btn"
+                onClick={() => onLoadIndustryDemo(industryDemoError.demoId)}
+              >
+                Retry
+              </button>
+            )}
+          </div>
+        )}
+        {activeDemoOption && hasResults && !busy && !loadingDemoOption && (
+          <div className="obs-demo-ready" role="status" aria-live="polite">
+            <span className="bts-mono bts-num obs-demo-ready-label">
+              {activeDemoOption.shortLabel} · {activeDemoOption.count}/{FREE_BATCH_LIMIT} scored
+            </span>
+            <div className="obs-demo-ready-actions">
+              {onJumpToResults && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-ghost bts-btn-sm obs-demo-inline-btn"
+                  onClick={onJumpToResults}
+                >
+                  View table
+                </button>
+              )}
+              {onDownloadActiveCsv && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-signal bts-btn-sm obs-demo-inline-btn"
+                  data-shipsite-sample=""
+                  onClick={onDownloadActiveCsv}
+                >
+                  <Download size={12} aria-hidden="true" />
+                  <span>Free CSV</span>
+                </button>
+              )}
+            </div>
+          </div>
+        )}
+      </div>
 
       {/* Quick Single-Domain Probe Bar */}
       <div style={{ display: 'flex', flexDirection: 'column', gap: '5px' }}>
@@ -530,14 +622,13 @@ export function InputDock({
       {showPack && (
         <div className="pack-limit" ref={offer}>
           <div className="pack-limit-head">
-            <span className="bts-mono">Territory batch limit</span>
+            <span className="bts-mono">Larger list detected</span>
             <span className="bts-mono bts-num">
-              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free slice
+              {liveStats.uniqueCount} hosts · {FREE_BATCH_LIMIT}/free run
             </span>
           </div>
           <p className="pack-limit-copy">
-            Scan {FREE_BATCH_LIMIT} at a time for free, or run 5 batches of up to {PACK_ROWS} unique
-            domains each.
+            {formatPackLimitCopy(liveStats.uniqueCount, FREE_BATCH_LIMIT, PACK_ROWS)}
           </p>
           <button
             ref={action}
@@ -552,50 +643,41 @@ export function InputDock({
 
       {/* Compact CSV Drop Strip on Observatory */}
       {!csvMode && !hasValidCsvSheet && (
-        <div
-          className={`obs-drop-strip${dragOver ? ' is-dragover' : ''}`}
-          role="button"
-          tabIndex={0}
-          aria-label="Drop CRM CSV or browse local file"
-          onClick={() => fileInputRef.current?.click()}
-          onKeyDown={(e) => {
-            if (e.key === 'Enter' || e.key === ' ') {
-              e.preventDefault();
-              fileInputRef.current?.click();
-            }
-          }}
-        >
-          <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
-            <Upload size={14} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
-            <span>Drop CRM CSV or browse</span>
-          </span>
-          <span className="bts-mono bts-subtle" style={{ fontSize: '0.7rem' }}>
-            .csv
-          </span>
+        <div className="obs-csv-row">
+          <div
+            className={`obs-drop-strip${dragOver ? ' is-dragover' : ''}`}
+            role="button"
+            tabIndex={0}
+            aria-label="Drop CRM CSV or browse local file"
+            onClick={() => fileInputRef.current?.click()}
+            onKeyDown={(e) => {
+              if (e.key === 'Enter' || e.key === ' ') {
+                e.preventDefault();
+                fileInputRef.current?.click();
+              }
+            }}
+          >
+            <span style={{ display: 'inline-flex', alignItems: 'center', gap: '7px' }}>
+              <Upload size={14} style={{ color: 'var(--bts-signal-bright)', flexShrink: 0 }} aria-hidden="true" />
+              <span>Drop CRM CSV or browse</span>
+            </span>
+            <span className="bts-mono bts-subtle" style={{ fontSize: '0.7rem' }}>
+              .csv
+            </span>
+          </div>
+          <button
+            type="button"
+            className={`obs-dup-test-btn${activePresetId === 'crm-dup-test' ? ' is-active' : ''}`}
+            data-shipsite-sample=""
+            disabled={busy}
+            onClick={() => onLoadPreset('crm-dup-test')}
+            title="Load a 4-row CRM CSV with duplicate Account IDs (A21 & D48) to test lossless rejoin"
+          >
+            <span>Test CRM dup-ID rejoin</span>
+            <span className="bts-mono bts-subtle">4 rows · 1 dup</span>
+          </button>
         </div>
       )}
-
-      {/* 2x2 Architectural Preset Grid */}
-      <div className="obs-preset-grid" role="group" aria-label="One-click ICP preset batches">
-        {PRESET_BATCHES.map((preset) => {
-          const meta = PRESET_META[preset.id];
-          const isActive = activePresetId === preset.id;
-          return (
-            <button
-              key={preset.id}
-              type="button"
-              className={`obs-preset-cell${isActive ? ' is-active' : ''}`}
-              title={preset.description}
-              data-shipsite-sample=""
-              onClick={() => onLoadPreset(preset.id)}
-              disabled={busy}
-            >
-              <span>{meta.title}</span>
-              <small>{meta.sub}</small>
-            </button>
-          );
-        })}
-      </div>
 
       {/* Opt-In Deep Subdomain Probe Toggle */}
       <label

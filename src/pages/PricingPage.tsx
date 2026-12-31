@@ -4,10 +4,13 @@ import React, { useMemo, useRef, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
+import { FREE_ROWS, PACK_ROWS } from '../credits';
+import type { IndustryDemoId } from '../engine/types';
 
 export interface PricingPageProps {
   onNavigate: (path: string) => void;
-  onLoadSampleCsv?: () => void;
+  onLoadSampleCsv?: () => boolean | void;
+  onLaunchIndustryDemo?: (demoId: IndustryDemoId) => void;
 }
 
 type BillingCycle = 'monthly' | 'yearly';
@@ -193,10 +196,12 @@ function MatrixCell({ value }: { value: string | boolean }) {
   return <span style={{ color: 'var(--bts-ink-secondary)', fontSize: '0.8125rem' }}>{value}</span>;
 }
 
-export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
+export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo }: PricingPageProps) {
   // The lazy chunk may arrive after the router's initial hash scroll.
   React.useEffect(() => {
-    if (window.location.hash === '#csv-pack') document.getElementById('csv-pack')?.scrollIntoView();
+    if (window.location.hash === '#csv-pack') {
+      document.getElementById('csv-pack')?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+    }
   }, []);
   const billing = useBilling();
   const available = billing.phase === 'loaded' && billing.ready && billing.products.includes('csv');
@@ -255,7 +260,10 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
   };
 
   const handleOpenStudio = () => {
-    onLoadSampleCsv?.();
+    if (onLoadSampleCsv) {
+      const loaded = onLoadSampleCsv();
+      if (loaded === false || loaded === true) return;
+    }
     onNavigate('/csv-tech-stack-checker/');
   };
 
@@ -311,8 +319,8 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     <div className="pack-price-row">
                       <div className="pricing-price bts-num">$29</div>
                       <div className="pack-price-meta">
-                        <span className="bts-mono">USD once, before tax</span>
-                        <span>No auto-renewal. Unused credits never expire.</span>
+                        <span className="bts-mono">USD once, before tax · ~$0.023/host</span>
+                        <span>No subscription or auto-renewal. Credits never expire.</span>
                       </div>
                     </div>
 
@@ -323,11 +331,11 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                       </div>
                       <div>
                         <dt>Per batch</dt>
-                        <dd className="bts-mono bts-num">250 hosts</dd>
+                        <dd className="bts-mono bts-num">{PACK_ROWS} hosts</dd>
                       </div>
                       <div>
-                        <dt>Expiry</dt>
-                        <dd className="bts-mono">Never</dd>
+                        <dt>Total cap</dt>
+                        <dd className="bts-mono bts-num">1,250 hosts</dd>
                       </div>
                     </dl>
 
@@ -366,6 +374,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
 
                   <ul className="pricing-features">
                     {[
+                      `Resolve ${PACK_ROWS} unique domains in 1 paid run instead of 25 free runs`,
                       `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
                       'Duplicate-host lookup dedupe with Account ID rejoin',
                       'Runs locally via browser DoH — zero server storage',
@@ -424,7 +433,8 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                   <ul className="pricing-features">
                     {[
                       `All ${TOTAL_VENDOR_COUNT} vendors + SPF & DMARC`,
-                      'Up to 10 unique domains per batch',
+                      `Up to ${FREE_ROWS} unique domains per batch (free CSV export)`,
+                      '3 instant 10-domain industry demos ready to test',
                       'Custom CSV column & dup-ID preservation',
                       'UTF-8 BOM CSV & Plate PNG export',
                     ].map((line) => (
@@ -450,8 +460,64 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 >
                   Open Free Observatory
                 </a>
+                {onLaunchIndustryDemo && (
+                  <button
+                    type="button"
+                    data-shipsite-sample=""
+                    className="bts-btn bts-btn-ghost bts-btn-sm"
+                    style={{ width: '100%', marginTop: '6px' }}
+                    onClick={() => onLaunchIndustryDemo('ai-saas-10')}
+                  >
+                    Try 10-domain AI SaaS demo first
+                  </button>
+                )}
               </div>
             </article>
+
+            {/* Free vs CSV Pack Value & Time-Saved Anchor Strip */}
+            <section
+              className="pricing-anchor-strip"
+              aria-label="Free tier versus CSV Pack time and batch comparison"
+            >
+              <div className="pricing-band-label">
+                <span>Why teams pick 1 paid run over 25 free runs</span>
+                <span className="bts-num">Free ≤ {FREE_ROWS} vs. CSV Pack 5 × {PACK_ROWS}</span>
+              </div>
+              <div className="pricing-anchor-grid">
+                <div className="pricing-anchor-cell">
+                  <span className="pricing-anchor-k">Batch throughput</span>
+                  <div className="pricing-anchor-v bts-mono bts-num">25× per run</div>
+                  <p className="pricing-anchor-note">
+                    Free resolves up to {FREE_ROWS} unique domains per run. CSV Pack resolves up to{' '}
+                    {PACK_ROWS} unique domains in 1 paid run.
+                  </p>
+                </div>
+                <div className="pricing-anchor-cell">
+                  <span className="pricing-anchor-k">{PACK_ROWS} unique domains</span>
+                  <div className="pricing-anchor-v bts-mono bts-num">25 free runs vs. 1 paid run</div>
+                  <p className="pricing-anchor-note">
+                    Both tiers use 1 upload and 1 unified CSV export. CSV Pack finishes all{' '}
+                    {PACK_ROWS} unique domains in 1 paid run instead of 25 free 10-domain runs.
+                  </p>
+                </div>
+                <div className="pricing-anchor-cell">
+                  <span className="pricing-anchor-k">Effective cost</span>
+                  <div className="pricing-anchor-v bts-mono bts-num">~$0.023 / unique host</div>
+                  <p className="pricing-anchor-note">
+                    $29 covers 5 × {PACK_ROWS} = 1,250 unique domains total. Duplicate CRM rows
+                    sharing a domain reuse 1 lookup at no extra cost.
+                  </p>
+                </div>
+                <div className="pricing-anchor-cell">
+                  <span className="pricing-anchor-k">Zero subscription lock-in</span>
+                  <div className="pricing-anchor-v bts-mono">No expiry · 0-risk credits</div>
+                  <p className="pricing-anchor-note">
+                    Pay once before tax with no auto-renewal. Credits never expire, and stopped or
+                    failed runs consume zero credits.
+                  </p>
+                </div>
+              </div>
+            </section>
 
             <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
               <div className="pricing-band-label">
@@ -584,7 +650,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                 <tr>
                   <th style={{ minWidth: '240px' }}>Capability</th>
                   <th>Free ($0)</th>
-                  <th>CSV Pack ($29 once)</th>
+                  <th className="is-pack-col">CSV Pack ($29 once)</th>
                   <th>Pro ({proPrice}/mo)</th>
                   <th>Agency ({agencyPrice}/mo)</th>
                 </tr>
@@ -596,7 +662,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv }: PricingPageProps) {
                     <td>
                       <MatrixCell value={row.free} />
                     </td>
-                    <td>
+                    <td className="is-pack-col">
                       <MatrixCell value={row.pack} />
                     </td>
                     <td>
