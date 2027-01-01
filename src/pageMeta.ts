@@ -27,7 +27,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
   '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
-  '/wappalyzer-alternative/': 'Wappalyzer Alternative for Back-Office SaaS — BulkTechStack',
+  '/wappalyzer-alternative/': 'Wappalyzer Alternative for Bulk CSV Lookups — BulkTechStack',
   '/vs-runsonwhat/': 'BulkTechStack vs RunsOnWhat — DNS Observatory Comparison',
   '/pricing/': 'Pricing — BulkTechStack',
   '/about/': 'Methodology & Signal Integrity — BulkTechStack',
@@ -51,7 +51,7 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/vs-builtwith/':
     'Compare public DNS checks for your existing CSV with BuiltWith website technology reports. Try 10 domains free or get five batches for $29 with no monthly fee.',
   '/wappalyzer-alternative/':
-    'See the back-office AI, IAM, and security stack browser extensions miss via live authoritative MX, TXT, NS, CAA, and DMARC lookups.',
+    'Wappalyzer bulk lookup alternative for existing CSVs: skip $2,400/yr CRM syncs. Check 10 domains free in your browser or 5×250 for $29 once.',
   '/vs-runsonwhat/':
     'Compare BulkTechStack vs RunsOnWhat: bulk CRM CSV enrichment, 134 MIT-clean rules, RFC 7208 SPF audits, ICP scoring, and Clay/Claude export.',
   '/pricing/':

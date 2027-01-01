@@ -3,6 +3,7 @@ import { Check, ExternalLink, Radar, ShieldCheck, SlidersHorizontal } from 'luci
 import { GlassSelect, type GlassSelectOption } from '../components/GlassSelect';
 import { RunsOnWhatRejoinExample } from '../components/RunsOnWhatRejoinExample';
 import { RunsOnWhatGuide } from '../components/RunsOnWhatGuide';
+import { WappalyzerGuide } from '../components/WappalyzerGuide';
 import { getDetectedVendors, getVendorExtensionStats } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT, getVendorSpec } from '../engine/vendorCatalog';
 import { VERIFIED_SNAPSHOT_RESULTS } from '../engine/verifiedSnapshot';
@@ -82,13 +83,13 @@ const HERO_BY_TAB: Record<CompareFocusTab, HeroCopy> = {
   wappalyzer: {
     path: '/wappalyzer-alternative/',
     tabLabel: 'vs Wappalyzer',
-    title: 'Wappalyzer Alternative for Back-Office SaaS — BulkTechStack',
+    title: 'Wappalyzer Alternative for Bulk CSV Lookups — BulkTechStack',
     h1: 'See the enterprise stack Wappalyzer cannot scrape.',
     subhead:
-      'Wappalyzer inspects client-side JavaScript and HTTP headers. BulkTechStack reads authoritative DNS records to catch Anthropic, OpenAI, Okta, Wiz, Proofpoint, and Snowflake.',
-    spotlightTitle: 'Key operational delta vs Wappalyzer ($250–$450/mo)',
+      'Skip $2,400/year annual CRM syncs just to check one spreadsheet. BulkTechStack reads live public DNS records in your browser—10 unique domains free or 5×250 for $29 once.',
+    spotlightTitle: 'Key operational delta vs Wappalyzer Pro ($2,400/yr annual)',
     spotlightBody:
-      'Wappalyzer excels at frontend frameworks in a Chrome tab, but Pro ($250/mo) caps lists at 2 technologies/month and misses back-office AI, IAM, and email security layers that never load a script tag.',
+      'Wappalyzer offers free single-site lookups and excels at frontend scripts and ongoing CRM syncing. Pro is billed annually at $2,400/year ($200/mo equivalent, not cancel-anytime monthly) with 5,000 bulk lookups/mo and 1 CRM integration—ideal for continuous sync, heavy for a one-off CSV check.',
     defaultIncumbentId: 'wappalyzer-pro',
   },
   runsonwhat: {
@@ -127,12 +128,12 @@ const INCUMBENT_PLANS: readonly IncumbentPlan[] = [
   },
   {
     id: 'wappalyzer-pro',
-    label: 'Wappalyzer Pro ($250/mo)',
-    meta: '2 techs/mo · 5K bulk · 1 seat · $3,000/yr list',
-    monthlyUsd: 250,
-    annualUsd: 250 * 12,
+    label: 'Wappalyzer Pro ($2,400/yr)',
+    meta: '$200/mo billed annually · 5K bulk/mo · 1 CRM',
+    monthlyUsd: 200,
+    annualUsd: 2400,
     includedSeats: 1,
-    limitNote: 'Wappalyzer Pro includes 1 seat and 2 technologies/month; 5-seat teams require Business ($450/mo).',
+    limitNote: 'Wappalyzer Pro is billed annually at $2,400/year ($200/mo equivalent, not monthly), including 5,000 bulk lookups/month and 1 CRM integration.',
   },
   {
     id: 'wappalyzer-business',
@@ -198,9 +199,9 @@ const COMPARE_ROWS: readonly CompareRow[] = [
   },
   {
     criterion: 'Zero-Server Privacy Boundary',
-    bulktechstack: '100% browser-local; CSP restricts connect-src to two public DoH resolvers',
+    bulktechstack: 'CSV stays in browser memory; public DoH queries reach dns.google / cloudflare-dns.com',
     builtwith: 'Uploads & lists stored on vendor servers',
-    wappalyzer: 'Uploads & lists stored on vendor servers',
+    wappalyzer: 'Hosted lookups/CRM processed by Wappalyzer; extension detects locally (optional sharing)',
     technologychecker: 'Uploads & lists stored on vendor servers',
     runsonwhat: 'Account lists stored on vendor servers',
   },
@@ -208,7 +209,7 @@ const COMPARE_ROWS: readonly CompareRow[] = [
     criterion: 'Anti-Flake Watchlist',
     bulktechstack: 'Browser-local Watchlist (up to 50 hosts) with 2-consecutive-valid-absence guard',
     builtwith: 'Usage alerts on paid tiers',
-    wappalyzer: '100–1,000 Watchlist sites on Pro/Business ($250–$450/mo)',
+    wappalyzer: 'Ongoing monitoring & CRM updates on Pro ($2,400/yr annual)',
     technologychecker: 'Subscriber & churn alerts on Pro/Scale ($89–$249/mo)',
     runsonwhat: 'Weekly start/stop emails with 2-check verification',
   },
@@ -224,7 +225,7 @@ const COMPARE_ROWS: readonly CompareRow[] = [
     criterion: 'Published Pricing (Dec 2026)',
     bulktechstack: 'Free up to 10 unique domains/batch · CSV Pack $29 once (5 × 250 unique domains, no monthly fee)',
     builtwith: 'Basic $295/mo · Pro $495/mo · Team $995/mo',
-    wappalyzer: 'Plus $25/mo · Pro $250/mo · Business $450/mo',
+    wappalyzer: 'Free single-site · Pro $2,400/yr ($200/mo annual) · Business $450/mo',
     technologychecker: 'Free 100/mo · Pro $89/mo · Scale $249/mo',
     runsonwhat: 'Starter $199/mo · Pro $299/mo · API $99–$699/mo',
   },
@@ -461,6 +462,10 @@ export function CompareArenaPage({
         </>
       )}
 
+      {focusTab === 'wappalyzer' && (
+        <WappalyzerGuide onNavigate={onNavigate} />
+      )}
+
       {/* Live Verified Proof Split: Browser Extension vs Live DNS */}
       <section className="bts-section">
         <div className="bts-container-wide">
@@ -560,7 +565,7 @@ export function CompareArenaPage({
                   <th style={{ minWidth: '185px' }}>Dimension</th>
                   <th className="is-bts">BulkTechStack</th>
                   <th>BuiltWith ($295–$995/mo)</th>
-                  <th>Wappalyzer ($250–$450/mo)</th>
+                  <th>Wappalyzer ($2,400/yr Pro)</th>
                   <th>TechnologyChecker.io ($89–$249/mo)</th>
                   <th>RunsOnWhat ($199–$299/mo)</th>
                 </tr>
@@ -786,7 +791,7 @@ export function CompareArenaPage({
 
             <p className="roi-footnote">
               Published public list pricing as of Dec 2026 (BuiltWith Basic $295/mo, Pro $495/mo;
-              Wappalyzer Pro $250/mo, Business $450/mo; RunsOnWhat Starter $199/mo;
+              Wappalyzer Pro $2,400/yr ($200/mo billed annually), Business $450/mo; RunsOnWhat Starter $199/mo;
               TechnologyChecker.io Pro $89/mo; BulkTechStack Free up to 10 unique domains/batch,
               CSV Pack $29 once for 5 × 250 unique domains with no monthly fee; planned Pro $49/mo
               or $490/yr, Agency $99/mo or $990/yr). BulkTechStack Free and the $29 CSV Pack are
