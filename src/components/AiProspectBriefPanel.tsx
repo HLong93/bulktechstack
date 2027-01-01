@@ -76,6 +76,7 @@ export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPan
     hasLiveScan ? scannedDomains.map((d) => `${d.host}:${d.vendors.length}:${d.dmarcPolicy ?? ''}`).join('|') : ''
   );
   const abortRef = useRef<AbortController | null>(null);
+  const requestIdRef = useRef<number>(0);
 
   const activePreset = useMemo(
     () => SAMPLE_AUDIT_PRESETS.find((p) => p.id === sourceSelection) ?? SAMPLE_AUDIT_PRESETS[0],
@@ -111,11 +112,14 @@ export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPan
       targetGoal: string,
       callRemoteApi: boolean
     ) => {
+      const requestId = ++requestIdRef.current;
       abortRef.current?.abort();
+      abortRef.current = null;
       setErrorMsg(null);
       setNoticeMsg(null);
 
       if (!callRemoteApi) {
+        setLoading(false);
         try {
           const instant = buildInstantLocalAuditBrief({
             domains: targetDomains,
@@ -141,18 +145,21 @@ export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPan
           },
           { signal: controller.signal }
         );
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestIdRef.current !== requestId) return;
         setBrief(res.brief);
         setNoticeMsg(res.notice ?? null);
       } catch (err) {
-        if (controller.signal.aborted) return;
+        if (controller.signal.aborted || requestIdRef.current !== requestId) return;
         if (err instanceof AiAuditBriefError) {
           setErrorMsg(err.message);
         } else {
           setErrorMsg('Unable to generate brief right now. Please retry.');
         }
       } finally {
-        if (!controller.signal.aborted) {
+        if (requestIdRef.current === requestId) {
+          if (abortRef.current === controller) {
+            abortRef.current = null;
+          }
           setLoading(false);
         }
       }
@@ -175,7 +182,9 @@ export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPan
 
   useEffect(() => {
     return () => {
+      requestIdRef.current += 1;
       abortRef.current?.abort();
+      abortRef.current = null;
     };
   }, []);
 

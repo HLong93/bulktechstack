@@ -116,8 +116,156 @@ const PREFIXED_CRM_ID_RE =
 const LABELED_CRM_ID_RE =
   /\b(?:account|crm|contact|lead|record|customer|salesforce|hubspot)[\s_-]*id\s*[:=#-]?\s*[a-z0-9_-]{2,}\b/gi;
 
-const PERSONAL_NAME_PHRASE_RE =
-  /\b(to|for|attn|attention|contact|ask|email|call|reach|pitch|owner|rep|from|cc|hi|hello|dear)\s*:?\s+([A-Z][a-z]{1,20}\s+[A-Z][a-z]{1,20})\b/g;
+const NAME_PREFIX_WORDS = new Set<string>([
+  'to',
+  'for',
+  'with',
+  'attn',
+  'attention',
+  'contact',
+  'contacted',
+  'contacting',
+  'ask',
+  'asked',
+  'asking',
+  'email',
+  'emailed',
+  'emailing',
+  'call',
+  'called',
+  'calling',
+  'reach',
+  'reached',
+  'reaching',
+  'pitch',
+  'pitched',
+  'pitching',
+  'owner',
+  'rep',
+  'from',
+  'cc',
+  'bcc',
+  'hi',
+  'hello',
+  'dear',
+  'hey',
+  'message',
+  'messaged',
+  'messaging',
+  'ping',
+  'pinged',
+  'notify',
+  'notified',
+  'tell',
+  'told',
+  'send',
+  'sent',
+  'help',
+  'mention',
+  'mentioned',
+  'target',
+  'targeted',
+  'targeting',
+  'brief',
+  'briefed',
+  'meet',
+  'met',
+  'meeting',
+  'speak',
+  'spoke',
+  'talk',
+  'talked',
+  'check',
+  'sync',
+  'share',
+  'connect',
+  'invite',
+  'invited',
+  'remind',
+  'update',
+  'copy',
+  'copied',
+  'intro',
+  'introduce',
+  'introduced',
+  'approach',
+  'engage',
+  'have',
+  'get',
+  'let',
+  'poc',
+  'buyer',
+  'lead',
+  'stakeholder',
+  'prospect',
+  'sponsor',
+  'champion',
+  'person',
+  'name',
+  'ciso',
+  'ceo',
+  'cto',
+  'cfo',
+  'cio',
+  'vp',
+  'director',
+  'manager',
+]);
+
+const EXPLICIT_ALLCAPS_NAME_PREFIXES = new Set<string>([
+  'attn',
+  'attention',
+  'contact',
+  'contacted',
+  'to',
+  'for',
+  'from',
+  'cc',
+  'bcc',
+  'dear',
+  'hi',
+  'hello',
+  'ask',
+  'email',
+  'call',
+  'reach',
+  'pitch',
+  'owner',
+  'rep',
+  'poc',
+  'buyer',
+  'stakeholder',
+  'person',
+  'name',
+  'with',
+]);
+
+const HONORIFIC_RE = /^(?:mr|mrs|ms|miss|dr|prof)\.?$/i;
+
+const NATURAL_SUBJECT_FOLLOW_RE =
+  /^(?:(?:'s|’s)\b|\s*[,(\u2014\u2013:-]|\s+(?:asked|ask|wants|want|needs|need|cares|care|requested|request|requires|require|mentioned|mention|said|told|replied|responded|flagged|owns|own|leads|lead|runs|run|manages|manage|handles|handle|oversees|oversee|heads|head|directs|direct|evaluated|evaluates|reviewing|reviewed|looking|works|worked|joined|uses|booked|scheduled|opened|clicked|emailed|called|messaged|is|was|will|would|can|could|should|has|have|had|at|from|about|regarding|concerning|on)\b)/i;
+
+const NON_NAME_STOPWORDS = new Set<string>([
+  'a', 'an', 'the', 'and', 'or', 'but', 'nor', 'not', 'no', 'yes',
+  'about', 'regarding', 'concerning', 'for', 'with', 'without', 'from', 'to', 'into', 'onto',
+  'of', 'in', 'on', 'at', 'by', 'as', 'over', 'under', 'through', 'across', 'after', 'before',
+  'during', 'around', 'against', 'between', 'among', 'within', 'via', 'per', 'out', 'up', 'down',
+  'this', 'that', 'these', 'those', 'our', 'your', 'their', 'my', 'his', 'her', 'its', 'we', 'you', 'they',
+  'is', 'are', 'was', 'were', 'be', 'been', 'being', 'has', 'have', 'had', 'do', 'does', 'did',
+  'will', 'would', 'can', 'could', 'should', 'may', 'might', 'must',
+  'all', 'any', 'both', 'each', 'every', 'more', 'most', 'other', 'some', 'such', 'only', 'very',
+  'just', 'also', 'now', 'then', 'here', 'there', 'when', 'where', 'why', 'how', 'who', 'what', 'which',
+  'please', 'thanks', 'thank', 'stakeholder',
+]);
+
+const B2B_TECH_ACRONYMS_LOWER = new Set<string>([
+  'dmarc', 'spf', 'dkim', 'caa', 'dns', 'txt', 'mx', 'ns', 'cname', 'pki', 'tls', 'ssl', 'bimi', 'smtp',
+  'ai', 'b2b', 'gtm', 'saas', 'revops', 'secops', 'devops', 'fintech', 'devtools', 'martech', 'adtech',
+  'ciso', 'ceo', 'cto', 'cfo', 'cio', 'coo', 'cro', 'cmo', 'vp', 'svp', 'evp', 'sdr', 'bdr', 'ae',
+  'crm', 'csv', 'rfc', 'aws', 'gcp', 'ses', 'sso', 'iam', 'soc', 'gdpr', 'hipaa', 'pci', 'iso', 'api',
+  'edr', 'xdr', 'siem', 'waf', 'cdn', 'roi', 'arr', 'icp', 'abm', 'mql', 'sql', 'dom', 'url', 'http', 'https',
+  'it', 'us', 'eu', 'uk', 'q1', 'q2', 'q3', 'q4', 'h1', 'h2',
+]);
 
 const B2B_SAFE_TITLE_PHRASES = new Set<string>([
   'enterprise saas',
@@ -127,9 +275,23 @@ const B2B_SAFE_TITLE_PHRASES = new Set<string>([
   'cloud security',
   'zero trust',
   'google workspace',
+  'google cloud',
+  'google trust',
   'microsoft 365',
   'amazon ses',
+  'amazon trust',
   'aws route',
+  'adobe marketo',
+  'apple domain',
+  'atlassian statuspage',
+  'barracuda email',
+  'better stack',
+  'campaign monitor',
+  'cisco webex',
+  'duo security',
+  'help scout',
+  'hugging face',
+  'proton mail',
   'proofpoint enterprise',
   'platform engineering',
   'security team',
@@ -137,16 +299,143 @@ const B2B_SAFE_TITLE_PHRASES = new Set<string>([
   'revops team',
   'outbound team',
   'executive team',
+  'sales team',
+  'marketing team',
+  'product team',
+  'platform team',
   'board review',
   'north america',
   'united states',
+  'united kingdom',
   'european union',
+  'new york',
+  'san francisco',
+  'los angeles',
+  'silicon valley',
+  'bay area',
   'fintech accounts',
+  'fintech security',
   'enterprise accounts',
   'series a',
   'series b',
   'series c',
+  'stripe core',
+  'stripe enterprise',
+  'linear labs',
+  'figma design',
 ]);
+
+const B2B_SAFE_DOMAIN_WORDS = new Set<string>([
+  'enterprise', 'security', 'engineering', 'platform', 'revenue', 'sales', 'marketing', 'outbound',
+  'inbound', 'cloud', 'email', 'mail', 'workspace', 'trust', 'zero', 'shadow', 'team', 'teams',
+  'group', 'org', 'department', 'committee', 'leadership', 'management', 'operations', 'ops',
+  'governance', 'compliance', 'architecture', 'infrastructure', 'deliverability', 'hardening',
+  'enforcement', 'audit', 'review', 'brief', 'stack', 'services', 'systems', 'solutions', 'accounts',
+  'account', 'prospects', 'prospect', 'vendors', 'vendor', 'records', 'record', 'policy', 'policies',
+  'posture', 'migration', 'renewal', 'renewals', 'consolidation', 'verification', 'monitoring',
+  'flattening', 'spoofing', 'phishing', 'encryption', 'pinning', 'controls', 'signals', 'telemetry',
+  'workbench', 'studio', 'pack', 'demo', 'preset', 'batch', 'cohort', 'territory', 'pipeline',
+  'sequence', 'outreach', 'discovery', 'adoption', 'readiness', 'hygiene', 'budget', 'sprawl',
+  'visibility', 'resilience', 'reliability', 'velocity', 'automation', 'analytics', 'intelligence',
+  'strategy', 'roadmap', 'campaign', 'wedge', 'angle', 'playbook', 'benchmark', 'scorecard',
+  'domain', 'domains', 'host', 'hosts', 'sender', 'senders', 'relay', 'relays', 'gateway', 'gateways',
+  'provider', 'providers', 'issuer', 'issuers', 'certificate', 'certificates', 'north', 'south',
+  'east', 'west', 'america', 'europe', 'asia', 'united', 'states', 'kingdom', 'series', 'global',
+  'regional', 'public', 'private', 'legacy', 'modern', 'native', 'direct', 'live', 'bulk', 'tech',
+  'focus', 'pitch', 'core', 'first', 'second', 'third', 'annual', 'executive', 'technical', 'data',
+  'identity', 'access', 'endpoint', 'network', 'threat', 'supply', 'chain', 'buying', 'inbox',
+  'placement', 'reputation', 'cold', 'pre', 'call', 'google', 'microsoft', 'amazon', 'adobe',
+  'cisco', 'apple', 'oracle', 'salesforce', 'hubspot', 'cloudflare', 'okta', 'crowdstrike',
+  'proofpoint', 'marketo', 'zendesk', 'stripe', 'figma', 'vercel', 'linear', 'anthropic', 'openai',
+  'cursor', 'perplexity', 'datadog', 'snowflake', 'atlassian', 'github', 'gitlab', 'slack', 'notion',
+  'docusign', 'sendgrid', 'postmark', 'mailgun', 'klaviyo', 'intercom', 'segment', 'mixpanel',
+  'digicert', 'sectigo', 'globalsign', 'barracuda', 'mimecast', 'vanta', 'drata', 'snyk', 'wiz',
+  'corp', 'inc', 'llc', 'ltd', 'labs', 'software', 'technologies', 'networks', 'financial',
+]);
+
+const TITLE_NAME_TOKEN_SRC = "(?:[A-Z][a-z]{1,20}(?:[-'](?!s\\b)[A-Z]?[a-z]{1,20})*|(?:Mc|Mac|O')[A-Z][a-z]{1,20})";
+const TITLE_NAME_SEQ_SRC = `${TITLE_NAME_TOKEN_SRC}(?:\\s+[A-Z]\\.?)?\\s+${TITLE_NAME_TOKEN_SRC}(?:\\s+${TITLE_NAME_TOKEN_SRC})?`;
+const ALLCAPS_NAME_SEQ_SRC = '[A-Z]{2,20}\\s+[A-Z]{2,20}';
+
+const PREFIX_TITLE_NAME_RE = new RegExp(
+  `\\b([A-Za-z]+)(\\s*(?:[:=\\u2014\\u2013-]\\s*|\\s+(?:is|was)\\s+|\\s+))(?:(?:Mr|Mrs|Ms|Miss|Dr|Prof|MR|MRS|MS|MISS|DR|PROF)\\.?\\s+)?(${TITLE_NAME_SEQ_SRC})\\b`,
+  'g'
+);
+
+const PREFIX_ALLCAPS_NAME_RE = new RegExp(
+  `\\b([A-Za-z]+)(\\s*(?:[:=\\u2014\\u2013-]\\s*|\\s+(?:is|was)\\s+|\\s+))(${ALLCAPS_NAME_SEQ_SRC})\\b`,
+  'g'
+);
+
+const HONORIFIC_NAME_RE = new RegExp(
+  `\\b(?:Mr|Mrs|Ms|Miss|Dr|Prof)\\.?\\s+(${TITLE_NAME_TOKEN_SRC}(?:\\s+${TITLE_NAME_TOKEN_SRC})?)\\b`,
+  'g'
+);
+
+const CHAINED_STAKEHOLDER_NAME_RE = new RegExp(
+  `\\bstakeholder(\\s*(?:,|\\band\\b|&)\\s*)(${TITLE_NAME_SEQ_SRC})\\b`,
+  'g'
+);
+
+const STANDALONE_TITLE_NAME_RE = new RegExp(`\\b(${TITLE_NAME_SEQ_SRC})\\b`, 'g');
+
+function isSafeB2bPhrase(candidate: string): boolean {
+  const normalized = candidate.toLowerCase().replace(/\s+/g, ' ').trim();
+  if (!normalized) return true;
+  if (B2B_SAFE_TITLE_PHRASES.has(normalized)) return true;
+
+  const words = normalized.split(/\s+/).filter((w) => !/^[a-z]\.?$/.test(w));
+  if (words.length === 0) return true;
+  if (words.some((w) => NON_NAME_STOPWORDS.has(w) || B2B_TECH_ACRONYMS_LOWER.has(w) || HONORIFIC_RE.test(w))) {
+    return true;
+  }
+  if (words.every((w) => B2B_SAFE_DOMAIN_WORDS.has(w))) {
+    return true;
+  }
+  // Protect company names ending with legal/entity suffixes (e.g. "Acme Corp", "Northstar Labs")
+  const lastWord = words[words.length - 1];
+  if (
+    lastWord === 'corp' ||
+    lastWord === 'inc' ||
+    lastWord === 'llc' ||
+    lastWord === 'ltd' ||
+    lastWord === 'labs' ||
+    lastWord === 'systems' ||
+    lastWord === 'solutions' ||
+    lastWord === 'technologies' ||
+    lastWord === 'networks' ||
+    lastWord === 'team' ||
+    lastWord === 'security' ||
+    lastWord === 'engineering'
+  ) {
+    return true;
+  }
+  return false;
+}
+
+function splitCleanNameSpan(candidate: string): { matched: string; trailing: string } | null {
+  const parts = candidate.trim().split(/\s+/);
+  if (parts.length < 2) return null;
+
+  // If a 3rd Title-Case word was captured (e.g. "Avery Example About"), trim it when it's a stopword/B2B word
+  if (parts.length === 3 && !/^[A-Z]\.?$/.test(parts[1])) {
+    const thirdLower = parts[2].toLowerCase();
+    if (
+      NON_NAME_STOPWORDS.has(thirdLower) ||
+      B2B_TECH_ACRONYMS_LOWER.has(thirdLower) ||
+      B2B_SAFE_DOMAIN_WORDS.has(thirdLower)
+    ) {
+      const twoWord = `${parts[0]} ${parts[1]}`;
+      if (!isSafeB2bPhrase(twoWord)) {
+        return { matched: twoWord, trailing: ` ${parts[2]}` };
+      }
+      return null;
+    }
+  }
+
+  if (isSafeB2bPhrase(candidate)) return null;
+  return { matched: candidate, trailing: '' };
+}
 
 const HOST_RE =
   /^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?(?:\.[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?)+$/i;
@@ -222,14 +511,101 @@ export function sanitizeFreeTextPii(raw: string, maxLen = MAX_GOAL_CHARS): { tex
   stripPattern(PREFIXED_CRM_ID_RE);
   stripPattern(LABELED_CRM_ID_RE);
 
-  PERSONAL_NAME_PHRASE_RE.lastIndex = 0;
-  cleaned = cleaned.replace(PERSONAL_NAME_PHRASE_RE, (full, prefix: string, candidate: string) => {
-    if (B2B_SAFE_TITLE_PHRASES.has(candidate.toLowerCase())) {
+  // Pass 1: Case-insensitive prefix + Title-Case personal name (handles "Contact Avery Example",
+  // "CONTACT: Avery Example", "Follow up with Avery Example", "Reach Out To Avery Example", etc.)
+  const scrubPrefixedNames = (
+    input: string,
+    pattern: RegExp,
+    allowedPrefixes: ReadonlySet<string>
+  ): string => {
+    let out = '';
+    let cursor = 0;
+    pattern.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = pattern.exec(input)) !== null) {
+      const [full, prefix, separator, candidate] = match;
+      const prefixLower = prefix.toLowerCase();
+      if (!allowedPrefixes.has(prefixLower)) {
+        pattern.lastIndex = match.index + prefix.length;
+        continue;
+      }
+      const span = splitCleanNameSpan(candidate);
+      if (!span) {
+        pattern.lastIndex = match.index + prefix.length;
+        continue;
+      }
+      out += input.slice(cursor, match.index);
+      out += `${prefix}${separator}stakeholder${span.trailing}`;
+      cursor = match.index + full.length;
+      strippedCount += 1;
+    }
+    out += input.slice(cursor);
+    return out;
+  };
+
+  cleaned = scrubPrefixedNames(cleaned, PREFIX_TITLE_NAME_RE, NAME_PREFIX_WORDS);
+  // Pass 2: ALL-CAPS names after explicit person-directed prefixes (e.g. "CONTACT AVERY EXAMPLE ABOUT DMARC")
+  cleaned = scrubPrefixedNames(cleaned, PREFIX_ALLCAPS_NAME_RE, EXPLICIT_ALLCAPS_NAME_PREFIXES);
+
+  // Pass 3: Honorific + name anywhere (e.g. "Mr. Avery Example", "Dr. Example")
+  HONORIFIC_NAME_RE.lastIndex = 0;
+  cleaned = cleaned.replace(HONORIFIC_NAME_RE, (full, candidate: string) => {
+    const words = candidate.toLowerCase().split(/\s+/);
+    if (words.some((w) => NON_NAME_STOPWORDS.has(w) || B2B_TECH_ACRONYMS_LOWER.has(w))) {
       return full;
     }
     strippedCount += 1;
-    return `${prefix} stakeholder`;
+    return 'stakeholder';
   });
+
+  // Pass 4: Chained names after an already-scrubbed stakeholder (e.g. "stakeholder and Jordan Smith")
+  for (let pass = 0; pass < 3; pass += 1) {
+    let replaced = false;
+    CHAINED_STAKEHOLDER_NAME_RE.lastIndex = 0;
+    cleaned = cleaned.replace(CHAINED_STAKEHOLDER_NAME_RE, (full, joiner: string, candidate: string) => {
+      const span = splitCleanNameSpan(candidate);
+      if (!span) return full;
+      replaced = true;
+      strippedCount += 1;
+      return `stakeholder${joiner}stakeholder${span.trailing}`;
+    });
+    if (!replaced) break;
+  }
+
+  // Pass 5: Natural-sentence subject, possessive, appositive, or standalone personal names
+  // (e.g. "Avery Example asked about DMARC", "Avery Example's team", "Avery Example (CISO)", "DMARC, Avery Example")
+  {
+    let out = '';
+    let cursor = 0;
+    STANDALONE_TITLE_NAME_RE.lastIndex = 0;
+    let match: RegExpExecArray | null;
+    while ((match = STANDALONE_TITLE_NAME_RE.exec(cleaned)) !== null) {
+      const [full, candidate] = match;
+      const span = splitCleanNameSpan(candidate);
+      if (!span) {
+        const firstWordLen = candidate.split(/\s+/)[0]?.length ?? 1;
+        STANDALONE_TITLE_NAME_RE.lastIndex = match.index + firstWordLen;
+        continue;
+      }
+      const matchEnd = match.index + full.length - span.trailing.length;
+      const before = cleaned.slice(0, match.index);
+      const after = cleaned.slice(matchEnd);
+      const isNaturalSentenceSubject = NATURAL_SUBJECT_FOLLOW_RE.test(after);
+      const isDelimitedOrStandalone =
+        /(?:^|[,;(\u2014\u2013:-]\s*)$/.test(before) && /^(?:\s*$|\s*[,;.)\u2014\u2013:-])/.test(after);
+      if (!isNaturalSentenceSubject && !isDelimitedOrStandalone) {
+        const firstWordLen = candidate.split(/\s+/)[0]?.length ?? 1;
+        STANDALONE_TITLE_NAME_RE.lastIndex = match.index + firstWordLen;
+        continue;
+      }
+      out += cleaned.slice(cursor, match.index);
+      out += `stakeholder${span.trailing}`;
+      cursor = match.index + full.length;
+      strippedCount += 1;
+    }
+    out += cleaned.slice(cursor);
+    cleaned = out;
+  }
 
   cleaned = cleaned
     .replace(/[<>]/g, '')
@@ -1379,10 +1755,15 @@ export async function handleAiAuditBrief(
   }
 
   const url = new URL(request.url);
-  const reqOrigin = request.headers.get('origin');
-  if (reqOrigin && reqOrigin !== url.origin) {
+  const rawOrigin = request.headers.get('origin')?.trim() ?? '';
+  if (
+    !rawOrigin ||
+    rawOrigin.toLowerCase() === 'null' ||
+    url.origin === 'null' ||
+    rawOrigin !== url.origin
+  ) {
     return Response.json(
-      { error: 'INVALID_ORIGIN', message: 'Cross-origin requests are not allowed.' },
+      { error: 'INVALID_ORIGIN', message: 'Same-origin Origin header is required.' },
       { status: 403, headers: AI_AUDIT_PRIVATE_HEADERS }
     );
   }

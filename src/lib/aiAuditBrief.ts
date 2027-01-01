@@ -3,6 +3,7 @@ import { getDetectedVendors, getVendorExtensionStats } from '../engine/domainSig
 import { computeMaturityScorecard } from '../engine/maturityScoring';
 import { auditSpfRecord } from '../engine/spfAudit';
 import {
+  buildPrivacyGuaranteeText,
   generateDeterministicAuditBrief,
   sanitizeAndValidateAuditRequest,
   sanitizeFreeTextPii,
@@ -320,8 +321,15 @@ export async function fetchAiAuditBrief(
       signal: options.signal,
     });
 
+    if (options.signal?.aborted) {
+      throw Object.assign(new Error('Request aborted'), { name: 'AbortError' });
+    }
+
     if (response.ok) {
       const payload = (await response.json()) as AiAuditBriefResponse;
+      if (options.signal?.aborted) {
+        throw Object.assign(new Error('Request aborted'), { name: 'AbortError' });
+      }
       if (
         payload &&
         payload.executiveSummary &&
@@ -330,11 +338,15 @@ export async function fetchAiAuditBrief(
         payload.pitchAngles.length === 3 &&
         payload.outreachPack
       ) {
-        const mergedStripped = (payload.strippedPiiCount ?? 0) + cleanGoal.strippedCount;
+        const serverStripped = payload.strippedPiiCount ?? 0;
+        const mergedStripped = serverStripped + totalLocalStripped;
         return {
           brief: {
             ...payload,
             strippedPiiCount: mergedStripped,
+            ...(mergedStripped > serverStripped
+              ? { privacyGuarantee: buildPrivacyGuaranteeText(mergedStripped) }
+              : {}),
           },
           source: 'api',
         };
@@ -363,7 +375,7 @@ export async function fetchAiAuditBrief(
     }
   } catch (err) {
     if (err instanceof AiAuditBriefError) throw err;
-    if (err instanceof Error && err.name === 'AbortError') throw err;
+    if (options.signal?.aborted || (err instanceof Error && err.name === 'AbortError')) throw err;
   }
 
   const fallbackBrief = generateDeterministicAuditBrief(validated.data, totalLocalStripped);

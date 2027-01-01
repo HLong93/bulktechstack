@@ -2,9 +2,11 @@ import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   handleAiAuditBrief,
   resetAiAuditRateLimiter,
+  sanitizeFreeTextPii,
   type AiAuditBriefResponse,
   type AiAuditDomainInput,
 } from './aiAuditBrief';
+import { formatAuditBriefMarkdown, SAMPLE_AUDIT_PRESETS } from '../src/lib/aiAuditBrief';
 import worker from './index';
 
 const ORIGIN = 'https://bulktechstack.com';
@@ -317,5 +319,252 @@ describe('POST /api/ai-audit-brief', () => {
     );
     expect(limited.status).toBe(429);
     expect(limited.headers.get('retry-after')).toBeTruthy();
+  });
+
+  it('P0: Worker independently scrubs "Contact Avery Example about DMARC", contact/ALL-CAPS prefixes, and natural sentences before mock LLM call while preserving DMARC', async () => {
+    const aiDevtools = SAMPLE_AUDIT_PRESETS.find((p) => p.id === 'ai-devtools')!;
+    const syntheticGoals = [
+      'Contact Avery Example about DMARC',
+      'contact Avery Example about DMARC',
+      'CONTACT: Avery Example about DMARC',
+      'CONTACT AVERY EXAMPLE ABOUT DMARC',
+      'ATTN: Avery Example — DMARC and SPF review',
+      'TO: Avery Example on DMARC enforcement',
+      'Follow up with Avery Example about DMARC',
+      'Reach out to Avery Example regarding DMARC',
+      'Avery Example asked about DMARC hardening',
+      "Avery Example's team needs DMARC enforcement",
+      'Avery Example (CISO) cares about DMARC',
+      'Contacted Avery Example about DMARC and SPF',
+      "Contact Avery O'Connor about DMARC",
+      'Contact Mary-Jane Example about DMARC',
+    ];
+
+    for (const rawGoal of syntheticGoals) {
+      const llmInputs: string[] = [];
+      const mockLlmFetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        const reqBody = String(init?.body ?? '');
+        llmInputs.push(reqBody);
+        const parsedOuter = JSON.parse(reqBody) as {
+          messages: Array<{ role: string; content: string }>;
+        };
+        const userMsg = JSON.parse(parsedOuter.messages[1].content) as { campaignGoal?: string };
+        const goalEcho = userMsg.campaignGoal ?? 'DMARC hardening';
+        const llmJson = {
+          executiveSummary: {
+            headline: `Security audit aligned with ${goalEcho}`,
+            stackHealthScore: 78,
+            extensionBlindSpotEdge: '85% of DNS stack signals stay invisible to browser extensions.',
+            topRiskLevel: 'Elevated',
+          },
+          securityGapCard: {
+            dmarcRisk: 'vectorpipe.dev runs monitor-only p=none while peers enforce p=reject.',
+            spfRisk: 'vectorpipe.dev uses 9/10 direct SPF lookups near the RFC 7208 cap.',
+            urgentFinding: `Close DMARC gap (${goalEcho}).`,
+            discoveryQuestions: [
+              'Who owns moving vectorpipe.dev from DMARC p=none to p=reject?',
+              'How are verified AI workspaces governed alongside DMARC controls?',
+            ],
+          },
+          pitchAngles: [
+            {
+              title: 'Close DMARC p=none exposure on vectorpipe.dev',
+              personaFit: 'CISO / Security · Email Auth',
+              evidenceCited: ['vectorpipe.dev · _dmarc p=none · SPF 9/10'],
+              angleCopy: `Lead with DMARC enforcement (${goalEcho}).`,
+              talkTrack: 'vectorpipe.dev currently runs DMARC p=none at 9/10 SPF lookups.',
+            },
+            {
+              title: 'Govern verified Anthropic and Cursor DNS TXT footprints',
+              personaFit: 'Head of Security · AI Governance',
+              evidenceCited: ['linear.app · TXT Anthropic, Cursor, OpenAI'],
+              angleCopy: 'Public TXT tokens verify active enterprise AI workspaces.',
+              talkTrack: 'How does security govern Anthropic and Cursor across developer domains?',
+            },
+            {
+              title: 'Close CAA certificate issuance gap on linear.app',
+              personaFit: 'Security Architecture · PKI',
+              evidenceCited: ['buildgrid.ai · CAA DigiCert', 'linear.app · no CAA'],
+              angleCopy: 'Contrast peer CAA pinning against linear.app.',
+              talkTrack: 'Are CAA certificate restrictions planned for linear.app this quarter?',
+            },
+          ],
+          outreachPack: {
+            coldEmail: {
+              subject: 'Vectorpipe DMARC p=none and 9/10 SPF review',
+              body: `Public DNS on vectorpipe.dev shows DMARC p=none and 9/10 SPF lookups (${goalEcho}).\n\nOpen to reviewing the 1-page DNS breakdown?`,
+            },
+            linkedinDm: {
+              body: 'Hi — saw vectorpipe.dev sits at DMARC p=none with 9/10 SPF lookups alongside Anthropic and Cursor TXT records. Worth sharing a 1-page DNS summary?',
+            },
+            preCallBrief: [
+              `Campaign goal: ${goalEcho}.`,
+              'vectorpipe.dev holds DMARC p=none and 9/10 SPF lookups.',
+              'linear.app verifies Anthropic, Cursor, OpenAI in DNS TXT.',
+              'buildgrid.ai pins DigiCert CAA while linear.app has no CAA.',
+            ],
+          },
+        };
+        return new Response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify(llmJson) } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        );
+      });
+
+      const res = await handleAiAuditBrief(
+        makePost({
+          domains: aiDevtools.domains,
+          persona: 'security',
+          goal: rawGoal,
+        }),
+        { AI_API_KEY: 'sk-synthetic-mock', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+        mockLlmFetch as unknown as typeof fetch
+      );
+
+      expect(res.status, `expected 200 for "${rawGoal}"`).toBe(200);
+      expect(mockLlmFetch, `mock LLM must be invoked for "${rawGoal}"`).toHaveBeenCalledTimes(1);
+
+      // 1. Mock LLM input must have 0 name hits and retain DMARC
+      expect(llmInputs[0], `LLM input leaked Avery for "${rawGoal}"`).not.toMatch(/avery|o'connor|mary-jane/i);
+      expect(llmInputs[0], `LLM input leaked Example for "${rawGoal}"`).not.toMatch(/example/i);
+      expect(llmInputs[0], `LLM input dropped DMARC for "${rawGoal}"`).toContain('DMARC');
+
+      // 2. Worker response must have 0 name hits and retain DMARC
+      const resText = await res.text();
+      expect(resText, `Response leaked Avery for "${rawGoal}"`).not.toMatch(/avery|o'connor|mary-jane/i);
+      expect(resText, `Response leaked Example for "${rawGoal}"`).not.toMatch(/example/i);
+      expect(resText, `Response dropped DMARC for "${rawGoal}"`).toContain('DMARC');
+
+      const parsed = JSON.parse(resText) as AiAuditBriefResponse;
+      expect(parsed.mode).toBe('ai');
+      expect(parsed.strippedPiiCount).toBeGreaterThanOrEqual(1);
+
+      // 3. Markdown export must have 0 name hits and retain DMARC
+      const md = formatAuditBriefMarkdown(parsed, aiDevtools.domains, aiDevtools.label);
+      expect(md, `Markdown leaked Avery for "${rawGoal}"`).not.toMatch(/avery|o'connor|mary-jane/i);
+      expect(md, `Markdown leaked Example for "${rawGoal}"`).not.toMatch(/example/i);
+      expect(md, `Markdown dropped DMARC for "${rawGoal}"`).toContain('DMARC');
+    }
+
+    // Normal business terms must be preserved untouched (0 false positives)
+    const safeGoals = [
+      'Prioritize DMARC and RFC 7208 SPF flattening for Enterprise SaaS',
+      'Focus on Google Workspace and Microsoft 365 DMARC enforcement',
+      'Pitch Cloud Security and Zero Trust to Security Team',
+      'Target AI-First DevTools and FinTech Security for CISO / Security and VP Engineering',
+    ];
+    for (const safeGoal of safeGoals) {
+      const cleaned = sanitizeFreeTextPii(safeGoal);
+      expect(cleaned.strippedCount, `false positive scrubbing on "${safeGoal}" -> "${cleaned.text}"`).toBe(0);
+      expect(cleaned.text).toBe(safeGoal);
+    }
+
+    // Rejection path (PII_REJECTED) must never invoke mock LLM
+    const rejectMockLlm = vi.fn();
+    const piiRejectRes = await handleAiAuditBrief(
+      makePost({
+        domains: [{ ...aiDevtools.domains[0], accountId: '001Dn000003AbCdE' }],
+        persona: 'security',
+      }),
+      { AI_API_KEY: 'sk-synthetic-mock', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+      rejectMockLlm as unknown as typeof fetch
+    );
+    expect(piiRejectRes.status).toBe(400);
+    expect((await piiRejectRes.json()) as { error: string }).toMatchObject({ error: 'PII_REJECTED' });
+    expect(piiRejectRes.headers.get('cache-control')).toBe('private, no-store');
+    expect(piiRejectRes.headers.get('x-robots-tag')).toBe('noindex');
+    expect(rejectMockLlm).not.toHaveBeenCalled();
+  });
+
+  it('P1: enforces strict same-origin (200 same-origin; 403 INVALID_ORIGIN for cross-origin, missing Origin, and null Origin with 0 LLM calls)', async () => {
+    const mockLlmFetch = vi.fn(async () =>
+      new Response(JSON.stringify({ choices: [{ message: { content: 'invalid' } }] }), {
+        status: 200,
+        headers: { 'Content-Type': 'application/json' },
+      })
+    );
+    const llmEnv = { AI_API_KEY: 'sk-synthetic-mock', AI_BASE_URL: 'https://mock-llm.invalid/v1' };
+    const validBody = JSON.stringify({ domains: SAMPLE_DOMAINS, persona: 'security' });
+
+    // 1. Missing Origin header -> 403 INVALID_ORIGIN, 0 LLM calls
+    const missingOriginReq = new Request(`${ORIGIN}/api/ai-audit-brief`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json' },
+      body: validBody,
+    });
+    const missingRes = await handleAiAuditBrief(missingOriginReq, llmEnv, mockLlmFetch as unknown as typeof fetch);
+    expect(missingRes.status).toBe(403);
+    expect((await missingRes.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
+    expect(missingRes.headers.get('cache-control')).toBe('private, no-store');
+    expect(missingRes.headers.get('x-robots-tag')).toBe('noindex');
+    expect(mockLlmFetch).not.toHaveBeenCalled();
+
+    // 2. Origin: null -> 403 INVALID_ORIGIN, 0 LLM calls
+    const nullOriginReq = new Request(`${ORIGIN}/api/ai-audit-brief`, {
+      method: 'POST',
+      headers: { origin: 'null', 'content-type': 'application/json' },
+      body: validBody,
+    });
+    const nullRes = await handleAiAuditBrief(nullOriginReq, llmEnv, mockLlmFetch as unknown as typeof fetch);
+    expect(nullRes.status).toBe(403);
+    expect((await nullRes.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
+    expect(nullRes.headers.get('cache-control')).toBe('private, no-store');
+    expect(nullRes.headers.get('x-robots-tag')).toBe('noindex');
+    expect(mockLlmFetch).not.toHaveBeenCalled();
+
+    // 3. Cross-origin (and scheme mismatch) -> 403 INVALID_ORIGIN, 0 LLM calls
+    for (const badOrigin of ['https://evil.example', 'http://bulktechstack.com', 'https://sub.bulktechstack.com', '']) {
+      const badReq = new Request(`${ORIGIN}/api/ai-audit-brief`, {
+        method: 'POST',
+        headers: { origin: badOrigin, 'content-type': 'application/json' },
+        body: validBody,
+      });
+      const badRes = await handleAiAuditBrief(badReq, llmEnv, mockLlmFetch as unknown as typeof fetch);
+      expect(badRes.status, `origin="${badOrigin}" must be 403`).toBe(403);
+      expect((await badRes.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
+      expect(badRes.headers.get('cache-control')).toBe('private, no-store');
+      expect(badRes.headers.get('x-robots-tag')).toBe('noindex');
+    }
+    expect(mockLlmFetch).not.toHaveBeenCalled();
+
+    // 4. Valid same-origin -> 200, LLM called once, private/no-store & noindex preserved
+    const validRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'security' }),
+      llmEnv,
+      mockLlmFetch as unknown as typeof fetch
+    );
+    expect(validRes.status).toBe(200);
+    expect(validRes.headers.get('cache-control')).toBe('private, no-store');
+    expect(validRes.headers.get('x-robots-tag')).toBe('noindex');
+    expect(mockLlmFetch).toHaveBeenCalledTimes(1);
+
+    // 5. Through main Worker router: missing Origin & Origin: null also return 403 INVALID_ORIGIN
+    const routerEnv = {
+      ASSETS: { fetch: vi.fn(async () => new Response('ok')) },
+      DB: { prepare: vi.fn() },
+    };
+    const routerMissing = await worker.fetch(
+      new Request(`${ORIGIN}/api/ai-audit-brief`, {
+        method: 'POST',
+        headers: { 'content-type': 'application/json' },
+        body: validBody,
+      }),
+      routerEnv as never
+    );
+    expect(routerMissing.status).toBe(403);
+    expect((await routerMissing.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
+    expect(routerMissing.headers.get('cache-control')).toBe('private, no-store');
+    expect(routerMissing.headers.get('x-robots-tag')).toBe('noindex');
+
+    const routerNull = await worker.fetch(
+      new Request(`${ORIGIN}/api/ai-audit-brief`, {
+        method: 'POST',
+        headers: { origin: 'null', 'content-type': 'application/json' },
+        body: validBody,
+      }),
+      routerEnv as never
+    );
+    expect(routerNull.status).toBe(403);
+    expect((await routerNull.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
   });
 });

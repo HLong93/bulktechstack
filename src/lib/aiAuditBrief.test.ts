@@ -107,4 +107,77 @@ describe('src/lib/aiAuditBrief client helper', () => {
       )
     ).rejects.toThrow(AiAuditBriefError);
   });
+
+  it('scrubs "Contact Avery Example about DMARC", uppercase prefixes, and natural sentences before browser POST while keeping DMARC', async () => {
+    const aiDevtoolsPreset = SAMPLE_AUDIT_PRESETS.find((p) => p.id === 'ai-devtools')!;
+    const cases = [
+      'Contact Avery Example about DMARC',
+      'contact Avery Example about DMARC',
+      'CONTACT: Avery Example about DMARC',
+      'CONTACT AVERY EXAMPLE ABOUT DMARC',
+      'ATTN: Avery Example — DMARC hardening',
+      'Follow up with Avery Example about DMARC',
+      'Avery Example asked about DMARC hardening',
+      "Avery Example's security team cares about DMARC",
+    ];
+
+    for (const rawGoal of cases) {
+      const capturedBodies: string[] = [];
+      const mockFetch = vi.fn(async (_input: RequestInfo | URL, init?: RequestInit) => {
+        const bodyStr = String(init?.body ?? '');
+        capturedBodies.push(bodyStr);
+        const parsedReq = JSON.parse(bodyStr) as { goal?: string };
+        const brief = buildInstantLocalAuditBrief({
+          domains: aiDevtoolsPreset.domains,
+          persona: 'security',
+          ...(parsedReq.goal ? { goal: parsedReq.goal } : {}),
+        });
+        return new Response(JSON.stringify({ ...brief, mode: 'ai' }), {
+          status: 200,
+          headers: { 'Content-Type': 'application/json' },
+        });
+      });
+
+      const result = await fetchAiAuditBrief(
+        {
+          domains: aiDevtoolsPreset.domains,
+          persona: 'security',
+          goal: rawGoal,
+        },
+        { fetchImpl: mockFetch as unknown as typeof fetch }
+      );
+
+      expect(mockFetch, `mock fetch must be called for "${rawGoal}"`).toHaveBeenCalledTimes(1);
+      const postBody = capturedBodies[0];
+      expect(postBody, `POST body must not leak Avery for "${rawGoal}"`).not.toMatch(/avery/i);
+      expect(postBody, `POST body must not leak Example for "${rawGoal}"`).not.toMatch(/example/i);
+      expect(postBody, `POST body must keep DMARC for "${rawGoal}"`).toContain('DMARC');
+
+      const responseJson = JSON.stringify(result.brief);
+      expect(responseJson).not.toMatch(/avery/i);
+      expect(responseJson).not.toMatch(/example/i);
+      expect(responseJson).toContain('DMARC');
+      expect(result.brief.strippedPiiCount).toBeGreaterThanOrEqual(1);
+      expect(result.brief.privacyGuarantee).toMatch(/scrubbed/i);
+
+      const md = formatAuditBriefMarkdown(result.brief, aiDevtoolsPreset.domains, aiDevtoolsPreset.label);
+      expect(md).not.toMatch(/avery/i);
+      expect(md).not.toMatch(/example/i);
+      expect(md).toContain('DMARC');
+    }
+  });
+
+  it('rejects forbidden PII host client-side with zero network calls', async () => {
+    const mockFetch = vi.fn();
+    await expect(
+      fetchAiAuditBrief(
+        {
+          domains: [{ ...SAMPLE_AUDIT_PRESETS[2].domains[0], host: 'avery@linear.app' }],
+          persona: 'security',
+        },
+        { fetchImpl: mockFetch as unknown as typeof fetch }
+      )
+    ).rejects.toThrow(AiAuditBriefError);
+    expect(mockFetch).not.toHaveBeenCalled();
+  });
 });
