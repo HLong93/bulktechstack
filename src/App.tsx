@@ -3,6 +3,7 @@ import { syncPageSchema } from './pageSchema';
 import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
+import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
 import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
@@ -1950,6 +1951,10 @@ export default function App() {
           <Suspense fallback={<RouteFallback />}>
             <BuiltWithPage onNavigate={navigate} />
           </Suspense>
+        )}
+
+        {route.path === '/csv-batch-capacity-planner/' && (
+          <CsvBatchPlannerPage onNavigate={navigate} />
         )}
 
         {compareFocusTab && (

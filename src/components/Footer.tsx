@@ -16,6 +16,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
       { label: 'Live Scanner', path: '/' },
       { label: 'DNS Stack Decoder', path: '/dns-stack-decoder/' },
       { label: 'CSV Studio', path: '/csv-tech-stack-checker/' },
+      { label: 'CSV Batch Planner', path: '/csv-batch-capacity-planner/' },
       { label: `${TOTAL_VENDOR_COUNT} Vendor Signals`, path: '/#signals' },
       { label: 'Pricing & Plans', path: '/pricing/' },
     ],

@@ -15,7 +15,7 @@ const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
   ...bulk,
   '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
-  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/compare/', '/builtwith-alternative/', guide,
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', '/builtwith-alternative/', guide,
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
   '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
 ];

@@ -40,7 +40,14 @@ const NAV_ITEMS: readonly NavItem[] = [
   {
     label: 'CSV Studio',
     href: '/csv-tech-stack-checker/',
-    matchPaths: ['/csv-tech-stack-checker', '/csv-tech-stack-checker/', '/csv-studio', '/csv-studio/'],
+    matchPaths: [
+      '/csv-tech-stack-checker',
+      '/csv-tech-stack-checker/',
+      '/csv-batch-capacity-planner',
+      '/csv-batch-capacity-planner/',
+      '/csv-studio',
+      '/csv-studio/',
+    ],
   },
   {
     label: `${TOTAL_VENDOR_COUNT} Signals`,

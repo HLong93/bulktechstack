@@ -4,6 +4,7 @@ import type { CanonicalPath } from './pageMeta';
 import { RunsOnWhatRejoinExample } from './components/RunsOnWhatRejoinExample';
 import { RunsOnWhatGuide } from './components/RunsOnWhatGuide';
 import { WappalyzerGuide } from './components/WappalyzerGuide';
+import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import BuiltWithPage from './pages/BuiltWithPage';
 import { LegalPage } from './pages/LegalPages';
 
@@ -29,6 +30,7 @@ export const summaries: Record<SummaryPath, [string, string]> = {
 
 function content(path: Exclude<CanonicalPath, '/404'>) {
   if (path === '/vs-builtwith/') return <BuiltWithPage />;
+  if (path === '/csv-batch-capacity-planner/') return <CsvBatchPlannerPage />;
   if (path === '/privacy/' || path === '/terms/' || path === '/refunds/' || path === '/cookies/') {
     return <LegalPage kind={policies[path]} onNavigate={() => {}} />;
   }

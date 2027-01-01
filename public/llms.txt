@@ -17,6 +17,7 @@
 - [DNS CLI and Chrome Extension](https://bulktechstack.com/cli-and-extension/): Check 1–250 hosts per file with the free Node.js CLI or inspect one Chrome tab.
 - [DNS Stack Decoder](https://bulktechstack.com/dns-stack-decoder/): Inspect MX, TXT, SPF and DMARC evidence for one domain and export Markdown or JSON.
 - [CSV Studio](https://bulktechstack.com/csv-tech-stack-checker/): Deduplicate domains before lookup and rejoin results to the original rows. Ten rows containing only two distinct domains count as two unique domains.
+- [CSV Batch Capacity Planner](https://bulktechstack.com/csv-batch-capacity-planner/): Offline browser-local calculator to deduplicate CSV domains, audit shared-domain account rows, and plan Free (10/batch) vs $29 once CSV Pack (5 × 250) batches before running live DNS lookups.
 - [Methodology](https://bulktechstack.com/methodology/): Use the underlying record and confidence level when describing a signal. Results can change as DNS records change.
 - [Help center](https://bulktechstack.com/help/): Troubleshoot CSV input, DNS results and billing.
 

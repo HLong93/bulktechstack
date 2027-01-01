@@ -71,3 +71,23 @@ it.each(['fr', 'ja', 'pt'])('matches the %s landing page without inheriting home
 it('leaves unrelated English routes alone', () => {
   expect(renderPage(shell, '/about/')).not.toContain('application/ld+json');
 });
+
+it('emits WebApplication, 3-step BreadcrumbList, and FAQPage JSON-LD for /csv-batch-capacity-planner/', () => {
+  const path = '/csv-batch-capacity-planner/' as const;
+  const body = renderToStaticMarkup(createElement(StaticPage, { path }));
+  const { document } = new JSDOM(
+    renderPage(shell, path).replace('<div id="root"></div>', () => body)
+  ).window;
+  const items = [...document.querySelectorAll('script[type="application/ld+json"]')].map((s) =>
+    JSON.parse(s.textContent!)
+  );
+  expect(items.map((item) => item['@type'])).toEqual([
+    'WebApplication',
+    'BreadcrumbList',
+    'FAQPage',
+  ]);
+  expect(items[0].name).toBe(document.querySelector('h1')!.textContent);
+  expect(items[0].description).toBe(document.querySelector('h1 + p')!.textContent);
+  expect(items[1].itemListElement).toHaveLength(3);
+  expect(items[2].mainEntity).toHaveLength(6);
+});
