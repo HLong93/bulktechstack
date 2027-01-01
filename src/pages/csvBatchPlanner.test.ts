@@ -7,7 +7,13 @@ import { renderToStaticMarkup } from 'react-dom/server';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import shell from '../../index.html?raw';
 import { CsvBatchPlannerPage } from '../components/CsvBatchPlannerPage';
-import { PLANNER_FAQS, PLANNER_H1, PLANNER_LEAD } from '../engine/batchCapacityPlanner';
+import {
+  PLANNER_FAQS,
+  PLANNER_H1,
+  PLANNER_LEAD,
+  buildSampleFixtureCsv,
+} from '../engine/batchCapacityPlanner';
+import * as csvParser from '../engine/csvParser';
 import { renderPage } from '../i18n/render';
 import { StaticPage } from '../StaticPage';
 
@@ -162,6 +168,141 @@ describe('HLO-1139 /csv-batch-capacity-planner/ (B01)', () => {
     }
   });
 
+  it('passes (csvContent, filename) in the right order for fixture and batch plan downloads and neutralizes formula cells', async () => {
+    const downloadSpy = vi
+      .spyOn(csvParser, 'triggerCsvDownload')
+      .mockImplementation(() => undefined);
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(createElement(CsvBatchPlannerPage));
+      });
+
+      const fixtureBtn = [...container.querySelectorAll('button')].find((b) =>
+        /Download fixture CSV/i.test(b.textContent ?? '')
+      )!;
+      const planBtn = [...container.querySelectorAll('button')].find((b) =>
+        /Download batch plan \(\.csv\)/i.test(b.textContent ?? '')
+      )!;
+      expect(fixtureBtn).toBeDefined();
+      expect(planBtn).toBeDefined();
+
+      // 1) Download fixture CSV: arg 1 is CSV content, arg 2 is filename
+      await act(async () => {
+        fixtureBtn.click();
+      });
+      expect(downloadSpy).toHaveBeenCalledTimes(1);
+      expect(downloadSpy).toHaveBeenLastCalledWith(
+        buildSampleFixtureCsv('crm-300'),
+        'b2b-crm-300-sample.example.csv'
+      );
+
+      // 2) Download batch plan (.csv): UTF-8 BOM + 301 lines + 4 appended columns
+      await act(async () => {
+        planBtn.click();
+      });
+      expect(downloadSpy).toHaveBeenCalledTimes(2);
+      const [planContent, planFilename] = downloadSpy.mock.calls[1];
+      expect(planFilename).toBe('b2b-crm-300-sample.example-batch-plan.csv');
+      expect(planContent.startsWith('\uFEFF')).toBe(true);
+      const lines = planContent.slice(1).split('\r\n');
+      expect(lines).toHaveLength(301);
+      expect(lines[0]).toContain(
+        'BTS_Normalized_Domain,BTS_Metering_Status,BTS_Free_Batch,BTS_Pack_Batch'
+      );
+
+      // 3) Formula-risk cells including "=CMD" and leading-space " =CMD"
+      const textarea = container.querySelector<HTMLTextAreaElement>('#bcp-csv-input')!;
+      const nativeTextareaSetter = Object.getOwnPropertyDescriptor(
+        window.HTMLTextAreaElement.prototype,
+        'value'
+      )!.set!;
+      const trickyInput = [
+        'Account_ID,Company,Website_URL',
+        '=CMD,Evil One,https://alpha.example',
+        '" =CMD",Evil Two,https://beta.example',
+      ].join('\n');
+      await act(async () => {
+        nativeTextareaSetter.call(textarea, trickyInput);
+        textarea.dispatchEvent(new Event('input', { bubbles: true }));
+        textarea.dispatchEvent(new Event('change', { bubbles: true }));
+      });
+      await act(async () => {
+        planBtn.click();
+      });
+      expect(downloadSpy).toHaveBeenCalledTimes(3);
+      const [trickyContent, trickyFilename] = downloadSpy.mock.calls[2];
+      expect(trickyFilename).toBe('pasted-input-batch-plan.csv');
+      expect(trickyContent.startsWith('\uFEFF')).toBe(true);
+      const trickyLines = trickyContent.slice(1).split('\r\n');
+      expect(trickyLines).toHaveLength(3);
+      // Both "=CMD" and leading-space " =CMD" (trimmed by parseCsvText) are neutralized with leading apostrophe
+      expect(trickyLines[1]).toMatch(/^'=CMD,Evil One,/);
+      expect(trickyLines[2]).toMatch(/^'=CMD,Evil Two,/);
+    } finally {
+      await act(async () => {
+        root.unmount();
+      });
+    }
+  });
+
+  it('falls back to textarea + execCommand(copy) when navigator.clipboard.writeText rejects', async () => {
+    const writeTextMock = vi.fn().mockRejectedValue(new Error('Clipboard blocked'));
+    const originalClipboard = navigator.clipboard;
+    Object.defineProperty(navigator, 'clipboard', {
+      configurable: true,
+      value: { writeText: writeTextMock },
+    });
+
+    const originalExecCommand = document.execCommand;
+    const execCommandMock = vi.fn().mockReturnValue(true);
+    Object.defineProperty(document, 'execCommand', {
+      configurable: true,
+      writable: true,
+      value: execCommandMock,
+    });
+
+    const container = document.createElement('div');
+    document.body.appendChild(container);
+    const root = createRoot(container);
+
+    try {
+      await act(async () => {
+        root.render(createElement(CsvBatchPlannerPage));
+      });
+
+      const copyBtn = [...container.querySelectorAll('button')].find((b) =>
+        /Copy Markdown summary/i.test(b.textContent ?? '')
+      )!;
+      expect(copyBtn).toBeDefined();
+
+      await act(async () => {
+        copyBtn.click();
+      });
+
+      expect(writeTextMock).toHaveBeenCalledTimes(1);
+      expect(execCommandMock).toHaveBeenCalledWith('copy');
+      expect(copyBtn.textContent).toContain('Summary copied');
+    } finally {
+      Object.defineProperty(navigator, 'clipboard', {
+        configurable: true,
+        value: originalClipboard,
+      });
+      Object.defineProperty(document, 'execCommand', {
+        configurable: true,
+        writable: true,
+        value: originalExecCommand,
+      });
+      await act(async () => {
+        root.unmount();
+      });
+    }
+  });
+
   it('keeps scoped CSS free of gradients, colored blur halos, and mobile overflow traps', () => {
     const css = readFileSync(
       resolve(process.cwd(), 'src/components/csv-batch-planner.css'),
@@ -169,6 +310,7 @@ describe('HLO-1139 /csv-batch-capacity-planner/ (B01)', () => {
     );
     expect(css).not.toMatch(/linear-gradient|radial-gradient|conic-gradient/i);
     expect(css).not.toMatch(/box-shadow\s*:/i);
+    expect(css).toContain('display: inline-flex;');
     expect(css).toContain('resize: none;');
     expect(css).toContain('@media (max-width: 768px)');
     expect(css).toContain('min-height: 44px;');

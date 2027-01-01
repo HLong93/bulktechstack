@@ -121,6 +121,10 @@
 }
 
 .bcp-chip-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
   appearance: none;
   border: var(--bd);
   border-radius: 2px;
@@ -668,6 +672,29 @@
 }
 
 @media (max-width: 480px) {
+  .bcp-hero-badges {
+    display: grid;
+    grid-template-columns: auto auto;
+    justify-content: start;
+    justify-items: start;
+    align-items: center;
+  }
+
+  .bcp-hero-badges > :first-child,
+  .bcp-hero-badges > :last-child {
+    grid-column: 1 / -1;
+  }
+
+  .bcp-hero-actions {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr);
+  }
+
+  .bcp-hero-actions .bts-btn {
+    width: 100%;
+    justify-content: center;
+  }
+
   .bcp-num-input,
   .bcp-textarea {
     font-size: 1rem;

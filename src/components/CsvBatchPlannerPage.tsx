@@ -44,6 +44,23 @@ const DEFAULT_FIXTURE: PlannerFixtureId = 'crm-300';
 const INITIAL_CRM_300_CSV = buildSampleFixtureCsv(DEFAULT_FIXTURE);
 const MAX_VISIBLE_BATCH_ROWS = 10;
 
+function fallbackCopy(text: string): boolean {
+  try {
+    const area = document.createElement('textarea');
+    area.value = text;
+    area.setAttribute('readonly', '');
+    area.style.position = 'fixed';
+    area.style.opacity = '0';
+    document.body.appendChild(area);
+    area.select();
+    const ok = typeof document.execCommand === 'function' && document.execCommand('copy');
+    document.body.removeChild(area);
+    return ok;
+  } catch {
+    return false;
+  }
+}
+
 const COMPETITOR_ROWS: ReadonlyArray<{
   readonly dimension: string;
   readonly btsFree: string;
@@ -276,14 +293,14 @@ export function CsvBatchPlannerPage({ onNavigate }: CsvBatchPlannerPageProps) {
     const text = activeFixtureId ? buildSampleFixtureCsv(activeFixtureId) : csvText;
     if (!text.trim()) return;
     const downloadName = activeFixtureMeta?.fileName ?? 'bulktechstack-input.csv';
-    triggerCsvDownload(downloadName, text);
+    triggerCsvDownload(text, downloadName);
   };
 
   const handleDownloadBatchPlan = () => {
     if (!analysis || analysis.sheet.error || analysis.totalRows === 0) return;
     const csv = buildBatchPlanExportCsv(analysis, plan);
     const base = sourceName.replace(/\.[^.]+$/, '') || 'csv-batch-plan';
-    triggerCsvDownload(`${base}-batch-plan.csv`, csv);
+    triggerCsvDownload(csv, `${base}-batch-plan.csv`);
   };
 
   const handleCopyMarkdown = async () => {
@@ -291,12 +308,21 @@ export function CsvBatchPlannerPage({ onNavigate }: CsvBatchPlannerPageProps) {
       analysis && !analysis.sheet.error ? analysis : null,
       plan
     );
-    try {
-      await navigator.clipboard.writeText(md);
-      setCopiedSummary(true);
+    let copied = false;
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      try {
+        await navigator.clipboard.writeText(md);
+        copied = true;
+      } catch {
+        copied = false;
+      }
+    }
+    if (!copied) {
+      copied = fallbackCopy(md);
+    }
+    setCopiedSummary(copied);
+    if (copied) {
       window.setTimeout(() => setCopiedSummary(false), 1800);
-    } catch {
-      setCopiedSummary(false);
     }
   };
 
@@ -399,7 +425,7 @@ export function CsvBatchPlannerPage({ onNavigate }: CsvBatchPlannerPageProps) {
                   onClick={handleDownloadActiveFixture}
                   disabled={!csvText.trim()}
                 >
-                  <Download size={13} aria-hidden="true" style={{ marginRight: 5, verticalAlign: '-2px' }} />
+                  <Download size={13} aria-hidden="true" />
                   Download fixture CSV
                 </button>
               </div>

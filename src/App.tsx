@@ -3,6 +3,7 @@ import { syncPageSchema } from './pageSchema';
 import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
+import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
 import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
@@ -101,9 +102,6 @@ import type {
 } from './engine/types';
 
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
-const CsvBatchPlannerPage = lazy(() =>
-  import('./components/CsvBatchPlannerPage').then((m) => ({ default: m.CsvBatchPlannerPage }))
-);
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
@@ -1956,9 +1954,7 @@ export default function App() {
         )}
 
         {route.path === '/csv-batch-capacity-planner/' && (
-          <Suspense fallback={<RouteFallback />}>
-            <CsvBatchPlannerPage onNavigate={navigate} />
-          </Suspense>
+          <CsvBatchPlannerPage onNavigate={navigate} />
         )}
 
         {compareFocusTab && (

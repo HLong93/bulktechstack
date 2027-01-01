@@ -153,7 +153,7 @@ export interface BatchCapacityPlan {
 }
 
 function escapeCsvCell(raw: string): string {
-  const safe = /^[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
+  const safe = /^[ \t]*[=+\-@\t\r]/.test(raw) ? `'${raw}` : raw;
   if (/[",\r\n]/.test(safe)) {
     return `"${safe.replaceAll('"', '""')}"`;
   }

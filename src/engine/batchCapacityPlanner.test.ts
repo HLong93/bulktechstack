@@ -207,6 +207,9 @@ describe('batchCapacityPlanner engine (B01)', () => {
       '+CMD,Second Co,www.safe-one.example',
       '-100,Third Co,safe-two.example',
       '@SUM,Blank Co,',
+      '" =CMD",Leading Space Eq,https://safe-three.example',
+      '"  +SUM(A1)",Leading Spaces Plus,https://safe-four.example',
+      '"\t@EVAL",Leading Tab At,https://safe-five.example',
     ].join('\n');
     const trickyAnalysis = analyzeCsvForCapacity(trickyCsv);
     const plan = computeCapacityPlan({ uniqueDomains: trickyAnalysis.uniqueDomains });
@@ -217,8 +220,33 @@ describe('batchCapacityPlanner engine (B01)', () => {
     expect(exported).toContain("'+CMD");
     expect(exported).toContain("'-100");
     expect(exported).toContain("'@SUM");
+    // parseCsvText trims leading whitespace before escapeCsvCell runs, so these also neutralize to '=CMD / '+SUM / '@EVAL
+    expect(exported).toContain("'=CMD,Leading Space Eq");
+    expect(exported).toContain("'+SUM(A1),Leading Spaces Plus");
+    expect(exported).toContain("'@EVAL,Leading Tab At");
     expect(exported).toContain('duplicate_reuses_row_1');
     expect(exported).toContain('excluded_blank');
+
+    // Direct untrimmed cell guard in escapeCsvCell (leading space/tab before formula char)
+    const untrimmedAnalysis = {
+      ...trickyAnalysis,
+      sheet: {
+        ...trickyAnalysis.sheet,
+        rows: trickyAnalysis.sheet.rows.map((r, i) =>
+          i === 0
+            ? { ...r, extraColumns: { ...r.extraColumns, Company: ' =CMD' } }
+            : i === 1
+              ? { ...r, extraColumns: { ...r.extraColumns, Company: '  +SUM(A1)' } }
+              : i === 2
+                ? { ...r, extraColumns: { ...r.extraColumns, Company: '\t@EVAL' } }
+                : r
+        ),
+      },
+    };
+    const untrimmedExport = buildBatchPlanExportCsv(untrimmedAnalysis, plan);
+    expect(untrimmedExport).toContain("' =CMD");
+    expect(untrimmedExport).toContain("'  +SUM(A1)");
+    expect(untrimmedExport).toContain("'\t@EVAL");
 
     const md = buildBatchPlanMarkdownSummary(trickyAnalysis, plan);
     expect(md).toContain('100% offline');
