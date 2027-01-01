@@ -1,6 +1,6 @@
 import {useBilling, checkout} from '../billing';
 import { useOffer } from '../analytics/funnel';
-import React, { useMemo, useRef, useState } from 'react';
+import React, { useMemo, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
@@ -13,14 +13,10 @@ export interface PricingPageProps {
   onLaunchIndustryDemo?: (demoId: IndustryDemoId) => void;
 }
 
-type BillingCycle = 'monthly' | 'yearly';
-
 interface MatrixRow {
   feature: string;
   free: string | boolean;
   pack: string | boolean;
-  pro: string | boolean;
-  agency: string | boolean;
 }
 
 const COMPARISON_ROWS: readonly MatrixRow[] = [
@@ -28,106 +24,71 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
     feature: 'Domains per browser batch',
     free: 'Up to 10',
     pack: 'Up to 250 unique / batch',
-    pro: 'Up to 1,000 / run',
-    agency: 'Up to 5,000 / run',
   },
   {
     feature: 'Vendor & auth checks',
     free: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
     pack: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
-    pro: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
-    agency: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
   },
   {
     feature: 'Duplicate-host lookup dedupe',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'Custom CSV column preservation',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'UTF-8 BOM-safe CSV export',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'Account Brief PNG (16:9 & 9:16)',
     free: 'Watermark-free',
     pack: 'Watermark-free',
-    pro: 'Batch & QBR presets',
-    agency: 'White-label header',
   },
   {
     feature: 'Hedged DoH dual-resolver failover',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'Zero server domain storage',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'DNS record coverage & RFC 7208 SPF audit',
     free: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
     pack: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
-    pro: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
-    agency: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
   },
   {
     feature: 'ICP Playbooks & Clay / Claude AI Bridge',
     free: true,
     pack: true,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'Anti-flake Watchlist (local drift)',
     free: 'Up to 50 local hosts',
     pack: 'Up to 50 local hosts',
-    pro: 'Unlimited + scheduled',
-    agency: 'Unlimited + client folders',
   },
   {
     feature: 'Saved batch snapshots (local)',
     free: 'Up to 15 local',
     pack: 'Up to 15 local',
-    pro: 'Unlimited history',
-    agency: 'Unlimited + folders',
-  },
-  {
-    feature: 'Scheduled re-check reminders',
-    free: false,
-    pack: false,
-    pro: true,
-    agency: true,
   },
   {
     feature: 'Client workspaces & seats',
     free: '1 seat',
     pack: '1 seat',
-    pro: 'Up to 3 seats',
-    agency: 'Up to 10 seats',
   },
   {
     feature: 'Commercial invoices & support',
     free: 'Self-serve docs',
     pack: 'Waffo receipt',
-    pro: 'GST/VAT invoice + priority',
-    agency: 'Consolidated billing + Slack',
   },
 ];
 
@@ -213,33 +174,9 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
     if (!billing.credits) funnel.buy();
     void checkout('csv');
   };
-  const [cycle, setCycle] = useState<BillingCycle>('yearly');
   const [copiedCsv, setCopiedCsv] = useState(false);
-  const monthlyRef = useRef<HTMLButtonElement>(null);
-  const yearlyRef = useRef<HTMLButtonElement>(null);
 
   const sampleCsv = useMemo(() => sampleAccountsCsv(), []);
-
-  const proPrice = cycle === 'yearly' ? '$40.83' : '$49';
-  const proSub = cycle === 'yearly' ? '$490 billed yearly' : 'billed monthly · cancel anytime';
-  const agencyPrice = cycle === 'yearly' ? '$82.50' : '$99';
-  const agencySub = cycle === 'yearly' ? '$990 billed yearly' : 'billed monthly · cancel anytime';
-
-  const handleCycleKeyDown = (event: React.KeyboardEvent<HTMLDivElement>) => {
-    if (event.key === 'ArrowLeft' || event.key === 'ArrowRight' || event.key === 'Home' || event.key === 'End') {
-      event.preventDefault();
-      const next: BillingCycle =
-        event.key === 'Home'
-          ? 'monthly'
-          : event.key === 'End'
-            ? 'yearly'
-            : cycle === 'monthly'
-              ? 'yearly'
-              : 'monthly';
-      setCycle(next);
-      (next === 'monthly' ? monthlyRef.current : yearlyRef.current)?.focus();
-    }
-  };
 
   const handleCopyCsv = async () => {
     let ok = false;
@@ -362,6 +299,22 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                           : 'Checkout is temporarily unavailable. Free scans still work.'}
                       </p>
                     )}
+
+                    <p
+                      className="pack-trust"
+                      style={{
+                        padding: '9px 11px',
+                        border: 'var(--bds)',
+                        borderLeft: '2px solid var(--bts-signal)',
+                        background: 'var(--bts-bg-base)',
+                        color: 'var(--bts-ink-secondary)',
+                      }}
+                    >
+                      <span>
+                        Keep your CSV file handy. Your CRM columns stay in this browser. Re-select
+                        the file when you return.
+                      </span>
+                    </p>
 
                     <p className="pack-trust">
                       <ShieldCheck size={14} aria-hidden="true" />
@@ -519,114 +472,57 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
               </div>
             </section>
 
-            <div className="pricing-upcoming-shell" aria-label="Upcoming territory tiers">
-              <div className="pricing-band-label">
-                <span>Planned subscriptions · Not for sale</span>
-                <div className="bts-segmented" role="tablist" aria-label="Planned subscription billing interval" onKeyDown={handleCycleKeyDown}>
-                  {(['monthly', 'yearly'] as const).map(interval => (
-                    <button key={interval} ref={interval === 'monthly' ? monthlyRef : yearlyRef} type="button"
-                      role="tab" aria-selected={cycle === interval} tabIndex={cycle === interval ? 0 : -1}
-                      className={`bts-segmented-btn ${cycle === interval ? 'is-active' : ''}`}
-                      onClick={() => setCycle(interval)}>
-                      {interval === 'monthly' ? 'Monthly' : 'Yearly · 2 mo free'}
-                    </button>
-                  ))}
-                </div>
-              </div>
-              <div className="pricing-planned">
-
-                <article className="pricing-tier-col">
-                  <div>
-                    <h3>Pro</h3>
-                    <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
-                      Recurring territory console for outbound SDR and RevOps teams.
-                    </p>
-                  </div>
-                  <div>
-                    <div className="pricing-price">
-                      {proPrice}{' '}
-                      <span className="bts-muted" style={{ fontSize: '0.8125rem', fontWeight: 400 }}>
-                        /mo
-                      </span>
-                    </div>
-                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.72rem', marginTop: '4px' }}>
-                      {proSub}
-                    </div>
-                  </div>
-                  <ul className="pricing-features">
-                    {[
-                      'Up to 1,000 domains per run',
-                      'Unlimited local scan history',
-                      'Up to 3 team seats included',
-                      'Tax/VAT invoice & priority email',
-                    ].map((line) => (
-                      <li key={line}>
-                        <span className="pricing-dot-yes" aria-hidden="true">
-                          ●
-                        </span>
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-
-                <article className="pricing-tier-col">
-                  <div>
-                    <h3>Agency</h3>
-                    <p style={{ margin: '4px 0 0', fontSize: '0.8125rem', color: 'var(--bts-ink-muted)' }}>
-                      Multi-client workspaces and white-label briefs for GTM agencies.
-                    </p>
-                  </div>
-                  <div>
-                    <div className="pricing-price">
-                      {agencyPrice}{' '}
-                      <span className="bts-muted" style={{ fontSize: '0.8125rem', fontWeight: 400 }}>
-                        /mo
-                      </span>
-                    </div>
-                    <div className="bts-mono bts-subtle" style={{ fontSize: '0.72rem', marginTop: '4px' }}>
-                      {agencySub}
-                    </div>
-                  </div>
-                  <ul className="pricing-features">
-                    {[
-                      'Up to 5,000 domains per run',
-                      'Up to 10 seats & client folders',
-                      'White-label Plate PNG headers',
-                      'Consolidated billing & Slack line',
-                    ].map((line) => (
-                      <li key={line}>
-                        <span className="pricing-dot-yes" aria-hidden="true">
-                          ●
-                        </span>
-                        <span>{line}</span>
-                      </li>
-                    ))}
-                  </ul>
-                </article>
-              </div>
-
-              <div className="pricing-waitlist-bar">
-                <div style={{ display: 'flex', flexDirection: 'column', gap: '2px' }}>
-                  <span style={{ fontSize: '0.84rem', fontWeight: 600, color: 'var(--bts-ink-primary)' }}>
-                    Pro and Agency are planned
-                  </span>
-                  <span style={{ fontSize: '0.78rem', color: 'var(--bts-ink-muted)' }}>
-                    Receive a single notification when subscriptions open, or{' '}
-                    <a href="/compare/#roi" onClick={(e) => go(e, '/compare/#roi')}>
-                      compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
-                    </a>
-                    .
-                  </span>
-                </div>
+            <div
+              className="pricing-waitlist-bar"
+              role="note"
+              aria-label="Higher-volume plan waitlist"
+              style={{
+                gridColumn: '1 / -1',
+                border: 'var(--bd)',
+                background: 'var(--bts-bg-base)',
+                padding: '12px 16px',
+                gap: '8px 16px',
+              }}
+            >
+              <p
+                style={{
+                  margin: 0,
+                  fontSize: '0.84rem',
+                  lineHeight: 1.5,
+                  color: 'var(--bts-ink-secondary)',
+                  minWidth: 0,
+                  overflowWrap: 'anywhere',
+                }}
+              >
+                <span>Need 1,000+ domains/run? </span>
                 <a
                   href="/contact/?topic=launch"
                   onClick={(e) => go(e, '/contact/?topic=launch')}
-                  className="bts-btn bts-btn-secondary"
+                  style={{
+                    color: 'var(--bts-signal-bright)',
+                    fontWeight: 600,
+                    textDecoration: 'underline',
+                  }}
                 >
-                  Request launch email
+                  Join waitlist
                 </a>
-              </div>
+                <span style={{ color: 'var(--bts-ink-muted)' }}>
+                  {' '}
+                  — Pro and Agency plans are not yet on sale.
+                </span>
+              </p>
+              <a
+                href="/compare/#roi"
+                onClick={(e) => go(e, '/compare/#roi')}
+                style={{
+                  fontSize: '0.8125rem',
+                  color: 'var(--bts-ink-muted)',
+                  textDecoration: 'underline',
+                  whiteSpace: 'normal',
+                }}
+              >
+                Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
+              </a>
             </div>
           </div>
         </div>
@@ -645,14 +541,18 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
           </div>
 
           <div className="pricing-matrix-wrap">
-            <table className="pricing-matrix" aria-label="Pricing tier capability matrix">
+            <table
+              className="pricing-matrix"
+              aria-label="Pricing tier capability matrix"
+              style={{ minWidth: 0, width: '100%' }}
+            >
               <thead>
                 <tr>
-                  <th style={{ minWidth: '240px' }}>Capability</th>
-                  <th>Free ($0)</th>
-                  <th className="is-pack-col">CSV Pack ($29 once)</th>
-                  <th>Pro ({proPrice}/mo)</th>
-                  <th>Agency ({agencyPrice}/mo)</th>
+                  <th style={{ width: '44%', whiteSpace: 'normal' }}>Capability</th>
+                  <th style={{ width: '26%', whiteSpace: 'normal' }}>Free ($0)</th>
+                  <th className="is-pack-col" style={{ width: '30%', whiteSpace: 'normal' }}>
+                    CSV Pack ($29 once)
+                  </th>
                 </tr>
               </thead>
               <tbody>
@@ -664,12 +564,6 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                     </td>
                     <td className="is-pack-col">
                       <MatrixCell value={row.pack} />
-                    </td>
-                    <td>
-                      <MatrixCell value={row.pro} />
-                    </td>
-                    <td>
-                      <MatrixCell value={row.agency} />
                     </td>
                   </tr>
                 ))}
