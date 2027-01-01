@@ -1,4 +1,4 @@
-import { useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { Download, Play, Table2 } from 'lucide-react';
 import { InputDock } from '../components/InputDock';
 import {
@@ -232,6 +232,15 @@ export function CsvStudioPage({
   onAcknowledgeDrift,
   onProbeSubdomains,
 }: CsvStudioPageProps) {
+  // The lazy chunk may arrive after the router's initial hash scroll.
+  useEffect(() => {
+    if (window.location.hash === '#ai-executive-brief') {
+      document
+        .getElementById('ai-executive-brief')
+        ?.scrollIntoView({ behavior: 'instant' as ScrollBehavior, block: 'start' });
+    }
+  }, []);
+
   // The five-domain snapshot has no CRM columns. Never show the unrelated
   // four-row example next to a populated domain list or uploaded file.
   const sheet = activeSheet;

@@ -1,6 +1,6 @@
 import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { syncPageSchema } from './pageSchema';
-import { normalizeRoutePath } from './normalizeRoutePath';
+import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
@@ -452,7 +452,7 @@ export default function App() {
 
   const funnel = useFunnel(route.path);
   const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
-    if (/^\/(?:methodology|embed\/dns-check|help|for-outbound-sdrs|invoice|es|de|fr|ja|pt)\/?(?:[?#]|$)/.test(rawPath)) {
+    if (isStaticDocumentPath(rawPath)) {
       window.location.assign(rawPath);
       return;
     }
