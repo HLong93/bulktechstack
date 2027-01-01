@@ -3,6 +3,7 @@ import { ToolDirectory } from './components/ToolDirectory';
 import type { CanonicalPath } from './pageMeta';
 import { RunsOnWhatRejoinExample } from './components/RunsOnWhatRejoinExample';
 import { RunsOnWhatGuide } from './components/RunsOnWhatGuide';
+import { WappalyzerGuide } from './components/WappalyzerGuide';
 import BuiltWithPage from './pages/BuiltWithPage';
 import { LegalPage } from './pages/LegalPages';
 
@@ -44,6 +45,20 @@ function content(path: Exclude<CanonicalPath, '/404'>) {
         </section>
         <RunsOnWhatRejoinExample />
         <RunsOnWhatGuide />
+      </>
+    );
+  }
+  if (path === '/wappalyzer-alternative/') {
+    return (
+      <>
+        <section className="bts-page-head">
+          <div className="bts-container-wide">
+            <h1 className="bts-page-title">{heading}</h1>
+            <p className="bts-page-lead">{summary}</p>
+            <noscript><p className="bts-muted">Enable JavaScript to use the interactive tools and account features.</p></noscript>
+          </div>
+        </section>
+        <WappalyzerGuide />
       </>
     );
   }
