@@ -3,11 +3,13 @@ import {
   Check,
   ChevronDown,
   Copy,
+  Download,
   FileSpreadsheet,
   Lock,
   Sparkles,
 } from 'lucide-react';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
+import { triggerCsvDownload } from '../engine/csvParser';
 import { TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
 
 export interface RunsOnWhatGuideProps {
@@ -169,6 +171,10 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
     }
   }
 
+  function handleDownloadCsv() {
+    triggerCsvDownload(VERIFIABLE_BATCH_CSV, 'q1-territory-sample.csv');
+  }
+
   return (
     <div className="rowg-root" data-runsonwhat-guide="true">
       {/* 1. Architectural Split: Tool-First Discovery vs. List-First Live DNS Enrichment */}
@@ -318,9 +324,14 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
                 Verifiable batch CSV input specimen you can test in 60 seconds
               </h2>
               <p className="rowg-lead">
-                Do not take lossless rejoin or URL normalization on faith. Copy the six-row Q1
-                territory export below directly into CSV Studio—no account required—and inspect how
-                five unique public domains resolve and rejoin onto all six CRM rows.
+                Do not take lossless rejoin or URL normalization on faith. Click{' '}
+                <strong>Download sample .csv</strong> below to save{' '}
+                <code className="bts-mono">q1-territory-sample.csv</code>, then upload or drop it
+                into CSV Studio’s <strong>Drop CRM CSV or click to browse</strong> file upload
+                area—no account required—to inspect how five unique public domains resolve and
+                rejoin onto all six CRM rows. Do not paste multi-column CSV text into the plain
+                domain textbox (use <strong>Copy CSV input</strong> if you prefer to review or save
+                the file locally).
               </p>
             </div>
           </div>
@@ -333,18 +344,28 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
                   6 account rows · 5 unique domains · fits free {FREE_ROWS}-domain batch
                 </span>
               </div>
-              <button
-                type="button"
-                className={`bts-btn bts-btn-secondary bts-btn-sm rowg-copy-btn${copiedCsv ? ' is-copied' : ''}`}
-                onClick={() => void handleCopyCsv()}
-              >
-                {copiedCsv ? (
-                  <Check size={14} aria-hidden="true" />
-                ) : (
-                  <Copy size={14} aria-hidden="true" />
-                )}
-                <span>{copiedCsv ? 'Copied CSV' : 'Copy CSV input'}</span>
-              </button>
+              <div className="rowg-specimen-actions">
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-signal bts-btn-sm rowg-download-btn"
+                  onClick={handleDownloadCsv}
+                >
+                  <Download size={14} aria-hidden="true" />
+                  <span>Download sample .csv</span>
+                </button>
+                <button
+                  type="button"
+                  className={`bts-btn bts-btn-secondary bts-btn-sm rowg-copy-btn${copiedCsv ? ' is-copied' : ''}`}
+                  onClick={() => void handleCopyCsv()}
+                >
+                  {copiedCsv ? (
+                    <Check size={14} aria-hidden="true" />
+                  ) : (
+                    <Copy size={14} aria-hidden="true" />
+                  )}
+                  <span>{copiedCsv ? 'Copied CSV' : 'Copy CSV input'}</span>
+                </button>
+              </div>
             </div>
 
             <div className="rowg-code-well">
@@ -408,14 +429,8 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
                   DNS Stack Decoder
                 </a>
                 , or audit nested include chains in the{' '}
-                <a href="/bulk-spf-lookup/" onClick={follow}>
-                  Bulk SPF Lookup
-                </a>{' '}
-                and{' '}
-                <a href="/bulk-dmarc-checker/" onClick={follow}>
-                  Bulk DMARC Checker
-                </a>
-                .
+                <a href="/bulk-spf-lookup/">Bulk SPF Lookup</a> and{' '}
+                <a href="/bulk-dmarc-checker/">Bulk DMARC Checker</a>.
               </p>
               <div className="rowg-action-row">
                 <a
@@ -508,19 +523,18 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
           <div className="rowg-callout">
             <p>
               <strong>30-second InfoSec verification:</strong> Open Chrome DevTools, select the{' '}
-              <code className="bts-mono">Network</code> panel, paste the six-row CSV specimen into
-              CSV Studio, and run a free batch. You will see standard JSON DNS-over-HTTPS requests
-              for the five unique public hostnames and zero multipart uploads or API requests
-              carrying your CSV rows, Account IDs, or ARR values. Review the full handling rules in
-              our{' '}
+              <code className="bts-mono">Network</code> panel, click{' '}
+              <strong>Download sample .csv</strong> above to save{' '}
+              <code className="bts-mono">q1-territory-sample.csv</code>, upload or drop that file
+              into CSV Studio’s <strong>Drop CRM CSV or click to browse</strong> upload area (do
+              not paste multi-column CSV text into the plain domain textbox), and run a free batch.
+              You will see standard JSON DNS-over-HTTPS requests for the five unique public
+              hostnames and zero multipart uploads or API requests carrying your CSV rows, Account
+              IDs, or ARR values. Review the full handling rules in our{' '}
               <a href="/privacy/" onClick={follow}>
                 Privacy Policy
               </a>{' '}
-              and{' '}
-              <a href="/methodology/" onClick={follow}>
-                DNS Methodology
-              </a>
-              .
+              and <a href="/methodology/">DNS Methodology</a>.
             </p>
           </div>
         </div>

@@ -29,6 +29,24 @@ export const STATIC_DOCUMENT_PATHS = new Set<string>([
   '/pt/',
 ]);
 
+const STATIC_EMBED_PATHS = new Set<string>(['/embed/dns-check/']);
+
+function canonicalizeDocumentPath(rawPath: string): string {
+  const hashIdx = rawPath.indexOf('#');
+  const withoutHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
+  const qIdx = withoutHash.indexOf('?');
+  const pathPart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
+  const clean = pathPart.toLowerCase().replace(/\/+$/, '');
+  return clean + '/';
+}
+
+// Standalone HTML documents (bulkGuides, dnsGuides, /methodology/, locales, and /embed/dns-check)
+// must load via native browser navigation rather than the main SPA router.
+export function isStaticDocumentPath(rawPath: string): boolean {
+  const canonical = canonicalizeDocumentPath(rawPath);
+  return STATIC_DOCUMENT_PATHS.has(canonical) || STATIC_EMBED_PATHS.has(canonical);
+}
+
 function isPage(path: string): path is CanonicalPath {
   return Object.hasOwn(PAGE_TITLES, path);
 }
@@ -50,12 +68,7 @@ export function normalizeRoutePath(rawPath: string) {
 export function resolvePublicRoute(rawPath: string): { path: string; hash: string; search: string } {
   const normalized = normalizeRoutePath(rawPath);
   if (normalized.path !== '/404') return normalized;
-  const hashIdx = rawPath.indexOf('#');
-  const withoutHash = hashIdx >= 0 ? rawPath.slice(0, hashIdx) : rawPath;
-  const qIdx = withoutHash.indexOf('?');
-  const pathPart = qIdx >= 0 ? withoutHash.slice(0, qIdx) : withoutHash;
-  const clean = pathPart.toLowerCase().replace(/\/+$/, '');
-  const canonical = clean + '/';
+  const canonical = canonicalizeDocumentPath(rawPath);
   if (STATIC_DOCUMENT_PATHS.has(canonical)) {
     return { path: canonical, hash: normalized.hash, search: normalized.search };
   }

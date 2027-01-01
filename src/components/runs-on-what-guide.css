@@ -282,6 +282,22 @@
   max-width: 100%;
 }
 
+.rowg-specimen-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  max-width: 100%;
+}
+
+.rowg-specimen-actions .bts-btn {
+  min-height: 36px;
+  height: auto;
+  padding: 6px 11px;
+  white-space: normal;
+  text-align: center;
+}
+
 .rowg-code-well {
   border-bottom: var(--bd);
   background: var(--bts-bg-wire);
@@ -688,6 +704,12 @@
   }
 }
 
+@media (max-width: 768px), (pointer: coarse) {
+  .rowg-specimen-actions .bts-btn {
+    min-height: 44px;
+  }
+}
+
 @media (max-width: 600px) {
   .rowg-split-cell,
   .rowg-boundary-col,
@@ -718,7 +740,8 @@
   .rowg-card-cta .bts-btn,
   .rowg-faq-links,
   .rowg-faq-links .bts-btn,
-  .rowg-copy-btn {
+  .rowg-specimen-actions,
+  .rowg-specimen-actions .bts-btn {
     width: 100%;
   }
 }
