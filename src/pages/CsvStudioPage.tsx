@@ -6,6 +6,7 @@ import {
   type ActiveSnapshotDiffState,
 } from '../components/IntelligenceWorkbench';
 import { EmailReportCard } from '../components/EmailReportCard';
+import { AiProspectBriefPanel } from '../components/AiProspectBriefPanel';
 import { getDetectedVendors } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import type {
@@ -562,6 +563,9 @@ export function CsvStudioPage({
           </div>
         </div>
       </section>
+
+      {/* Category-King AI Prospect Tech-Audit & Sales Pitch-Angle Executive Brief */}
+      <AiProspectBriefPanel results={results} isSnapshot={isSnapshot} />
 
       {/* Single continuous RevOps Workbench below workspace */}
       <section id="workbench" aria-label="CSV Intelligence Workbench">
