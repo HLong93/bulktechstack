@@ -2,6 +2,7 @@ import { schemaSummaries } from './pageSchema';
 import { ToolDirectory } from './components/ToolDirectory';
 import type { CanonicalPath } from './pageMeta';
 import { RunsOnWhatRejoinExample } from './components/RunsOnWhatRejoinExample';
+import { RunsOnWhatGuide } from './components/RunsOnWhatGuide';
 import BuiltWithPage from './pages/BuiltWithPage';
 import { LegalPage } from './pages/LegalPages';
 
@@ -42,6 +43,7 @@ function content(path: Exclude<CanonicalPath, '/404'>) {
           </div>
         </section>
         <RunsOnWhatRejoinExample />
+        <RunsOnWhatGuide />
       </>
     );
   }

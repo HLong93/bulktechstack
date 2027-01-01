@@ -2,6 +2,7 @@ import React, { useEffect, useMemo, useState } from 'react';
 import { Check, ExternalLink, Radar, ShieldCheck, SlidersHorizontal } from 'lucide-react';
 import { GlassSelect, type GlassSelectOption } from '../components/GlassSelect';
 import { RunsOnWhatRejoinExample } from '../components/RunsOnWhatRejoinExample';
+import { RunsOnWhatGuide } from '../components/RunsOnWhatGuide';
 import { getDetectedVendors, getVendorExtensionStats } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT, getVendorSpec } from '../engine/vendorCatalog';
 import { VERIFIED_SNAPSHOT_RESULTS } from '../engine/verifiedSnapshot';
@@ -221,7 +222,7 @@ const COMPARE_ROWS: readonly CompareRow[] = [
   },
   {
     criterion: 'Published Pricing (Dec 2026)',
-    bulktechstack: 'Free $0 (live today) · Planned: CSV Pack $29 once, Pro $49/mo, Agency $99/mo',
+    bulktechstack: 'Free up to 10 unique domains/batch · CSV Pack $29 once (5 × 250 unique domains, no monthly fee)',
     builtwith: 'Basic $295/mo · Pro $495/mo · Team $995/mo',
     wappalyzer: 'Plus $25/mo · Pro $250/mo · Business $450/mo',
     technologychecker: 'Free 100/mo · Pro $89/mo · Scale $249/mo',
@@ -289,8 +290,8 @@ function resolveBtsPlan(monthlyAccounts: number, seats: number): {
   return {
     tierName: `CSV Pack (${packsNeededPerYear}× $29 once)`,
     annualUsd: packAnnual,
-    detailLine: `$29 one-time per 5×250 unique-domain pack · credits never expire (or Pro at $40.83/mo annual)`,
-    isPreLaunch: true,
+    detailLine: `$29 one-time per 5×250 unique-domain pack · live today, no monthly fee, credits never expire`,
+    isPreLaunch: false,
   };
 }
 
@@ -454,7 +455,10 @@ export function CompareArenaPage({
       </section>
 
       {focusTab === 'runsonwhat' && (
-        <RunsOnWhatRejoinExample onNavigate={onNavigate} />
+        <>
+          <RunsOnWhatRejoinExample onNavigate={onNavigate} />
+          <RunsOnWhatGuide onNavigate={onNavigate} />
+        </>
       )}
 
       {/* Live Verified Proof Split: Browser Extension vs Live DNS */}
@@ -783,10 +787,11 @@ export function CompareArenaPage({
             <p className="roi-footnote">
               Published public list pricing as of Dec 2026 (BuiltWith Basic $295/mo, Pro $495/mo;
               Wappalyzer Pro $250/mo, Business $450/mo; RunsOnWhat Starter $199/mo;
-              TechnologyChecker.io Pro $89/mo; BulkTechStack Free $0, CSV Pack $29 once, Pro
-              $49/mo or $40.83/mo annual at $490/yr, Agency $99/mo or $82.50/mo annual at $990/yr).
-              Paid BulkTechStack tiers are currently pre-launch; Free browser Observatory is live
-              today.
+              TechnologyChecker.io Pro $89/mo; BulkTechStack Free up to 10 unique domains/batch,
+              CSV Pack $29 once for 5 × 250 unique domains with no monthly fee; planned Pro $49/mo
+              or $490/yr, Agency $99/mo or $990/yr). BulkTechStack Free and the $29 CSV Pack are
+              live today; Pro and Agency subscriptions are planned and not yet available for
+              checkout.
             </p>
           </div>
         </div>

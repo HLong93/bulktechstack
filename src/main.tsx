@@ -1,6 +1,7 @@
 import React from 'react';
 import { createRoot, hydrateRoot } from 'react-dom/client';
 import './index.css';
+import './components/runs-on-what-guide.css';
 import { homePaths, translationAt } from './i18n/home';
 import { installMeasurement, pageView } from './analytics/measurement';
 
