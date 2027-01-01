@@ -3,6 +3,7 @@ import { payment } from '../billing/payment.mjs';
 import { endpoint, widgetPath } from '../src/embed/contract';
 import { resolvePublicRoute } from '../src/normalizeRoutePath';
 import { handleDns, type DnsEnv } from './dnsCheck';
+import { handleAiAuditBrief, type AiAuditEnv } from './aiAuditBrief';
 import { countCheckout, handleFunnel } from './funnel';
 import { handleSiteEvent, type EventEnv } from './siteEvents';
 import { serveWidget } from './widget';
@@ -12,7 +13,7 @@ interface AnalyticsEngineDatasetLike {
   writeDataPoint(data?: { blobs?: string[]; doubles?: number[]; indexes?: string[] }): void;
 }
 
-interface Env extends EventEnv, DnsEnv {
+interface Env extends EventEnv, DnsEnv, AiAuditEnv {
   ASSETS: { fetch(request: Request): Promise<Response> };
   SITE_FUNNEL?: AnalyticsEngineDatasetLike;
   RESEND_API_KEY?: string;
@@ -288,6 +289,7 @@ export default {
       return res;
     }
     if (pathname === widgetPath) return serveWidget(request, env.ASSETS);
+    if (pathname === '/api/ai-audit-brief') return handleAiAuditBrief(request, env);
     if (pathname === '/api/email-report') return handleEmailReport(request, env);
     if (pathname === '/api/_site/events') {
       if (request.method !== 'POST') {
