@@ -1,6 +1,7 @@
 import { renderToStaticMarkup } from 'react-dom/server';
 import { aliases, canonicalUrl, isCanonicalPath, PAGE_DESCRIPTIONS, PAGE_TITLES, SCANNER_HEADLINE } from '../pageMeta';
 import { copy } from './copy';
+import { pageSchema } from '../pageSchema';
 import { LanguageBar } from './LanguageBar';
 import { LandingPage } from './LandingPage';
 import { alternates, isStaticLandingLocale, languages } from './languages';
@@ -31,6 +32,10 @@ export function renderDocument(shell: string, path: string): string {
   const tags = [`<title>${title}</title>`];
   if (route === '/404') tags.push('<meta name="robots" content="noindex" data-route-404 />');
   else tags.push(`<link rel="canonical" href="${canonicalUrl(route)}" />`);
+  if (isStaticLandingLocale(lang)) {
+    const { headline, intro } = copy[lang];
+    tags.push(pageSchema(route, lang, Array.isArray(headline) ? headline.join('') : headline, intro));
+  }
   if (landing) {
     for (const alt of alternates) {
       tags.push(`<link rel="alternate" hreflang="${alt.lang}" href="${canonicalUrl(alt.path)}" />`);

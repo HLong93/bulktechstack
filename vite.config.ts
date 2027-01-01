@@ -17,7 +17,7 @@ import { renderPage } from './src/i18n/render';
 import { renderDocument } from './src/landing/document';
 import { staticLandingLocales } from './src/landing/languages';
 import { StaticPage } from './src/StaticPage';
-import { PAGE_DESCRIPTIONS, PAGE_TITLES, type CanonicalPath, canonicalUrl } from './src/pageMeta';
+import { PAGE_TITLES, type CanonicalPath } from './src/pageMeta';
 import { renderResource, resources } from './src/resources/staticPages';
 
 // Stamp a valid Shipsite version marker onto built HTML documents for first-party events.
@@ -186,23 +186,7 @@ function routeMetadata(): Plugin {
             index.source = stampVersion(renderPage(shell, '/'));
             continue;
           }
-          const title = escape(PAGE_TITLES[path]);
-          const description = escape(PAGE_DESCRIPTIONS[path]);
-          let html = shell
-            .replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '')
-            .replace(/<title>[^<]+<\/title>/, () =>
-              '<title>' + title + '</title>\n    <link rel="canonical" href="' + canonicalUrl(path) + '" />');
-          for (const [name, value] of Object.entries({
-            description, 'og:title': title, 'og:description': description,
-            'twitter:title': title, 'twitter:description': description,
-          })) {
-            const attr = name.startsWith('og:') ? 'property' : 'name';
-            const key = attr + '="' + name + '"';
-            const pattern = new RegExp('<meta\\s+' + key + '[^>]*>', 'g');
-            if (html.match(pattern)?.length !== 1) throw new Error('Missing or duplicate ' + name);
-            html = html.replace(pattern, () => '<meta ' + key + ' content="' + value + '" />');
-          }
-          if (!html.includes('href="' + canonicalUrl(path) + '"')) throw new Error('Missing canonical ' + path);
+          let html = renderPage(shell, path);
           if (path === '/dns-stack-decoder/') {
             // createRoot replaces this entire fallback, including structured data, on SPA mount.
             html = html.replace(root, () => `<div id="root"><main class="decoder">

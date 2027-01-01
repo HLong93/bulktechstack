@@ -1,4 +1,5 @@
 import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { syncPageSchema } from './pageSchema';
 import { normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
 import { PricingPage } from './pages/PricingPage';
@@ -371,6 +372,7 @@ export default function App() {
     const title = PAGE_TITLES[route.path];
     const description = PAGE_DESCRIPTIONS[route.path];
     document.title = title;
+    syncPageSchema(document, route.path);
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[name="description"], meta[property="og:description"], meta[name="twitter:description"]',
     )) tag.content = description;
