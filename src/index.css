@@ -39,6 +39,8 @@
   --bts-action-bg: #f3f2ee;
   --bts-action-hover: #ffffff;
   --bts-action-ink: #090a0c;
+  --bts-action-disabled-bg: #b8b7b2;
+  --bts-action-disabled-ink: #090a0c;
 
   --bts-signal: #2ec4d6;
   --bts-signal-bright: #67dceb;
@@ -114,6 +116,8 @@
   --bts-action-bg: #111317;
   --bts-action-hover: #242830;
   --bts-action-ink: #f7f7f5;
+  --bts-action-disabled-bg: #4a4f58;
+  --bts-action-disabled-ink: #f7f7f5;
 
   --bts-signal: #096574;
   --bts-signal-bright: #064c57;
@@ -273,14 +277,19 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .bts-btn:hover:not(:disabled) { background: var(--bts-bg-hover); border-color: var(--bts-border-strong); }
 .bts-btn:active:not(:disabled) { transform: translateY(1px); }
 .bts-btn:disabled { opacity: 0.45; cursor: not-allowed; }
-.bts-btn-primary { background: var(--bts-action-bg); border-color: var(--bts-action-bg); color: var(--bts-action-ink); font-weight: 600; }
-.bts-btn-primary:hover:not(:disabled) { background: var(--bts-action-hover); border-color: var(--bts-action-hover); color: var(--bts-action-ink); }
-.bts-btn-signal { background: var(--bts-signal-dim); border-color: var(--bts-signal-border); color: var(--bts-signal-bright); font-weight: 600; }
-.bts-btn-signal:hover:not(:disabled) { background: var(--bts-signal-mid); border-color: var(--bts-signal); color: var(--bts-ink-primary); }
-.bts-btn-secondary { background: var(--bts-bg-elevated); border: var(--bd); }
+/* Inverted primary CTA colors switch atomically without grey-on-grey cross-fade. */
+.bts-btn-primary, button.bts-btn.bts-btn-primary, a.bts-btn.bts-btn-primary, a.bts-btn-primary:visited { background-color: var(--bts-action-bg); background-image: none; border-color: var(--bts-action-bg); color: var(--bts-action-ink); font-weight: 600; transition-property: transform; }
+.bts-btn-primary:hover:not(:disabled), button.bts-btn.bts-btn-primary:hover:not(:disabled), a.bts-btn.bts-btn-primary:hover, .bts-btn-primary:focus-visible, a.bts-btn.bts-btn-primary:focus-visible, .bts-btn-primary:active:not(:disabled) { background-color: var(--bts-action-hover); border-color: var(--bts-action-hover); color: var(--bts-action-ink); }
+.bts-btn-primary:focus-visible, a.bts-btn.bts-btn-primary:focus-visible { outline: 2px solid var(--bts-signal); outline-offset: 2px; }
+.bts-btn-primary:disabled, button.bts-btn.bts-btn-primary:disabled { opacity: 1; background-color: var(--bts-action-disabled-bg); border-color: var(--bts-action-disabled-bg); color: var(--bts-action-disabled-ink); cursor: not-allowed; }
+.bts-btn-signal, a.bts-btn.bts-btn-signal, a.bts-btn-signal:visited { background-color: var(--bts-signal-dim); border-color: var(--bts-signal-border); color: var(--bts-signal-bright); font-weight: 600; }
+.bts-btn-signal:hover:not(:disabled), a.bts-btn.bts-btn-signal:hover, .bts-btn-signal:focus-visible { background-color: var(--bts-signal); border-color: var(--bts-signal); color: var(--bts-signal-ink); }
+.bts-btn-secondary, a.bts-btn.bts-btn-secondary, a.bts-btn-secondary:visited { background-color: var(--bts-bg-elevated); border: var(--bd); color: var(--bts-ink-primary); }
+.bts-btn-secondary:hover:not(:disabled), a.bts-btn.bts-btn-secondary:hover, .bts-btn-secondary:focus-visible { background-color: var(--bts-bg-hover); border-color: var(--bts-border-strong); color: var(--bts-ink-primary); }
 .bts-btn-ghost { background: transparent; border-color: transparent; color: var(--bts-ink-secondary); }
-.bts-btn-ghost:hover:not(:disabled) { background: var(--bts-bg-hover); border-color: var(--bts-border-subtle); color: var(--bts-ink-primary); }
+.bts-btn-ghost:hover:not(:disabled), .bts-btn-ghost:focus-visible { background: var(--bts-bg-hover); border-color: var(--bts-border-subtle); color: var(--bts-ink-primary); }
 .bts-btn-danger { background: color-mix(in srgb, var(--bts-status-err-dot) var(--pill-a), transparent); border-color: color-mix(in srgb, var(--bts-status-err-dot) var(--pill-b), transparent); color: var(--bts-status-err); }
+.bts-btn-danger:hover:not(:disabled), .bts-btn-danger:focus-visible { border-color: var(--bts-status-err-dot); color: var(--bts-status-err); }
 .bts-btn-sm { height: 28px; padding: 0 9px; font-size: 0.78rem; gap: 5px; }
 .bts-btn-lg { height: 40px; padding: 0 16px; font-size: 0.9rem; }
 .bts-btn-icon { width: 34px; height: 34px; padding: 0; }
@@ -411,8 +420,11 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .obs-dup-test-btn { display: flex; align-items: center; justify-content: space-between; gap: 8px; width: 100%; padding: 5px 9px; border: var(--bds); border-radius: 3px; background: transparent; color: var(--bts-ink-muted); font-size: 0.74rem; font-weight: 500; cursor: pointer; transition: background-color var(--bts-t), border-color var(--bts-t), color var(--bts-t); }
 .obs-dup-test-btn:hover, .obs-dup-test-btn.is-active { background: var(--bts-bg-hover); border-color: var(--bts-border-default); color: var(--bts-ink-primary); }
 
-.obs-rail-actions { display: flex; flex-direction: column; gap: 5px; }
+.obs-rail-actions { display: flex; flex-direction: column; gap: 6px; }
 .obs-rail-actions .bts-btn-lg { height: 36px; }
+.obs-rail-actions > .bts-btn.bts-btn-primary { background-color: var(--bts-action-bg); border-color: var(--bts-action-bg); color: var(--bts-action-ink); }
+.obs-rail-actions > .bts-btn.bts-btn-primary:hover:not(:disabled), .obs-rail-actions > .bts-btn.bts-btn-primary:focus-visible { background-color: var(--bts-action-hover); border-color: var(--bts-action-hover); color: var(--bts-action-ink); }
+.obs-rail-actions > .bts-btn.bts-btn-primary:disabled { opacity: 1; background-color: var(--bts-action-disabled-bg); border-color: var(--bts-action-disabled-bg); color: var(--bts-action-disabled-ink); }
 .obs-rail-foot { padding: 7px 16px; border-top: var(--bds); display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 0.75rem; color: var(--bts-ink-subtle); }
 
 .obs-stage { position: relative; display: flex; flex-direction: column; min-width: 0; min-height: 540px; background: var(--bts-bg-void); overflow: hidden; }
@@ -1321,7 +1333,9 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
   .obs-xray-pill, .obs-xray-deep-toggle, .obs-deep-toggle, .obs-canvas-lens-btn,
   .obs-demo-btn, .obs-demo-inline-btn, .obs-demo-retry-btn, .obs-dup-test-btn,
   .wb-playbook-chip, .wb-channel-tab, .cmp-tab, .roi-slider { min-height: 44px; height: auto; }
-  .obs-rail-actions .bts-btn-lg { min-height: 44px; height: auto; }
+  .obs-rail-actions .bts-btn-lg { min-height: 44px; height: auto; padding: 10px 16px; white-space: normal; line-height: 1.25; text-align: center; }
+  .obs-rail-actions .bts-btn-ghost { background-color: var(--bts-bg-elevated); border: var(--bd); color: var(--bts-ink-primary); }
+  .obs-rail-actions .bts-btn-ghost:disabled { opacity: 0.72; color: var(--bts-ink-muted); }
   .obs-domain-textarea { height: auto; }
   .bts-btn-icon, .bts-btn-icon.bts-btn-sm, .bts-input-clear, .obs-hud-zoom button,
   .wb-watchlist-star, .wb-watch-star { min-width: 44px; min-height: 44px; }
