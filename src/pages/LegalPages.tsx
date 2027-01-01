@@ -135,7 +135,7 @@ const LEGAL_DOCS: Record<LegalPageKind, LegalDocument> = {
       {
         heading: 'Undelivered or duplicate charges',
         paragraphs: [
-          'Once paid plans open, any duplicate charge, billing error, or paid CSV Pack or subscription that cannot be delivered or provisioned promptly qualifies for a full refund to the original payment method.',
+          'Any duplicate charge, billing error, or paid $29 CSV Pack that cannot be delivered or provisioned promptly qualifies for a full refund to the original payment method.',
         ],
       },
       {

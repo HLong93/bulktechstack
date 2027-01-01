@@ -74,10 +74,25 @@ export function formatWorkbenchPackHeadline(
 }
 
 /**
+ * Computes remaining free 10-domain runs from unscanned (deferred) unique domains.
+ */
+export function getRemainingFreeRuns(
+  deferredCount: number,
+  freeRows: number = FREE_ROWS
+): number {
+  if (deferredCount <= 0) return 0;
+  return Math.ceil(deferredCount / Math.max(1, freeRows));
+}
+
+/**
  * Formats the Workbench scale-strip lead copy accurately describing 1 upload
- * and 1 unified CSV export across both Free (25 free runs for 250 unique
- * domains) and CSV Pack (1 paid run for 250 unique domains), plus exact
- * remainder disclosure for >250 unique domains.
+ * and 1 unified CSV export.
+ * - When deferredCount > 0, calculates remaining free runs from deferredCount
+ *   (unscanned unique domains), never total uniqueCount.
+ * - Compares 1 paid run against the whole list (uniqueCount vs packRows),
+ *   explicitly disclosing any remainder when uniqueCount > packRows.
+ * - When deferredCount <= 0, uses the generic 250-domain comparison example
+ *   without claiming remaining unscanned work.
  */
 export function formatWorkbenchPackLead(
   uniqueCount: number,
@@ -85,11 +100,22 @@ export function formatWorkbenchPackLead(
   freeRows: number = FREE_ROWS,
   packRows: number = PACK_ROWS
 ): string {
-  if (deferredCount > 0 && uniqueCount > packRows) {
-    const remaining = uniqueCount - packRows;
-    return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. This list has ${uniqueCount} unique domains: 1 paid run covers ${packRows} unique domains, leaving ${remaining} remaining for a follow-up free or paid run.`;
+  const safeFreeRows = Math.max(1, freeRows);
+
+  if (deferredCount > 0) {
+    const remainingFreeRuns = getRemainingFreeRuns(deferredCount, safeFreeRows);
+    const freeRunLabel = `${remainingFreeRuns} free ${remainingFreeRuns === 1 ? 'run' : 'runs'}`;
+    const deferredLabel = `${deferredCount} unscanned unique ${deferredCount === 1 ? 'domain' : 'domains'}`;
+
+    if (uniqueCount > packRows) {
+      const remaining = uniqueCount - packRows;
+      return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. With ${deferredLabel} left, Free needs ${freeRunLabel} (${safeFreeRows}/run) to finish. This list has ${uniqueCount} unique domains: 1 paid run covers ${packRows} unique domains, leaving ${remaining} remaining for a follow-up free or paid run.`;
+    }
+
+    const uniqueLabel = `${uniqueCount} unique ${uniqueCount === 1 ? 'domain' : 'domains'}`;
+    return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. With ${deferredLabel} left, Free needs ${freeRunLabel} (${safeFreeRows}/run) to finish — or CSV Pack covers all ${uniqueLabel} in 1 paid run.`;
   }
 
-  const freeRunsForPack = Math.ceil(packRows / freeRows);
-  return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. For ${packRows} unique domains, Free takes ${freeRunsForPack} free runs (${freeRows}/run) — CSV Pack finishes all ${packRows} unique domains in 1 paid run.`;
+  const freeRunsForPack = Math.ceil(packRows / safeFreeRows);
+  return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. For ${packRows} unique domains, Free takes ${freeRunsForPack} free ${freeRunsForPack === 1 ? 'run' : 'runs'} (${safeFreeRows}/run) — CSV Pack finishes all ${packRows} unique domains in 1 paid run.`;
 }

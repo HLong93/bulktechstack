@@ -92,6 +92,7 @@ import {
   canShowPackUpgrade,
   formatWorkbenchPackHeadline,
   formatWorkbenchPackLead,
+  getRemainingFreeRuns,
 } from '../engine/packCopy';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
@@ -533,6 +534,7 @@ export function IntelligenceWorkbench({
     () => sheet.uniqueHosts.filter((h) => deferredSet.has(h)),
     [sheet.uniqueHosts, deferredSet]
   );
+  const remainingFreeRuns = getRemainingFreeRuns(deferredList.length, FREE_ROWS);
 
   // Scanned unique results (strictly excluding deferred & invalid hosts)
   const scannedResults = useMemo(() => {
@@ -1903,7 +1905,9 @@ export function IntelligenceWorkbench({
             <span>
               <strong>{deferredList.length}</strong> additional unique{' '}
               {deferredList.length === 1 ? 'host' : 'hosts'} deferred in this
-              batch (excluded from matched/maturity KPI denominators).
+              batch ({remainingFreeRuns} free{' '}
+              {remainingFreeRuns === 1 ? 'run' : 'runs'} left; excluded from
+              matched/maturity KPI denominators).
             </span>
           </div>
           <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
@@ -3081,7 +3085,11 @@ export function IntelligenceWorkbench({
                 </div>
                 <div className="wb-pack-tier-facts bts-mono bts-num">
                   <span>Up to {FREE_ROWS} unique domains / free run</span>
-                  <span>1 upload, 1 unified CSV export · 25 free runs for {PACK_ROWS} hosts</span>
+                  <span>
+                    {deferredList.length > 0
+                      ? `1 upload, 1 unified CSV export · ${remainingFreeRuns} free ${remainingFreeRuns === 1 ? 'run' : 'runs'} left (${deferredList.length} unscanned)`
+                      : `1 upload, 1 unified CSV export · ${Math.ceil(PACK_ROWS / FREE_ROWS)} free runs for ${PACK_ROWS} hosts`}
+                  </span>
                 </div>
               </div>
 
@@ -3092,7 +3100,13 @@ export function IntelligenceWorkbench({
                 </div>
                 <div className="wb-pack-tier-facts bts-mono bts-num">
                   <span>5 paid runs × {PACK_ROWS} unique domains (1,250 total)</span>
-                  <span>1 paid run for {PACK_ROWS} hosts · 1 upload, 1 unified export · ~$0.023/host</span>
+                  <span>
+                    {deferredList.length > 0 && sheet.uniqueHosts.length > PACK_ROWS
+                      ? `1 paid run covers ${PACK_ROWS} (${sheet.uniqueHosts.length - PACK_ROWS} remaining) · 1 upload, 1 unified export · ~$0.023/host`
+                      : deferredList.length > 0
+                        ? `1 paid run covers all ${sheet.uniqueHosts.length} ${sheet.uniqueHosts.length === 1 ? 'host' : 'hosts'} · 1 upload, 1 unified export · ~$0.023/host`
+                        : `1 paid run for ${PACK_ROWS} hosts · 1 upload, 1 unified export · ~$0.023/host`}
+                  </span>
                 </div>
               </div>
             </div>
