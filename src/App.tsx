@@ -101,6 +101,9 @@ import type {
 } from './engine/types';
 
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
+const CsvBatchPlannerPage = lazy(() =>
+  import('./components/CsvBatchPlannerPage').then((m) => ({ default: m.CsvBatchPlannerPage }))
+);
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
@@ -1949,6 +1952,12 @@ export default function App() {
         {route.path === '/vs-builtwith/' && (
           <Suspense fallback={<RouteFallback />}>
             <BuiltWithPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.path === '/csv-batch-capacity-planner/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <CsvBatchPlannerPage onNavigate={navigate} />
           </Suspense>
         )}
 

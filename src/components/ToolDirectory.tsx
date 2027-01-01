@@ -9,7 +9,10 @@ export function ToolDirectory({ path }: { path: string }) {
     </nav>
   );
   if (path === '/csv-tech-stack-checker/') return (
-    <p className="bts-container bts-section"><a href="/for-outbound-sdrs/">Segment prospect domains</a> by mail provider before outreach.</p>
+    <p className="bts-container bts-section">
+      <a href="/csv-batch-capacity-planner/">Plan CSV batches offline</a> before lookup, or{' '}
+      <a href="/for-outbound-sdrs/">segment prospect domains</a> by mail provider before outreach.
+    </p>
   );
   if (path !== '/') return null;
   return (
@@ -17,6 +20,7 @@ export function ToolDirectory({ path }: { path: string }) {
       <nav className="bts-footer-grid" aria-label="Tools and support">
         <div className="bts-footer-col">
           <h2>Explore DNS signals</h2>
+          <a href="/csv-batch-capacity-planner/">CSV Batch Capacity Planner</a>
           <a href="/dns-stack-decoder/">DNS Stack Decoder</a>
           <a href="/compare/">Compare tools</a>
         </div>

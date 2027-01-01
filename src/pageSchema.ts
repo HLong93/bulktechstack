@@ -1,8 +1,10 @@
 import { canonicalUrl, type CanonicalPath } from './pageMeta';
+import { PLANNER_FAQS, PLANNER_H1, PLANNER_LEAD } from './engine/batchCapacityPlanner';
 
 export const schemaSummaries = {
   '/csv-tech-stack-checker/': ['CSV Tech Stack Studio',
     'Choose the domain column in an authorized CSV. BulkTechStack checks each unique domain once and rejoins results to the original account rows. Start with up to 10 unique domains for free.'],
+  '/csv-batch-capacity-planner/': [PLANNER_H1, PLANNER_LEAD],
   '/compare/': ['DNS truth vs browser scrapers.',
     'Compare BulkTechStack, BuiltWith, Wappalyzer, TechnologyChecker.io and RunsOnWhat. Consider whether you need to check a known list, inspect website technologies or discover new accounts.'],
   '/builtwith-alternative/': ['The transparent BuiltWith alternative for RevOps.',
@@ -17,17 +19,50 @@ const marker = 'data-bts-page-schema';
 
 function serialize(path: Parameters<typeof canonicalUrl>[0], inLanguage: string, name: string, description: string) {
   const url = canonicalUrl(path);
-  const app = path === '/csv-tech-stack-checker/';
+  const isPlanner = path === '/csv-batch-capacity-planner/';
+  const app = path === '/csv-tech-stack-checker/' || isPlanner;
   const items: object[] = [
-    { '@type': app ? 'WebApplication' : 'WebPage', name, description, url, inLanguage },
+    isPlanner
+      ? {
+          '@type': 'WebApplication',
+          name,
+          description,
+          url,
+          inLanguage,
+          applicationCategory: 'BusinessApplication',
+          operatingSystem: 'Web',
+        }
+      : { '@type': app ? 'WebApplication' : 'WebPage', name, description, url, inLanguage },
   ];
   if (app) {
     items.push({
       '@type': 'BreadcrumbList',
-      itemListElement: [
-        { '@type': 'ListItem', position: 1, name: 'BulkTechStack', item: canonicalUrl('/') },
-        { '@type': 'ListItem', position: 2, name, item: url },
-      ],
+      itemListElement: isPlanner
+        ? [
+            { '@type': 'ListItem', position: 1, name: 'BulkTechStack', item: canonicalUrl('/') },
+            {
+              '@type': 'ListItem',
+              position: 2,
+              name: 'CSV Tech Stack Studio',
+              item: canonicalUrl('/csv-tech-stack-checker/'),
+            },
+            { '@type': 'ListItem', position: 3, name, item: url },
+          ]
+        : [
+            { '@type': 'ListItem', position: 1, name: 'BulkTechStack', item: canonicalUrl('/') },
+            { '@type': 'ListItem', position: 2, name, item: url },
+          ],
+    });
+  }
+  if (isPlanner) {
+    items.push({
+      '@type': 'FAQPage',
+      inLanguage,
+      mainEntity: PLANNER_FAQS.map(({ q, a }) => ({
+        '@type': 'Question',
+        name: q,
+        acceptedAnswer: { '@type': 'Answer', text: a },
+      })),
     });
   }
   return items.map(item => JSON.stringify({ '@context': 'https://schema.org', ...item }).replaceAll('<', '\\u003c'));

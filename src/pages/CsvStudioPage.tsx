@@ -327,7 +327,10 @@ export function CsvStudioPage({
             <span className="bts-num">{TOTAL_CHECK_COUNT}</span> live DNS checks once per unique
             host. Resolve up to <span className="bts-num">10</span> unique domains free per run, or
             unlock <span className="bts-num">5 × 250</span> unique hosts with the{' '}
-            <span className="bts-num">$29</span> once CSV Pack (1 upload, 1 unified export on both).
+            <span className="bts-num">$29</span> once CSV Pack (1 upload, 1 unified export on both).{' '}
+            <a href="/csv-batch-capacity-planner/" style={{ color: 'var(--bts-signal-bright)' }}>
+              Plan unique domains &amp; batches offline first
+            </a>.
           </p>
         </div>
 

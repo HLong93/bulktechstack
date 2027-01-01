@@ -41,6 +41,7 @@ export type RoutePath =
   | '/'
   | '/csv-tech-stack-checker'
   | '/csv-tech-stack-checker/'
+  | '/csv-batch-capacity-planner/'
   | '/compare/'
   | '/builtwith-alternative/'
   | '/vs-builtwith/'

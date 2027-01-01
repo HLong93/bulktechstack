@@ -6,6 +6,7 @@ export type CanonicalPath =
   | '/'
   | '/dns-stack-decoder/'
   | '/csv-tech-stack-checker/'
+  | '/csv-batch-capacity-planner/'
   | '/compare/'
   | '/builtwith-alternative/'
   | '/vs-builtwith/'
@@ -24,6 +25,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/': 'BulkTechStack — Live DNS Tech Stack Observatory',
   '/dns-stack-decoder/': 'DNS Stack Decoder: SPF, DMARC, MX & TXT | BulkTechStack',
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
+  '/csv-batch-capacity-planner/': 'CSV Batch Capacity Planner & Credit Calculator — BulkTechStack',
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
   '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
@@ -44,6 +46,8 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
   '/dns-stack-decoder/': 'Decode one domain’s SPF, DMARC, MX and TXT records for free. Trace mail routes and vendor signals to public DNS evidence, then copy Markdown or JSON.',
   '/csv-tech-stack-checker/':
     'Enrich CRM CSV exports locally in your browser via RFC 8484 DoH with lossless Account ID preservation and duplicate host deduplication.',
+  '/csv-batch-capacity-planner/':
+    'Offline CSV batch credit calculator: deduplicate domains, audit shared-domain rows, and plan Free (10/batch) vs $29 once CSV Pack (5×250) runs locally.',
   '/compare/':
     'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
   '/builtwith-alternative/':
