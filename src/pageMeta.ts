@@ -91,3 +91,19 @@ export function englishPage(path: string): CanonicalPath {
 export function canonicalUrl(path: CanonicalPath | typeof languages[number]['path'] | '/es/' | '/de/'): string {
   return 'https://bulktechstack.com' + path;
 }
+
+export function ogImageUrl(path: string): string {
+  if (path === '/pricing/') {
+    return 'https://bulktechstack.com/press/bulktechstack-pricing.png';
+  }
+  if (
+    path === '/dns-stack-decoder/' ||
+    path.startsWith('/dns/') ||
+    path.startsWith('/bulk-') ||
+    path === '/agency-tech-stack-audit/' ||
+    path === '/cli-and-extension/'
+  ) {
+    return 'https://bulktechstack.com/press/bulktechstack-decoder.png';
+  }
+  return 'https://bulktechstack.com/press/bulktechstack-home.png';
+}

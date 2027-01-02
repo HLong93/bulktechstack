@@ -50,6 +50,11 @@ function getPages(xml) {
   return pages;
 }
 
+const infoAndLegalPages = new Set([
+  '/about/', '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/', '/invoice/',
+]);
+const ogImages = new Set();
+
 function checkSchemas(document, path, h1) {
   const schemas = [];
   for (const node of document.querySelectorAll('script[type="application/ld+json" i]')) {
@@ -66,6 +71,18 @@ function checkSchemas(document, path, h1) {
         schemas.push(entity);
       }
     }
+  }
+  assert(schemas.length >= 1, `Missing JSON-LD schema on ${path}`);
+  if (infoAndLegalPages.has(path)) {
+    assert(schemas.some(s => s['@type'] === 'WebPage'), `Expected WebPage schema on ${path}`);
+    assert(!schemas.some(s => s['@type'] === 'SoftwareApplication' || s['@type'] === 'WebApplication'), `Unexpected app schema on ${path}`);
+  }
+  if (path === '/csv-tech-stack-checker/') {
+    const app = schemas.find(s => s['@type'] === 'WebApplication');
+    assert(app, 'Missing WebApplication schema on /csv-tech-stack-checker/');
+    const offers = Array.isArray(app.offers) ? app.offers : [app.offers];
+    const prices = new Set(offers.filter(o => o?.priceCurrency === 'USD').map(o => String(o.price)));
+    assert(prices.has('0') && prices.has('29'), 'CSV checker WebApplication offers must include 0 and 29 USD');
   }
   if (path !== guide) return;
   const one = type => {
@@ -110,6 +127,16 @@ function checkPage(html, path, pages) {
   const canonical = single('link[rel~="canonical" i]');
   assert(document.head.contains(canonical) && !document.querySelector('base'), 'Invalid canonical context');
   assert.equal(canonical.getAttribute('href'), origin + path);
+  for (const prop of ['og:title', 'og:description', 'og:type', 'og:url', 'og:image']) {
+    const tag = single(`head meta[property="${prop}" i]`);
+    const content = tag.content.trim();
+    assert(content.length > 0, `Empty ${prop}`);
+    if (prop === 'og:url') assert.equal(content, origin + path, `og:url mismatch on ${path}`);
+    if (prop === 'og:image') {
+      assert(content.startsWith(origin + '/'), `Expected same-origin og:image on ${path}: ${content}`);
+      ogImages.add(new URL(content).pathname);
+    }
+  }
   for (const meta of document.querySelectorAll('meta[name]')) {
     if (/^(robots|googlebot|bingbot)$/i.test(meta.name)) assert.doesNotMatch(meta.content, noIndex);
   }
@@ -185,6 +212,11 @@ async function run(port) {
   for (const path of pages) {
     try { graph.set(path, checkPage(await read(path, /^text\/html\b/i), path, pages)); }
     catch (error) { throw new Error(`${path}: ${error.message}`, { cause: error }); }
+  }
+  assert(ogImages.size > 0, 'Expected at least one og:image');
+  for (const imgPath of ogImages) {
+    const res = await get(imgPath, 200);
+    assert.match(res.headers.get('content-type') ?? '', /^image\/(png|jpeg|webp)\b/i, `Wrong og:image content-type: ${imgPath}`);
   }
   const reachable = new Set(['/']);
   for (let hop = 0; hop < 2; hop++) {

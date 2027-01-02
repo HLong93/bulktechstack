@@ -40,14 +40,23 @@ const guides = {
 
 export const guideLinks = Object.entries(providers).map(([key, name]) => `<a href="/dns/${key}/">${name}</a>`).join(' · ');
 
+const escapeAttr = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const ogImage = 'https://bulktechstack.com/press/bulktechstack-decoder.png';
+
 export function renderGuide(key: Provider, script: string) {
   const { example, summary, detail, caution, source } = guides[key];
   const type = example.startsWith('MX') ? 'MX record' : 'nameserver';
   const title = `${providers[key]} ${type} checker`;
+  const fullTitle = `${title} | BulkTechStack`;
+  const escapedTitle = escapeAttr(fullTitle);
+  const escapedSummary = escapeAttr(summary);
   const url = `https://bulktechstack.com/dns/${key}/`;
   const schema = { '@context': 'https://schema.org', '@type': 'WebPage', name: title, description: summary, url, inLanguage: 'en', citation: source };
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | BulkTechStack</title><meta name="description" content="${summary}"><link rel="canonical" href="${url}">
+<title>${fullTitle}</title><meta name="description" content="${escapedSummary}"><link rel="canonical" href="${url}">
+<meta property="og:title" content="${escapedTitle}"><meta property="og:description" content="${escapedSummary}"><meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:image" content="${ogImage}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapedTitle}"><meta name="twitter:description" content="${escapedSummary}"><meta name="twitter:image" content="${ogImage}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script><style>
 *{box-sizing:border-box}body{margin:auto;padding:24px;max-width:880px;background:#fafbfc;color:#171b21;font:1rem/1.6 'IBM Plex Sans',system-ui,sans-serif}p{max-width:68ch}a{color:#096574;display:inline-flex;align-items:center;min-height:44px}h1,h2{font-family:'IBM Plex Sans Condensed',system-ui,sans-serif;font-weight:600;line-height:1.15}h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:12px}h2{font-size:1.35rem}form,footer{border-block:1px solid #cbd2d7;padding-block:20px;margin-block:24px}pre,textarea,output{font:1rem/1.6 'IBM Plex Mono',monospace;white-space:pre-wrap;overflow-wrap:anywhere}textarea{display:block;width:100%;min-height:152px;padding:12px;margin:8px 0;border:1px solid #68747c}button,.cta{font:inherit;min-height:44px;padding:8px 14px;background:#171b21;color:white;border:0;cursor:pointer;margin:4px 0}button+button{background:#e6ebee;color:#171b21}output{display:block;color:#096574;margin-top:12px}:focus-visible{outline:3px solid #096574;outline-offset:3px}
 </style></head><body><nav><a href="/">BulkTechStack</a> / <a href="/dns-stack-decoder/">DNS Stack Decoder</a></nav><main>

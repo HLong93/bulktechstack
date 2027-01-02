@@ -1,7 +1,20 @@
 import { LockKeyhole, Printer } from 'lucide-react';
 
 export function InvoicePage() {
+  const schema = {
+    '@context': 'https://schema.org',
+    '@type': 'WebPage',
+    name: 'Reimbursement attachment',
+    description:
+      'Copy the details from your receipt. Print this summary or save it as a PDF and submit both documents to finance.',
+    url: 'https://bulktechstack.com/invoice/',
+    inLanguage: 'en',
+  };
   return <>
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(schema).replaceAll('<', '\\u003c') }}
+    />
     <section className="bts-page-head expense-intro">
       <div className="bts-container-wide resource-mast">
         <div>

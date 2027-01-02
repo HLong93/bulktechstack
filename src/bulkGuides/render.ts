@@ -109,10 +109,18 @@ const notes: Partial<Record<View, string>> = {
 <h3>3. Verify before import</h3><p>Match by account_id, not domain. In this example both IDs should survive. Compare row counts, map hints to new CRM fields and leave verified values untouched. Test one account before importing the rest.</p></section></div>`,
 };
 
+const escapeAttr = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
+  .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+const ogImage = 'https://bulktechstack.com/press/bulktechstack-decoder.png';
+
 export function renderBulk(view: View, script: string) {
   const { title, path } = bulkPages[view];
   const { description, action, headers, detail, next } = content[view];
   const origin = 'https://bulktechstack.com';
+  const url = origin + path;
+  const fullTitle = `${title} | BulkTechStack`;
+  const escapedTitle = escapeAttr(fullTitle);
+  const escapedDescription = escapeAttr(description);
   const crumbs = [['BulkTechStack', '/'], ['DNS Stack Decoder', '/dns-stack-decoder/'], [title, path]];
   const schema = { '@context': 'https://schema.org', '@type': 'BreadcrumbList', itemListElement: crumbs.map(([name, url], i) => ({ '@type': 'ListItem', position: i + 1, name, item: origin + url })) };
   const requests = view === 'spf' ? 'The check requests SPF TXT records for each host and its include and redirect targets.'
@@ -122,7 +130,9 @@ export function renderBulk(view: View, script: string) {
     : 'Each check requests MX, NS, CNAME, SPF and DMARC records.';
   const fixture = sampleRows(view).map(row => `<tr>${row.map(cell => `<td>${cell}</td>`).join('')}</tr>`).join('');
   return `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
-<title>${title} | BulkTechStack</title><meta name="description" content="${description}"><link rel="canonical" href="${origin + path}">
+<title>${fullTitle}</title><meta name="description" content="${escapedDescription}"><link rel="canonical" href="${url}">
+<meta property="og:title" content="${escapedTitle}"><meta property="og:description" content="${escapedDescription}"><meta property="og:type" content="website"><meta property="og:url" content="${url}"><meta property="og:image" content="${ogImage}">
+<meta name="twitter:card" content="summary_large_image"><meta name="twitter:title" content="${escapedTitle}"><meta name="twitter:description" content="${escapedDescription}"><meta name="twitter:image" content="${ogImage}">
 <script type="application/ld+json">${JSON.stringify(schema)}</script><style>
 *{box-sizing:border-box}body{margin:auto;max-width:1080px;padding:clamp(16px,4vw,40px);background:#fafbfc;color:#171b21;font:1rem/1.6 'IBM Plex Sans',system-ui,sans-serif;overflow-wrap:anywhere}
 p{max-width:68ch}a,output{color:#096574}a{display:inline-flex;align-items:center;min-height:44px}h1,h2{font:600 1.35rem/1.15 'IBM Plex Sans Condensed',system-ui,sans-serif}h1{font-size:clamp(2rem,5vw,3rem);margin-bottom:12px}

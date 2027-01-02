@@ -1,4 +1,4 @@
-import { canonicalUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
+import { canonicalUrl, ogImageUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { syncPageSchema } from './pageSchema';
 import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
 import { CsvStudioPage } from './pages/CsvStudioPage';
@@ -372,6 +372,7 @@ export default function App() {
   useEffect(() => {
     const title = PAGE_TITLES[route.path];
     const description = PAGE_DESCRIPTIONS[route.path];
+    const image = ogImageUrl(route.path);
     document.title = title;
     syncPageSchema(document, route.path);
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
@@ -380,6 +381,9 @@ export default function App() {
     for (const tag of document.querySelectorAll<HTMLMetaElement>(
       'meta[property="og:title"], meta[name="twitter:title"]',
     )) tag.content = title;
+    for (const tag of document.querySelectorAll<HTMLMetaElement>(
+      'meta[property="og:image"], meta[name="twitter:image"]',
+    )) tag.content = image;
     // SPA navigation must not advertise translations of English-only tools.
     const translations = document.head.querySelectorAll('link[rel="alternate"][hreflang]');
     if (!isHome) translations.forEach(tag => tag.remove());
@@ -393,9 +397,11 @@ export default function App() {
       }
     }
     const link = document.querySelector<HTMLLinkElement>('link[rel="canonical"]');
+    const ogUrl = document.querySelector<HTMLMetaElement>('meta[property="og:url"]');
     const noindex = document.querySelector('meta[data-route-404]');
     if (route.path === '/404') {
       link?.remove();
+      ogUrl?.remove();
       if (!noindex) {
         const robots = document.createElement('meta');
         robots.name = 'robots';
@@ -409,6 +415,10 @@ export default function App() {
       canonical.rel = 'canonical';
       canonical.href = canonicalUrl(route.path);
       if (!link) document.head.appendChild(canonical);
+      const nextOgUrl = ogUrl ?? document.createElement('meta');
+      nextOgUrl.setAttribute('property', 'og:url');
+      nextOgUrl.content = canonicalUrl(route.path);
+      if (!ogUrl) document.head.appendChild(nextOgUrl);
     }
   }, [route.path, isHome]);
 

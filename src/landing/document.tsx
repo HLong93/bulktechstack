@@ -1,5 +1,5 @@
 import { renderToStaticMarkup } from 'react-dom/server';
-import { aliases, canonicalUrl, isCanonicalPath, PAGE_DESCRIPTIONS, PAGE_TITLES, SCANNER_HEADLINE } from '../pageMeta';
+import { aliases, canonicalUrl, isCanonicalPath, ogImageUrl, PAGE_DESCRIPTIONS, PAGE_TITLES, SCANNER_HEADLINE } from '../pageMeta';
 import { copy } from './copy';
 import { pageSchema } from '../pageSchema';
 import { LanguageBar } from './LanguageBar';
@@ -46,10 +46,19 @@ export function renderDocument(shell: string, path: string): string {
   if (path !== '/') {
     html = html.replace(/\s*<script\b[^>]*data-home-schema\b[^>]*>[\s\S]*?<\/script>/i, '');
   }
-  for (const [name, value] of Object.entries({
+  const image = ogImageUrl(route);
+  const metaUpdates: Record<string, string> = {
     description, 'og:title': title, 'og:description': description,
+    'og:image': image,
     'twitter:title': title, 'twitter:description': description,
-  })) {
+    'twitter:image': image,
+  };
+  if (route === '/404') {
+    html = html.replace(/\s*<meta\s+property="og:url"[^>]*>/g, '');
+  } else {
+    metaUpdates['og:url'] = canonicalUrl(route);
+  }
+  for (const [name, value] of Object.entries(metaUpdates)) {
     const attr = name.startsWith('og:') ? 'property' : 'name';
     const key = attr + '="' + name + '"';
     const pattern = new RegExp('<meta\\s+' + key + '[^>]*>', 'g');

@@ -20,12 +20,6 @@ export const summaries: Record<SummaryPath, [string, string]> = {
   '/dns-stack-decoder/': ['DNS Stack Decoder',
     'Decode one domain’s SPF, DMARC, MX and TXT records for free. Trace mail routes and vendor signals to public DNS evidence directly in your browser.'],
   ...schemaSummaries,
-  '/pricing/': ['Free in your browser. Paid at territory scale.',
-    'Check up to 10 unique domains per batch for free. The $29 CSV Pack includes five batches of up to 250 unique domains each, with no monthly fee. Sign in with Google before payment.'],
-  '/about/': ['Methodology and DNS signal integrity',
-    'Learn how BulkTechStack queries public DNS over HTTPS and interprets MX, TXT, CNAME and other records. Review the underlying record before treating a vendor match as evidence.'],
-  '/contact/': ['Contact the BulkTechStack team',
-    'Ask about a DNS match, a CSV workflow or purchase recovery. Describe the issue without sending account secrets, customer rows or full exports. Contact hello@bulktechstack.com.'],
 };
 
 function content(path: Exclude<CanonicalPath, '/404'>) {

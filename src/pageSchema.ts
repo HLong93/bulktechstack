@@ -13,14 +13,37 @@ export const schemaSummaries = {
     'Compare website technology detection with DNS signals for mail, identity and security. A public record may suggest a provider even when the website does not load its scripts.'],
   '/vs-runsonwhat/': ['Beyond single-domain lookups: bulk CSVs, SPF audits, and ICP scoring.',
     'Compare RunsOnWhat and BulkTechStack for technology-based discovery and enrichment. Check whether you need to find companies by tool or review the domains in an existing account list.'],
+  '/pricing/': ['Free in your browser. Paid at territory scale.',
+    'Check up to 10 unique domains per batch for free. The $29 CSV Pack includes five batches of up to 250 unique domains each, with no monthly fee. Sign in with Google before payment.'],
+  '/about/': ['Methodology and DNS signal integrity',
+    'Learn how BulkTechStack queries public DNS over HTTPS and interprets MX, TXT, CNAME and other records. Review the underlying record before treating a vendor match as evidence.'],
+  '/contact/': ['Contact the BulkTechStack team',
+    'Ask about a DNS match, a CSV workflow or purchase recovery. Describe the issue without sending account secrets, customer rows or full exports. Contact hello@bulktechstack.com.'],
 } satisfies Partial<Record<CanonicalPath, [string, string]>>;
+
+const legalSchemaSummaries = {
+  '/privacy/': ['Privacy Policy',
+    'The Observatory and CSV Studio resolve public DNS records in your browser. Domain lists and uploaded CSV files are not sent to BulkTechStack. The optional single-domain widget works differently.'],
+  '/terms/': ['Terms of Service',
+    'Practical rules for using BulkTechStack’s DNS-over-HTTPS observatory, CSV studio, and exported intelligence plates.'],
+  '/refunds/': ['Refund Policy',
+    'Refunds for one-time CSV Pack purchases.'],
+  '/cookies/': ['Cookie Notice',
+    'How we use essential storage and optional Google Analytics and Microsoft Clarity cookies.'],
+} satisfies Partial<Record<CanonicalPath, [string, string]>>;
+
+const allRouteSchemas: Partial<Record<CanonicalPath, [string, string]>> = {
+  ...schemaSummaries,
+  ...legalSchemaSummaries,
+};
 
 const marker = 'data-bts-page-schema';
 
 function serialize(path: Parameters<typeof canonicalUrl>[0], inLanguage: string, name: string, description: string) {
   const url = canonicalUrl(path);
+  const isCsvTool = path === '/csv-tech-stack-checker/';
   const isPlanner = path === '/csv-batch-capacity-planner/';
-  const app = path === '/csv-tech-stack-checker/' || isPlanner;
+  const app = isCsvTool || isPlanner;
   const items: object[] = [
     isPlanner
       ? {
@@ -32,7 +55,33 @@ function serialize(path: Parameters<typeof canonicalUrl>[0], inLanguage: string,
           applicationCategory: 'BusinessApplication',
           operatingSystem: 'Web',
         }
-      : { '@type': app ? 'WebApplication' : 'WebPage', name, description, url, inLanguage },
+      : isCsvTool
+        ? {
+            '@type': 'WebApplication',
+            name,
+            description,
+            url,
+            inLanguage,
+            applicationCategory: 'BusinessApplication',
+            operatingSystem: 'Web',
+            offers: [
+              {
+                '@type': 'Offer',
+                name: 'Free browser batch (up to 10 unique domains)',
+                price: '0',
+                priceCurrency: 'USD',
+                url,
+              },
+              {
+                '@type': 'Offer',
+                name: 'CSV Pack (5 batches of up to 250 unique domains each, one-time)',
+                price: '29',
+                priceCurrency: 'USD',
+                url: canonicalUrl('/pricing/'),
+              },
+            ],
+          }
+        : { '@type': 'WebPage', name, description, url, inLanguage },
   ];
   if (app) {
     items.push({
@@ -77,9 +126,11 @@ export function pageSchema(...args: Parameters<typeof serialize>) {
 }
 
 function routeValues(path: string) {
-  if (!Object.hasOwn(schemaSummaries, path)) return [];
-  const key = path as keyof typeof schemaSummaries;
-  return serialize(key, 'en', ...schemaSummaries[key]);
+  if (!Object.hasOwn(allRouteSchemas, path)) return [];
+  const key = path as keyof typeof allRouteSchemas;
+  const entry = allRouteSchemas[key];
+  if (!entry) return [];
+  return serialize(key, 'en', ...entry);
 }
 
 export function routeSchema(path: string) {

@@ -43,14 +43,48 @@ def exercise(browser, origin, width, height, touch):
         assert raw['canonical'] == [url]
         data = raw['data']
         if path == ABOUT:
-            assert not data
+            assert data == [{'@context': 'https://schema.org', '@type': 'WebPage',
+                             'name': name, 'url': url, 'description': data[0]['description'], 'inLanguage': 'en'}]
+            assert data[0]['description'].strip()
         else:
             lang = path.strip('/') if path in ['/fr/', '/ja/', '/pt/'] else 'en'
-            assert data == [{'@context': 'https://schema.org', '@type': 'WebApplication' if path == CSV else 'WebPage',
-                             'name': name, 'url': url, 'description': data[0]['description'], 'inLanguage': lang}] + ([{
-                '@context': 'https://schema.org', '@type': 'BreadcrumbList', 'itemListElement': [
-                    {'@type': 'ListItem', 'position': 1, 'name': 'BulkTechStack', 'item': SITE + '/'},
-                    {'@type': 'ListItem', 'position': 2, 'name': name, 'item': url}]}] if path == CSV else [])
+            if path == CSV:
+                assert data == [{
+                    '@context': 'https://schema.org',
+                    '@type': 'WebApplication',
+                    'name': name,
+                    'url': url,
+                    'description': data[0]['description'],
+                    'inLanguage': lang,
+                    'applicationCategory': 'BusinessApplication',
+                    'operatingSystem': 'Web',
+                    'offers': [
+                        {
+                            '@type': 'Offer',
+                            'name': 'Free browser batch (up to 10 unique domains)',
+                            'price': '0',
+                            'priceCurrency': 'USD',
+                            'url': url,
+                        },
+                        {
+                            '@type': 'Offer',
+                            'name': 'CSV Pack (5 batches of up to 250 unique domains each, one-time)',
+                            'price': '29',
+                            'priceCurrency': 'USD',
+                            'url': SITE + '/pricing/',
+                        },
+                    ],
+                }, {
+                    '@context': 'https://schema.org',
+                    '@type': 'BreadcrumbList',
+                    'itemListElement': [
+                        {'@type': 'ListItem', 'position': 1, 'name': 'BulkTechStack', 'item': SITE + '/'},
+                        {'@type': 'ListItem', 'position': 2, 'name': name, 'item': url},
+                    ],
+                }]
+            else:
+                assert data == [{'@context': 'https://schema.org', '@type': 'WebPage',
+                                 'name': name, 'url': url, 'description': data[0]['description'], 'inLanguage': lang}]
             assert data[0]['description'].strip()
         expected[path] = raw
         page.goto(origin + path, wait_until='networkidle')
