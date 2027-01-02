@@ -2158,6 +2158,17 @@ describe('HLO-787 duplicate CSV header protection', () => {
     expect(textSheet.error).toContain('columns 1 and 3');
   });
 
+  it('rejects UTF-8 BOM-prefixed duplicate headers identically across text and file parsing', async () => {
+    const csv = '\uFEFFAccount ID,Domain,Account ID\nA01,example.com,P99\n';
+    const textSheet = parseCsvText(csv, 'dup-bom.csv');
+    const fileSheet = await parseUploadedFile(new File([csv], 'dup-bom.csv', { type: 'text/csv' }));
+
+    expect(textSheet.error).toBeTruthy();
+    expect(fileSheet.error).toBe(textSheet.error);
+    expect(textSheet.error).toContain('"Account ID"');
+    expect(textSheet.error).toContain('columns 1 and 3');
+  });
+
   it('rejects duplicate Domain headers and multiple conflicting header groups', async () => {
     const dupDomain = 'Account ID,Domain,Domain\nA01,example.com,other.com\n';
     const dupDomainSheet = parseCsvText(dupDomain, 'dup-domain.csv');

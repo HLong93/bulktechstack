@@ -3,6 +3,8 @@ import { act, createElement } from 'react';
 import { createRoot, type Root } from 'react-dom/client';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { InputDock } from '../src/components/InputDock';
+import { CsvBatchPlannerPage } from '../src/components/CsvBatchPlannerPage';
+import { analyzeCsvForCapacity } from '../src/engine/batchCapacityPlanner';
 import { parseCsvText, parseUploadedFile } from '../src/engine/csvParser';
 import type { ParsedSheet } from '../src/engine/types';
 import { useCallback, useState } from 'react';
@@ -115,5 +117,47 @@ describe('HLO-787 UI upload non-overwrite regression', () => {
     );
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).toContain('fixed.csv · 2 rows');
+  });
+});
+
+describe('HLO-787 CsvBatchPlannerPage duplicate-header protection', () => {
+  let container: HTMLDivElement;
+  let root: Root;
+
+  beforeEach(() => {
+    container = document.createElement('div');
+    document.body.appendChild(container);
+    root = createRoot(container);
+  });
+
+  afterEach(() => {
+    act(() => root.unmount());
+    container.remove();
+  });
+
+  it('reports duplicate headers in analyzeCsvForCapacity', () => {
+    const analysis = analyzeCsvForCapacity('Account ID,Domain,Account ID\nA01,example.com,P99\n', {
+      sourceName: 'dup.csv',
+    });
+    expect(analysis.sheet.error).toBeTruthy();
+    expect(analysis.sheet.error).toContain('"Account ID"');
+    expect(analysis.sheet.error).toContain('columns 1 and 3');
+  });
+
+  it('preserves active planner CSV state when duplicate-header file is uploaded', async () => {
+    await act(async () => {
+      root.render(createElement(CsvBatchPlannerPage));
+    });
+
+    await uploadFile(container, 'valid-plan.csv', 'Account ID,Domain,Parent ID\nA01,example.com,P99\n');
+    expect(container.textContent).toContain('valid-plan.csv');
+    expect(container.querySelector('[role="alert"]')).toBeNull();
+
+    await uploadFile(container, 'dup-plan.csv', 'Account ID,Domain,Account ID\nA01,example.com,P99\n');
+    const alert = container.querySelector('[role="alert"]');
+    expect(alert?.textContent).toContain('"Account ID"');
+    expect(alert?.textContent).toContain('columns 1 and 3');
+    expect(container.textContent).toContain('valid-plan.csv');
+    expect(container.textContent).not.toContain('dup-plan.csv');
   });
 });

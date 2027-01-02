@@ -21,10 +21,7 @@ import { LanguageMenu, LocaleHint } from './i18n/Language';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
 import { PacketWaterfall } from './components/PacketWaterfall';
-import {
-  IntelligenceWorkbench,
-  type ActiveSnapshotDiffState,
-} from './components/IntelligenceWorkbench';
+import type { ActiveSnapshotDiffState } from './components/IntelligenceWorkbench';
 import { ToolDirectory } from './components/ToolDirectory';
 import { Footer } from './components/Footer';
 import { EmailReportCard } from './components/EmailReportCard';
@@ -98,6 +95,11 @@ import type {
   WatchlistState,
 } from './engine/types';
 
+const IntelligenceWorkbench = lazy(() =>
+  import('./components/IntelligenceWorkbench').then((m) => ({
+    default: m.IntelligenceWorkbench,
+  }))
+);
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
 const CsvStudioPage = lazy(() =>
   import('./pages/CsvStudioPage').then((m) => ({ default: m.CsvStudioPage }))
@@ -1824,6 +1826,7 @@ export default function App() {
 
             {/* Act II — Continuous RevOps Workbench & Docked Forensic Inspector */}
             <section id="workbench" aria-label="RevOps Intelligence Workbench">
+              <Suspense fallback={<div className="wb-root" style={{ minHeight: '640px' }} aria-busy="true" />}>
               <IntelligenceWorkbench
                 key={sampleVersion}
                 isSample={isSample}
@@ -1867,6 +1870,7 @@ export default function App() {
                 shareUrlCopied={shareUrlCopied}
                 deepSubdomains={deepSubdomains}
               />
+              </Suspense>
             </section>
 
             {/* First-party CSV Summary Email Capture */}

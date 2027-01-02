@@ -297,8 +297,8 @@ aside.analytics-choice.is-prompt {
 }
 aside.analytics-choice.is-prompt p {
   margin: 0;
-  font-size: 0.78rem;
-  line-height: 1.4;
+  font-size: 0.75rem;
+  line-height: 1.35;
   color: var(--bts-ink-primary, #f3f2ee);
 }
 aside.analytics-choice.is-prompt details {
@@ -318,8 +318,13 @@ aside.analytics-choice.is-prompt details p {
   line-height: 1.45;
   color: var(--bts-ink-secondary, #c9c8c2);
 }
-aside.analytics-choice.is-prompt > button {
-  align-self: flex-start;
+aside.analytics-choice.is-prompt .analytics-choice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+aside.analytics-choice.is-prompt .analytics-choice-actions > button {
   min-height: 44px;
 }
 @media print {

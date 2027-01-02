@@ -182,7 +182,10 @@ function routeMetadata(): Plugin {
           .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
         const findChunk = (suffix: string) =>
           Object.values(bundle).find(
-            (item) => item.type === 'chunk' && item.facadeModuleId?.replaceAll('\\', '/').endsWith(suffix)
+            (item) =>
+              item.type === 'chunk' &&
+              (item.facadeModuleId?.replaceAll('\\', '/').endsWith(suffix) ||
+                item.moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith(suffix)))
           );
         const buildPreloads = (chunks: Array<ReturnType<typeof findChunk>>) => {
           const seen = new Set<string>();

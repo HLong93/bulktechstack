@@ -71,7 +71,7 @@
     },
   }[document.documentElement.lang] ?? {
     label: 'Optional analytics', settings: 'Analytics settings', allow: 'Allow', decline: 'Decline', details: 'Details',
-    short: 'Optional analytics cookies (GA4 & Clarity).',
+    short: 'Optional analytics: daily usage & checkout counts, Plausible, GA4 & Clarity cookies.',
     prompt: 'Allow daily counts of sample use, pricing and checkout steps, Plausible for traffic, Google Analytics for visits and tool use, and Microsoft Clarity for masked heatmaps and replay? Google and Microsoft use analytics cookies. You can change this here anytime.',
   };
   const panel = document.createElement('aside');
@@ -81,13 +81,13 @@
   const baseStyle = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.5 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
   const promptStyle = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:60;width:min(440px,calc(100vw - 24px));margin:0 auto;padding:10px 12px;box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.45 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
   panel.style.cssText = baseStyle;
-  function button(label, action) {
+  function button(label, action, container = panel) {
     const el = document.createElement('button');
     el.type = 'button';
     el.style.cssText = 'font:inherit;font-weight:600;color:var(--bts-ink-primary,#f3f2ee);background:var(--bts-bg-base,#0f1115);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:3px;min-height:44px;padding:6px 12px;cursor:pointer';
     el.textContent = label;
     el.onclick = action;
-    panel.append(el);
+    container.append(el);
   }
   function clearAnalyticsCookies() {
     try {
@@ -153,10 +153,10 @@
     panel.className = 'analytics-choice is-prompt';
     panel.style.cssText = promptStyle;
     const p = document.createElement('p');
-    p.style.cssText = 'margin:0 0 6px;color:inherit;font:inherit';
+    p.style.cssText = 'margin:0 0 4px;color:inherit;font-size:12px;line-height:1.35';
     p.textContent = copy.short;
     const details = document.createElement('details');
-    details.style.cssText = 'margin:0 0 8px;font-size:12px;color:var(--bts-ink-secondary,#c9c8c2)';
+    details.style.cssText = 'margin:0 0 6px;font-size:12px;color:var(--bts-ink-secondary,#c9c8c2)';
     const summary = document.createElement('summary');
     summary.style.cssText = 'cursor:pointer;color:var(--bts-signal-bright,#67dceb);text-decoration:underline;width:fit-content';
     summary.textContent = copy.details;
@@ -164,10 +164,12 @@
     full.style.cssText = 'margin:6px 0 0;color:inherit;font:inherit';
     full.textContent = copy.prompt;
     details.append(summary, full);
-    panel.replaceChildren(p, details);
-    button(copy.allow, () => choose(true));
-    button(copy.decline, () => choose(false));
-    panel.lastElementChild.style.marginLeft = '8px';
+    const actions = document.createElement('div');
+    actions.className = 'analytics-choice-actions';
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+    button(copy.allow, () => choose(true), actions);
+    button(copy.decline, () => choose(false), actions);
+    panel.replaceChildren(p, details, actions);
   }
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
