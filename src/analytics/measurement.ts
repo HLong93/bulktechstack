@@ -55,25 +55,34 @@ function isProduction(): boolean {
     window.location.hostname === analyticsTags.plausible.domain;
 }
 
-export function eligibleForFunnel(): boolean {
-  return eligible() && isProduction() && !isProbe();
-}
-
-function eligible(): boolean {
-  if (typeof window === 'undefined' || typeof document === 'undefined') return false;
+function hasPrivacyBlock(): boolean {
+  if (typeof window === 'undefined' || typeof document === 'undefined') return true;
   const nav = navigator as Navigator & { globalPrivacyControl?: boolean; msDoNotTrack?: string };
   const legacy = (window as Window & { doNotTrack?: string }).doNotTrack;
   const win = runtime();
-  if (!allowed || win.__shipsiteAnalyticsConsent === false || win.__SHIPSITE_ANALYTICS_CONSENT__ === false ||
-      win.__btsAnalyticsChoice === false || nav.globalPrivacyControl ||
-      [nav.doNotTrack, nav.msDoNotTrack, legacy].some((v) => /^(1|yes)$/i.test(String(v)))) return false;
+  return !allowed || win.__shipsiteAnalyticsConsent === false || win.__SHIPSITE_ANALYTICS_CONSENT__ === false ||
+    win.__btsAnalyticsChoice === false || Boolean(nav.globalPrivacyControl) ||
+    [nav.doNotTrack, nav.msDoNotTrack, legacy].some((v) => /^(1|yes)$/i.test(String(v)));
+}
+
+function eligibleForSiteEvents(): boolean {
+  if (hasPrivacyBlock()) return false;
   if (isProduction()) {
-    try { return localStorage.getItem('analytics-choice-v3') === 'yes'; } catch { return false; }
+    try { return localStorage.getItem('analytics-choice-v3') !== 'no'; } catch { return true; }
   }
   // Only an explicitly provisioned, exact HTTPS preview origin is eligible.
   const preview = import.meta.env.VITE_SHIPSITE_PREVIEW_ORIGIN;
   return typeof preview === 'string' && preview.startsWith('https://') &&
     window.location.origin === preview && isProbe();
+}
+
+function eligibleForOptInAnalytics(): boolean {
+  if (!eligibleForSiteEvents() || !isProduction()) return false;
+  try { return localStorage.getItem('analytics-choice-v3') === 'yes'; } catch { return false; }
+}
+
+export function eligibleForFunnel(): boolean {
+  return eligibleForOptInAnalytics() && isProduction() && !isProbe();
 }
 
 function versionId(): string | undefined {
@@ -93,7 +102,7 @@ function publicLocation(): boolean {
 }
 
 function loadPlausible(): void {
-  if (!eligible() || !isProduction() || !publicLocation() || isProbe()) return;
+  if (!eligibleForOptInAnalytics() || !isProduction() || !publicLocation() || isProbe()) return;
   const { src, domain } = analyticsTags.plausible;
   if (document.querySelector(`script[src="${src}"]`) ||
       document.querySelector(`script[data-domain="${domain}"][src*="plausible"]`)) return;
@@ -138,7 +147,7 @@ function entranceProps(): Props {
 }
 
 function sendToVendors(name: EventName, path: string, props: Props): void {
-  if (!isProduction() || isProbe() || !publicLocation()) return;
+  if (!eligibleForOptInAnalytics() || !isProduction() || isProbe() || !publicLocation()) return;
   const w = runtime();
   const url = PRODUCTION_ORIGIN + path;
   // The standard Plausible script owns its automatic pageviews. Do not add a second one.
@@ -155,7 +164,7 @@ function sendToVendors(name: EventName, path: string, props: Props): void {
 // Private dispatch boundary: callers cannot supply user text, identifiers or raw paths.
 function track(name: EventName, props: Props = {}, path = currentPath, leaving = false): void {
   try {
-    if (!path || !PAGES.has(path) || !eligible()) return;
+    if (!path || !PAGES.has(path) || !eligibleForSiteEvents()) return;
     const firstParty = { ...props };
     if (isProbe()) firstParty.probe = 1;
     const version = versionId();
@@ -212,8 +221,14 @@ export function installMeasurement(): void {
   // The site choice must not override a separate platform opt-out, or flush
   // pending actions from before consent. Only the current page may be counted.
   const choiceChanged = () => {
-    if (!eligible()) discardActivity();
-    else if (currentPath) pageView(currentPath);
+    if (!eligibleForSiteEvents()) {
+      discardActivity();
+      return;
+    }
+    if (eligibleForOptInAnalytics() && currentPath) {
+      try { loadPlausible(); } catch { /* independent of first-party reporting */ }
+      if (lastView !== currentPath) pageView(currentPath);
+    }
   };
   window.addEventListener('bts:analytics-choice', choiceChanged);
   window.addEventListener('storage', (event) => {
@@ -233,7 +248,7 @@ export function pageView(path: string): void {
     lastView = null;
   }
   currentPath = path;
-  if (!eligible() || lastView === path) return;
+  if (!eligibleForSiteEvents() || lastView === path) return;
   lastView = path;
   try { loadPlausible(); } catch { /* independent of first-party reporting */ }
   track('page_view', firstNavigation ? entranceProps() : {}, path);
@@ -250,7 +265,7 @@ export function jobNext(next: JobNext): void {
 export function beginScan(signal: AbortSignal, next: 'retry' | 'adjust' | 'another' = 'another') {
   jobNext(next);
   const path = currentPath;
-  const measured = Boolean(path && eligible());
+  const measured = Boolean(path && eligibleForSiteEvents());
   const epoch = consentEpoch;
   const started = Date.now();
   let finished = false;
@@ -263,7 +278,7 @@ export function beginScan(signal: AbortSignal, next: 'retry' | 'adjust' | 'anoth
     if (finished) return;
     finished = true;
     signal.removeEventListener('abort', stop);
-    if (!measured || epoch !== consentEpoch || !path || !eligible()) return;
+    if (!measured || epoch !== consentEpoch || !path || !eligibleForSiteEvents()) return;
     if (outcome === 'ok') track('task_complete', {}, path);
     if (outcome === 'error') track('task_error', { reason }, path);
     pendingJob = {

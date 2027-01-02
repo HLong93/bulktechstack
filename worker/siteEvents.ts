@@ -187,7 +187,7 @@ export async function handleSiteEvent(request: Request, env: EventEnv): Promise<
   // This site has no session-consent implementation. Only anonymous aggregate mode is active.
   // Fail closed if configured for another mode rather than accepting a visitor's consent claim.
   if ((env.SHIPSITE_ANALYTICS_MODE ?? 'aggregate') !== 'aggregate' ||
-      headers.get('dnt') === '1' || headers.get('sec-gpc') === '1' ||
+      ['dnt', 'sec-gpc'].some((key) => /^(1|yes)$/i.test(headers.get(key) ?? '')) ||
       privacyDisabled({ consent: headers.get('x-shipsite-analytics-consent') }) ||
       privacyDisabled({ consent: headers.get('x-shipsite-consent') })) {
     return response(403);

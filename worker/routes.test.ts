@@ -319,10 +319,14 @@ describe('cache isolation', () => {
     const checkout = await send('/api/pay/checkout', {
       method: 'POST', headers: { Origin: origin, 'Content-Type': 'application/json' }, body: '{}',
     });
-    expect(checkout.status).toBe(401);
+    expect(checkout.status).toBe(503);
+    const recoveryGet = await send('/api/pay/recovery');
+    expect(recoveryGet.status).toBe(405);
+    const claimGet = await send('/api/pay/claim');
+    expect(claimGet.status).toBe(405);
     const webhook = await send('/api/pay/webhook');
     expect(webhook.status).toBe(405);
-    for (const res of [plan, checkout, webhook]) expectPrivate(res);
+    for (const res of [plan, checkout, recoveryGet, claimGet, webhook]) expectPrivate(res);
     expect(fetch).not.toHaveBeenCalled();
   });
 });

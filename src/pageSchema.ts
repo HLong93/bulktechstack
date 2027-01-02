@@ -12,7 +12,7 @@ export const schemaSummaries = {
   '/vs-runsonwhat/': ['Beyond single-domain lookups: bulk CSVs, SPF audits, and ICP scoring.',
     'Compare RunsOnWhat and BulkTechStack for technology-based discovery and enrichment. Check whether you need to find companies by tool or review the domains in an existing account list.'],
   '/pricing/': ['Free in your browser. Paid at territory scale.',
-    'Check up to 10 unique domains per batch for free. The $29 CSV Pack includes five batches of up to 250 unique domains each, with no monthly fee. Sign in with Google before payment.'],
+    'Check up to 10 unique domains per batch for free. The $29 CSV Pack includes five batches of up to 250 unique domains each, with no monthly fee and no account required before payment.'],
   '/about/': ['Methodology and DNS signal integrity',
     'Learn how BulkTechStack queries public DNS over HTTPS and interprets MX, TXT, CNAME and other records. Review the underlying record before treating a vendor match as evidence.'],
   '/contact/': ['Contact the BulkTechStack team',

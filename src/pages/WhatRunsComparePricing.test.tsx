@@ -10,6 +10,7 @@ const billingMock = vi.fn<() => BillingState>();
 vi.mock('../billing', () => ({
   useBilling: () => billingMock(),
   checkout: vi.fn(),
+  claimRecovery: vi.fn(async () => ({ ok: false })),
 }));
 
 import { CompareArenaPage } from './CompareArenaPage';

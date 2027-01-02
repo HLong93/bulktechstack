@@ -1,7 +1,7 @@
 import { canonicalUrl, ogImageUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { syncPageSchema } from './pageSchema';
 import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
-import {readPlan, refreshBilling, useBilling} from './billing';
+import {claimRecovery, readPlan, refreshBilling, requestRecoveryEmail, useBilling} from './billing';
 import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
   lazy,
@@ -258,6 +258,50 @@ export default function App() {
   const payingCredit = useRef(false);
   const [debit, setDebit] = useState<string | null>(null);
   const [creditNote, setCreditNote] = useState('');
+  const [claimNote, setClaimNote] = useState('');
+  const [backupOpen, setBackupOpen] = useState(false);
+  const [backupEmail, setBackupEmail] = useState('');
+  const [backupBusy, setBackupBusy] = useState(false);
+  const [backupResult, setBackupResult] = useState<{code?: string; message: string} | null>(null);
+  useEffect(() => {
+    const consumeClaimHash = () => {
+      const match = window.location.hash.match(/^#claim=([a-f0-9]{64})$/i);
+      if (!match) return;
+      const token = match[1].toLowerCase();
+      window.history.replaceState(window.history.state, '', window.location.pathname + window.location.search);
+      setClaimNote('Restoring CSV Pack credits…');
+      void claimRecovery({ token }).then((res) => {
+        if (res.ok) {
+          setClaimNote(`Restored ${res.credits ?? 0} CSV batch credit${res.credits === 1 ? '' : 's'} to this browser.`);
+        } else {
+          setClaimNote('Recovery link is invalid, expired, or has no remaining credits.');
+        }
+      });
+    };
+    consumeClaimHash();
+    window.addEventListener('hashchange', consumeClaimHash);
+    return () => window.removeEventListener('hashchange', consumeClaimHash);
+  }, []);
+  const handleSendBackup = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const email = backupEmail.trim();
+    if (!email || backupBusy) return;
+    setBackupBusy(true);
+    setBackupResult(null);
+    const res = await requestRecoveryEmail(email);
+    setBackupBusy(false);
+    if (!res.ok) {
+      setBackupResult({ message: res.error === 'invalid_email' ? 'Enter a valid email address.' : 'Could not create backup link. Try again.' });
+      return;
+    }
+    setBackupEmail('');
+    setBackupResult({
+      code: res.code,
+      message: res.emailed
+        ? 'Recovery link sent to your email. Save this backup code too:'
+        : 'Backup code created (save it now — email delivery is currently unavailable):',
+    });
+  };
   const settle = useCallback(async (action: string) => {
     if (payingCredit.current) return;
     payingCredit.current = true;
@@ -1940,7 +1984,7 @@ export default function App() {
 
       <main id="main-content" className="bts-main">
         {(route.path === '/' || route.path === '/csv-tech-stack-checker/' || route.path === '/pricing/') &&
-          (billing.grants.includes('csv') || billing.returning || debit || billing.receiptStatus === 'unknown' ||
+          (billing.grants.includes('csv') || billing.returning || debit || claimNote || billing.receiptStatus === 'unknown' ||
             billing.receiptStatus === 'refunded' || billing.phase === 'failed') && (
           <aside className="bts-pack-balance bts-container-wide" role="status" aria-label="CSV Pack balance">
             <div>
@@ -1948,18 +1992,47 @@ export default function App() {
                 : billing.receiptStatus === 'unknown' ? 'Use the original browser to confirm this purchase.'
                 : billing.receiptStatus === 'refunded' ? 'This CSV Pack was refunded.'
                 : billing.phase === 'failed' ? 'Unable to refresh your CSV Pack balance.'
-                : 'CSV Pack · ' + billing.credits + ' batch credit' + (billing.credits === 1 ? '' : 's') + ' remaining'}</strong>
+                : billing.grants.includes('csv') ? 'CSV Pack · ' + billing.credits + ' batch credit' + (billing.credits === 1 ? '' : 's') + ' remaining'
+                : 'CSV Pack recovery'}</strong>
               {billing.grants.includes('csv') && <p>
                 {billing.credits > 0 ? 'Up to 250 unique domains per paid batch. The first 10 are free. You choose before each paid run.'
                   : 'Your free 10-domain batches are still available.'}
               </p>}
               {creditNote && <p>{creditNote}</p>}
+              {claimNote && <p>{claimNote}</p>}
+              {backupResult && (
+                <p>
+                  {backupResult.message}{' '}
+                  {backupResult.code && <code className="bts-mono">{backupResult.code}</code>}
+                </p>
+              )}
+              {backupOpen && billing.grants.includes('csv') && !billing.account && billing.credits > 0 && (
+                <form onSubmit={handleSendBackup} style={{ display: 'flex', flexWrap: 'wrap', gap: '8px', marginTop: '8px', alignItems: 'center' }}>
+                  <input
+                    type="email"
+                    className="bts-input"
+                    value={backupEmail}
+                    onChange={(e) => setBackupEmail(e.target.value)}
+                    placeholder="you@company.com"
+                    aria-label="Backup email for recovery link"
+                    style={{ width: '220px', maxWidth: '100%' }}
+                  />
+                  <button type="submit" className="bts-btn bts-btn-primary bts-btn-sm" disabled={backupBusy || !backupEmail.trim()}>
+                    {backupBusy ? 'Sending…' : 'Send link'}
+                  </button>
+                </form>
+              )}
             </div>
             {debit && <button type="button" className="bts-btn bts-btn-secondary" onClick={() => void settle(debit)}>Retry confirmation</button>}
             {(billing.returning || billing.phase === 'failed' || billing.receiptStatus === 'unknown') && <>
               <button type="button" className="bts-btn bts-btn-secondary" onClick={refreshBilling}>Check again</button>
               <a href="mailto:hello@bulktechstack.com">Receipt help</a>
             </>}
+            {billing.grants.includes('csv') && !billing.account && billing.credits > 0 && (
+              <button type="button" className="bts-btn bts-btn-secondary" onClick={() => setBackupOpen((v) => !v)}>
+                {backupOpen ? 'Hide backup' : 'Save backup recovery link'}
+              </button>
+            )}
             {billing.grants.includes('csv') && route.path !== '/csv-tech-stack-checker/' && (
               <button type="button" className="bts-btn bts-btn-secondary" onClick={() => navigate('/csv-tech-stack-checker/')}>Open CSV Studio</button>)}
             {billing.grants.includes('csv') && !billing.credits && route.path !== '/pricing/' &&

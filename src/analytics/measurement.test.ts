@@ -83,7 +83,7 @@ describe('anonymous site measurement', () => {
   });
 
   it.each([
-    { dnt: '1' }, { gpc: true }, { consent: false }, { choice: null }, { choice: 'no' as const },
+    { dnt: '1' }, { gpc: true }, { consent: false }, { choice: 'no' as const },
     { origin: 'https://www.bulktechstack.com' },
     { origin: 'https://bulktechstack.com.example.org', webdriver: true },
     { origin: 'http://bulktechstack.com' },
@@ -96,23 +96,51 @@ describe('anonymous site measurement', () => {
     expect(scripts).toEqual([]);
   });
 
-  it('counts only the current page on opt-in and drops pending activity on withdrawal', async () => {
+  it('records cookie-free aggregate site events by default without loading opt-in vendors or funnel', async () => {
+    const { helper, requests, scripts, win } = await setup({
+      choice: null,
+      search: '?utm_source=bluesky&utm_medium=social&utm_campaign=launch',
+    });
+    expect(helper.eligibleForFunnel()).toBe(false);
+    helper.pageView('/');
+    helper.beginScan(new AbortController().signal)('ok');
+    helper.recordExport();
+    expect(requests.map((r) => r.name)).toEqual([
+      'page_view', 'task_start', 'task_complete', 'tool_job', 'export',
+    ]);
+    expect(requests[0].props).toMatchObject({
+      entrance: true, utm_source: 'bluesky', utm_medium: 'social', utm_campaign: 'launch',
+    });
+    for (const r of requests) {
+      expect(r.sid).toBe('');
+      expect(r.props.probe).toBeUndefined();
+    }
+    expect(scripts).toEqual([]);
+    expect(win.plausible).not.toHaveBeenCalled();
+    expect(win.gtag).not.toHaveBeenCalled();
+    expect(win.clarity).not.toHaveBeenCalled();
+  });
+
+  it('loads Plausible on opt-in without duplicating page_view and drops pending activity on withdrawal', async () => {
     const options = { choice: null as 'yes' | 'no' | null };
     const { helper, win, requests, scripts } = await setup(options);
     helper.pageView('/');
-    helper.recordExport();
-    expect([requests.length, scripts.length]).toEqual([0, 0]);
+    expect(requests.map((r) => r.name)).toEqual(['page_view']);
+    expect(scripts).toHaveLength(0);
     const choose = (choice: 'yes' | 'no') => {
       options.choice = choice;
       win.dispatchEvent(new Event('bts:analytics-choice'));
     };
     choose('yes');
+    expect(scripts).toHaveLength(1);
+    expect(requests.map((r) => r.name)).toEqual(['page_view']);
     helper.beginScan(new AbortController().signal)('ok');
+    expect(requests.map((r) => r.name)).toEqual(['page_view', 'task_start', 'task_complete']);
     choose('no');
     helper.recordExport();
     choose('yes');
     helper.jobNext('leave');
-    expect(requests.map(r => r.name)).toEqual(['page_view', 'task_start', 'task_complete']);
+    expect(requests.map((r) => r.name)).toEqual(['page_view', 'task_start', 'task_complete']);
     expect(scripts).toHaveLength(1);
   });
 
