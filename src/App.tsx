@@ -40,6 +40,13 @@ import {
   isValidDomain,
   normalizeDomain,
 } from './engine/domainSignals';
+import {
+  buildRevopsSample120Csv,
+  buildRevopsSample120Sheet,
+  formatSample120AccountingLine,
+  isRevopsSample120Sheet,
+  REVOPS_SAMPLE_120_SOURCE,
+} from './engine/revopsSample120';
 import { getPresetById, INDUSTRY_DEMO_OPTIONS } from './engine/presets';
 import {
   confirmSampleReplacement,
@@ -883,7 +890,49 @@ export default function App() {
     }
 
     const rawScan = params.get('scan') ?? params.get('d');
-    if (!rawScan) return;
+    const demoParam = params.get('demo');
+    if (!rawScan) {
+      if (demoParam === 'agency-120') {
+        const csv120 = buildRevopsSample120Csv();
+        const parsed120 = buildRevopsSample120Sheet();
+        if (!parsed120.error && parsed120.uniqueHosts.length > 0) {
+          invalidatePendingBatchRequests();
+          sampleBaselineRef.current = {
+            untouched: true,
+            baselineText: parsed120.uniqueHosts.join('\n'),
+          };
+          setError(null);
+          setCsvRawText(csv120);
+          setSheet(parsed120);
+          setSelectedColumn(parsed120.domainColumn);
+          setActivePresetId(null);
+          setActiveIndustryDemoId(null);
+          setDomainsText(parsed120.uniqueHosts.join('\n'));
+          setSnapshotKind(null);
+          const firstTen = parsed120.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
+          const remaining = parsed120.uniqueHosts.slice(FREE_BATCH_LIMIT);
+          setDeferredHosts(remaining);
+          setActiveSnapshotDiff(null);
+          setInspectedHost(null);
+          funnel.sample120();
+          void runLiveHosts(firstTen, {
+            mergeWithExisting: false,
+            forceRefresh: false,
+            sourceName: REVOPS_SAMPLE_120_SOURCE,
+            measurementAction: 'hydrate',
+            remainingDeferred: remaining,
+            customNotice: formatSample120AccountingLine(
+              parsed120.uniqueHosts.length,
+              parsed120.duplicateRows,
+              firstTen.length,
+              remaining.length,
+              FREE_BATCH_LIMIT
+            ),
+          });
+        }
+      }
+      return;
+    }
 
     const tokens = rawScan
       .split(/[,\s]+/)
@@ -921,7 +970,7 @@ export default function App() {
 
     const parsed = parseDomainListText(uniqueValid.join('\n'), 'shared-url');
     void executeScanForSheet(parsed, true, parsedDeep, 'hydrate');
-  }, [executeScanForSheet, invalidatePendingBatchRequests, markCustomBatchWork]);
+  }, [executeScanForSheet, funnel, invalidatePendingBatchRequests, markCustomBatchWork, runLiveHosts]);
 
   const handleStopScan = useCallback(() => {
     invalidatePendingBatchRequests();
@@ -1332,6 +1381,70 @@ export default function App() {
     triggerCsvDownload(`\uFEFF${sampleAccountsCsv()}`, 'accounts-sample.csv');
     setNotice('Downloaded 4-row sample CSV (accounts-sample.csv).');
   }, []);
+
+  const isSample120 = useMemo(() => isRevopsSample120Sheet(sheet), [sheet]);
+
+  const handleLoadSample120 = useCallback(() => {
+    const allowed = confirmSampleReplacement({
+      busy,
+      checkingCredit: checkingCredit.current,
+      payingCredit: payingCredit.current,
+      protection: getBatchProtectionState(),
+      confirmMessage: 'Replace the current batch with the 120-account RevOps sample CSV?',
+      confirm: (message) => window.confirm(message),
+    });
+    if (!allowed) {
+      return;
+    }
+
+    const csv120 = buildRevopsSample120Csv();
+    const parsed120 = buildRevopsSample120Sheet();
+    if (parsed120.error || parsed120.uniqueHosts.length === 0) {
+      setError('Unable to load the 120-account sample CSV.');
+      return;
+    }
+
+    invalidatePendingBatchRequests();
+    funnel.sample120();
+    sampleBaselineRef.current = {
+      untouched: true,
+      baselineText: parsed120.uniqueHosts.join('\n'),
+    };
+    setError(null);
+    setProgress(null);
+    setCsvRawText(csv120);
+    setSheet(parsed120);
+    setSelectedColumn(parsed120.domainColumn);
+    setActivePresetId(null);
+    setActiveIndustryDemoId(null);
+    setDomainsText(parsed120.uniqueHosts.join('\n'));
+    setResults({});
+    setTraces([]);
+    setSnapshotKind(null);
+    const firstTen = parsed120.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
+    const remaining = parsed120.uniqueHosts.slice(FREE_BATCH_LIMIT);
+    setDeferredHosts(remaining);
+    setActiveSnapshotDiff(null);
+    setInspectedHost(null);
+    setViewMode('table');
+    setActiveCategory('all');
+
+    // Bypass executeScanForSheet credit prompt: synthetic sample NEVER consumes credits.
+    void runLiveHosts(firstTen, {
+      mergeWithExisting: false,
+      forceRefresh: false,
+      sourceName: REVOPS_SAMPLE_120_SOURCE,
+      measurementAction: 'hydrate',
+      remainingDeferred: remaining,
+      customNotice: formatSample120AccountingLine(
+        parsed120.uniqueHosts.length,
+        parsed120.duplicateRows,
+        firstTen.length,
+        remaining.length,
+        FREE_BATCH_LIMIT
+      ),
+    });
+  }, [busy, funnel, getBatchProtectionState, invalidatePendingBatchRequests, runLiveHosts]);
 
   const clearBatchState = useCallback(() => {
     if (abortRef.current) {
@@ -1762,6 +1875,8 @@ export default function App() {
                 onSelectColumn={handleSelectColumn}
                 onLoadPreset={handleLoadPreset}
                 onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, false)}
+                onLoadSample120={handleLoadSample120}
+                isSample120={isSample120}
                 activeIndustryDemoId={activeIndustryDemoId}
                 loadingIndustryDemoId={loadingIndustryDemoId}
                 industryDemoError={industryDemoError}
@@ -1829,6 +1944,7 @@ export default function App() {
               <IntelligenceWorkbench
                 key={sampleVersion}
                 isSample={isSample}
+                isSample120={isSample120}
                 rows={activeSheet.rows}
                 results={results}
                 sheet={activeSheet}
@@ -1913,6 +2029,7 @@ export default function App() {
               loadingIndustryDemoId={loadingIndustryDemoId}
               industryDemoError={industryDemoError}
               onLoadIndustryDemo={(id) => void handleLoadIndustryDemo(id, true)}
+              onLoadSample120={handleLoadSample120}
               onJumpToResults={() => scrollToId('workbench')}
               onFileUpload={handleFileUpload}
               onClearFile={handleClearFile}

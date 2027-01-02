@@ -91,6 +91,34 @@ describe('first-party CSV funnel', () => {
     expect((await post(sample)).status).toBe(503);
     expect(warn.mock.calls).toEqual([['csv_funnel_write_failed']]);
   });
+
+  it('HLO-1270: accepts new whitelist enum events and rejects invalid bridge payloads', async () => {
+    const allowedHits = [
+      { v: 1, event: 'sample_120_loaded', surface: 'tool' },
+      { v: 1, event: 'deliverable_preview_opened', surface: 'workbench' },
+      { v: 1, event: 'paywall_impression', surface: 'ai_brief' },
+      { v: 1, event: 'paywall_impression', surface: 'deliverable_preview' },
+      { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'free_continue' },
+      { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'free_continue' },
+    ];
+    for (const hit of allowedHits) {
+      expect((await post(hit)).status).toBe(204);
+    }
+
+    const badHits = [
+      { v: 1, event: 'sample_120_loaded', surface: 'workbench' },
+      { v: 1, event: 'deliverable_preview_opened', surface: 'tool' },
+      { v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'free_continue' },
+      { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'nav_pricing_click' },
+      { v: 1, event: 'sample_120_loaded', surface: 'tool', account_id: 'SFDC-001' },
+    ];
+    for (const bad of badHits) {
+      expect((await post(bad)).status).toBe(400);
+    }
+    expect(JSON.stringify(rows())).not.toMatch(/SFDC-001|account_id/);
+  });
 });
 
 describe('trusted checkout boundary (mock provider, in-memory ledger only)', () => {

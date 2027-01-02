@@ -14,6 +14,13 @@ import {
   Sparkles,
 } from 'lucide-react';
 import type { DomainScanResult } from '../engine/types';
+import { FREE_ROWS, PACK_ROWS } from '../credits';
+import { useOffer } from '../analytics/funnel';
+import {
+  canShowPackUpgrade,
+  formatDeliverablePackSummary,
+  type BillingPromptState,
+} from '../engine/packCopy';
 import {
   AiAuditBriefError,
   PERSONA_OPTIONS,
@@ -32,6 +39,13 @@ import './ai-prospect-brief.css';
 export interface AiProspectBriefPanelProps {
   results: Record<string, DomainScanResult>;
   isSnapshot: boolean;
+  billing?: BillingPromptState & { account?: { label: string } | null };
+  uniqueHostCount?: number;
+  deferredCount?: number;
+  isSample120?: boolean;
+  onViewPack?: () => void;
+  onScanNextSlice?: () => void;
+  onPreviewSample120?: () => void;
 }
 
 type BriefSourceSelection = 'live' | SampleAuditPresetId;
@@ -55,8 +69,20 @@ function domainStatusDotClass(domain: AiAuditDomainInput): string {
   return 'bts-status-dot is-ok';
 }
 
-export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPanelProps) {
+export function AiProspectBriefPanel({
+  results,
+  isSnapshot,
+  billing,
+  uniqueHostCount = 0,
+  deferredCount = 0,
+  isSample120 = false,
+  onViewPack,
+  onScanNextSlice,
+  onPreviewSample120,
+}: AiProspectBriefPanelProps) {
   const goalInputId = useId();
+  const showPackUpgrade = billing ? canShowPackUpgrade(billing) : false;
+  const bridgeOffer = useOffer('ai_brief', showPackUpgrade);
   const scannedDomains = useMemo(() => mapScanResultsToAuditDomains(results, 10), [results]);
   const hasLiveScan = !isSnapshot && scannedDomains.length > 0;
   const hasAnyWorkbenchResults = scannedDomains.length > 0;
@@ -669,6 +695,100 @@ export function AiProspectBriefPanel({ results, isSnapshot }: AiProspectBriefPan
                 </button>
               </div>
             </div>
+
+            {showPackUpgrade && (
+              <aside
+                ref={bridgeOffer.offer}
+                className="aipb-pack-bridge"
+                data-testid="ai-brief-pack-bridge"
+                aria-label="Scale up to 250-domain CSV Pack batches"
+              >
+                <div className="aipb-bridge-head">
+                  <span className="bts-badge bts-badge-signal bts-mono">
+                    CSV PACK · $29 ONCE
+                  </span>
+                  <span className="bts-mono aipb-bridge-compare">
+                    vs $200–$295/mo subscriptions
+                  </span>
+                </div>
+
+                <p className="aipb-bridge-lead">
+                  {deferredCount > 0 && uniqueHostCount > FREE_ROWS
+                    ? formatDeliverablePackSummary(uniqueHostCount, deferredCount, FREE_ROWS, PACK_ROWS)
+                    : 'Running a 250-account territory CSV? Free mode takes 25 manual rounds (10 domains/batch). Unlock 5 × 250-domain batches (1,250 unique domains) in one clean CSV + preserved CRM Account IDs.'}
+                </p>
+
+                {isSample120 && (
+                  <p className="aipb-bridge-sample-note bts-mono">
+                    Replace with your own CSV anytime — credits apply to your real lists.
+                  </p>
+                )}
+
+                <ul className="aipb-bridge-trust-grid" aria-label="CSV Pack trust details">
+                  <li>
+                    <strong>Preview</strong>{' '}
+                    {onPreviewSample120 ? (
+                      <button
+                        type="button"
+                        className="aipb-bridge-link-btn"
+                        onClick={onPreviewSample120}
+                      >
+                        See a sample 250-row CSV &amp; executive brief
+                      </button>
+                    ) : (
+                      <a href="#workbench">See a sample 250-row CSV &amp; executive brief</a>
+                    )}
+                  </li>
+                  <li>
+                    <strong>Delivery</strong> After confirmation, open CSV Studio and reselect your file if needed.
+                  </li>
+                  <li>
+                    <strong>One-time</strong> One payment — $29 USD before tax for 5 batches of up to 250 unique domains each (1,250 total). No subscription. Credits never expire.
+                  </li>
+                  <li>
+                    <strong>Privacy</strong> Your CSV and CRM Account IDs stay in your browser. DNS providers only receive the domains you check.
+                  </li>
+                </ul>
+
+                <p className="aipb-bridge-account bts-mono">
+                  {billing?.account
+                    ? 'Check your account before continuing to Waffo.'
+                    : 'Next: Sign in with Google, then review your order on Waffo.'}
+                </p>
+
+                <div className="aipb-bridge-actions">
+                  <button
+                    ref={bridgeOffer.action}
+                    type="button"
+                    className="bts-btn bts-btn-signal"
+                    onClick={() => {
+                      bridgeOffer.funnel.bridgeCta('ai_brief', 'buy_cta_click');
+                      if (onViewPack) {
+                        onViewPack();
+                      } else {
+                        window.location.assign('/pricing/#csv-pack');
+                      }
+                    }}
+                  >
+                    Review CSV Pack — $29 once (5 × 250 domains)
+                  </button>
+                  <button
+                    type="button"
+                    className="bts-btn bts-btn-secondary"
+                    onClick={() => {
+                      bridgeOffer.funnel.bridgeCta('ai_brief', 'free_continue');
+                      if (deferredCount > 0 && onScanNextSlice) {
+                        onScanNextSlice();
+                      } else {
+                        document.getElementById('workbench')?.scrollIntoView({ behavior: 'smooth' });
+                      }
+                    }}
+                  >
+                    Scan the next 10 domains free
+                  </button>
+                </div>
+              </aside>
+            )}
           </div>
         </div>
       </div>

@@ -365,4 +365,93 @@ describe('AiProspectBriefPanel regression suite (P0 PII & P1 retry/abort/stale-r
     expect(container.textContent).toContain('[AI RETRY-OK]');
     expect(generateBtn.disabled).toBe(false);
   });
+
+  it('HLO-1270: gates the $29 CSV Pack bridge behind canShowPackUpgrade and renders all 4 trust micro-copies + account guidance', async () => {
+    const readyBilling = {
+      phase: 'loaded' as const,
+      ready: true,
+      products: ['csv'],
+      credits: 0,
+      opening: false,
+      returning: false,
+      account: null as { label: string } | null,
+    };
+
+    const onViewPack = vi.fn();
+    const onScanNextSlice = vi.fn();
+
+    // 1. Loaded with 0 credits and ready CSV product -> bridge renders (signed-out guidance)
+    await act(async () => {
+      root.render(
+        createElement(AiProspectBriefPanel, {
+          results: VERIFIED_SNAPSHOT_RESULTS,
+          isSnapshot: true,
+          billing: readyBilling,
+          uniqueHostCount: 105,
+          deferredCount: 95,
+          isSample120: true,
+          onViewPack,
+          onScanNextSlice,
+        })
+      );
+    });
+
+    const bridge = container.querySelector('[data-testid="ai-brief-pack-bridge"]')!;
+    expect(bridge).not.toBeNull();
+    expect(bridge.textContent).toContain('See a sample 250-row CSV & executive brief');
+    expect(bridge.textContent).toContain('After confirmation, open CSV Studio and reselect your file if needed.');
+    expect(bridge.textContent).toContain(
+      'One payment — $29 USD before tax for 5 batches of up to 250 unique domains each (1,250 total). No subscription. Credits never expire.'
+    );
+    expect(bridge.textContent).toContain(
+      'Your CSV and CRM Account IDs stay in your browser. DNS providers only receive the domains you check.'
+    );
+    expect(bridge.textContent).toContain('Next: Sign in with Google, then review your order on Waffo.');
+    expect(bridge.textContent).toContain('Replace with your own CSV anytime — credits apply to your real lists.');
+    expect(bridge.textContent).toContain('105 unique domains → 10 more manual free rounds vs. 1 paid batch credit (up to 250/run)');
+    expect(bridge.textContent).toContain('Review CSV Pack — $29 once (5 × 250 domains)');
+    expect(bridge.textContent).toContain('Scan the next 10 domains free');
+
+    await act(async () => {
+      findButtonByText(bridge as HTMLElement, 'Review CSV Pack').click();
+      findButtonByText(bridge as HTMLElement, 'Scan the next 10 domains free').click();
+    });
+    expect(onViewPack).toHaveBeenCalledTimes(1);
+    expect(onScanNextSlice).toHaveBeenCalledTimes(1);
+
+    // 2. Signed-in account guidance
+    await act(async () => {
+      root.render(
+        createElement(AiProspectBriefPanel, {
+          results: VERIFIED_SNAPSHOT_RESULTS,
+          isSnapshot: true,
+          billing: { ...readyBilling, account: { label: 'buyer@example.com' } },
+          onViewPack,
+        })
+      );
+    });
+    expect(container.querySelector('[data-testid="ai-brief-pack-bridge"]')?.textContent).toContain(
+      'Check your account before continuing to Waffo.'
+    );
+
+    // 3. Hidden when credits > 0, loading, returning, or not ready
+    for (const blocked of [
+      { ...readyBilling, credits: 2 },
+      { ...readyBilling, phase: 'loading' as const },
+      { ...readyBilling, returning: true },
+      { ...readyBilling, ready: false },
+    ]) {
+      await act(async () => {
+        root.render(
+          createElement(AiProspectBriefPanel, {
+            results: VERIFIED_SNAPSHOT_RESULTS,
+            isSnapshot: true,
+            billing: blocked,
+            onViewPack,
+          })
+        );
+      });
+      expect(container.querySelector('[data-testid="ai-brief-pack-bridge"]')).toBeNull();
+    }
+  });
 });

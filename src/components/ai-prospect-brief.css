@@ -809,6 +809,108 @@
   gap: 8px;
 }
 
+/* Tier 3: $29 CSV Pack Scale-Up Bridge */
+.aipb-pack-bridge {
+  position: relative;
+  margin-top: 10px;
+  padding: 12px 14px;
+  border: var(--bd);
+  background: var(--bts-bg-elevated);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  min-width: 0;
+}
+
+.aipb-pack-bridge::before {
+  content: '';
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: var(--bts-signal);
+  pointer-events: none;
+}
+
+.aipb-bridge-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px 10px;
+}
+
+.aipb-bridge-compare {
+  font-size: 0.69rem;
+  color: var(--bts-ink-subtle);
+}
+
+.aipb-bridge-lead {
+  margin: 0;
+  font-size: 0.8rem;
+  line-height: 1.48;
+  color: var(--bts-ink-primary);
+  overflow-wrap: anywhere;
+}
+
+.aipb-bridge-sample-note {
+  margin: 0;
+  font-size: 0.7rem;
+  color: var(--bts-ink-secondary);
+}
+
+.aipb-bridge-trust-grid {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 12px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--bts-ink-secondary);
+}
+
+.aipb-bridge-trust-grid li {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.aipb-bridge-trust-grid strong {
+  color: var(--bts-ink-primary);
+  font-weight: 600;
+}
+
+.aipb-bridge-trust-grid a,
+.aipb-bridge-link-btn {
+  color: var(--bts-signal-bright);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.aipb-bridge-account {
+  margin: 0;
+  font-size: 0.69rem;
+  color: var(--bts-ink-muted);
+}
+
+.aipb-bridge-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.aipb-bridge-actions .bts-btn {
+  flex: 1 1 auto;
+}
+
 /* 7. Responsive Breakpoints & >= 44px Touch Targets */
 
 @media (max-width: 1180px) {
@@ -930,10 +1032,15 @@
   .aipb-goal-input {
     font-size: 1rem;
   }
-  .aipb-outreach-actions {
+  .aipb-bridge-trust-grid {
+    grid-template-columns: 1fr;
+  }
+  .aipb-outreach-actions,
+  .aipb-bridge-actions {
     width: 100%;
   }
-  .aipb-outreach-actions .bts-btn {
+  .aipb-outreach-actions .bts-btn,
+  .aipb-bridge-actions .bts-btn {
     flex: 1 1 auto;
   }
 }
@@ -942,6 +1049,7 @@
   .aipb-controls,
   .aipb-head-actions,
   .aipb-outreach-actions,
+  .aipb-pack-bridge,
   .aipb-talktrack-head .bts-btn {
     display: none !important;
   }

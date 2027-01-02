@@ -7,6 +7,8 @@ import {
 } from '../components/IntelligenceWorkbench';
 import { EmailReportCard } from '../components/EmailReportCard';
 import { AiProspectBriefPanel } from '../components/AiProspectBriefPanel';
+import { useBilling } from '../billing';
+import { isRevopsSample120Sheet } from '../engine/revopsSample120';
 import { getDetectedVendors } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import type {
@@ -40,6 +42,7 @@ export interface CsvStudioPageProps {
   loadingIndustryDemoId?: IndustryDemoId | null;
   industryDemoError?: { demoId: IndustryDemoId; message: string } | null;
   onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
+  onLoadSample120?: () => void;
   onJumpToResults?: () => void;
   onFileUpload: (file: File) => void | Promise<void>;
   onClearFile: () => void;
@@ -179,6 +182,7 @@ export function CsvStudioPage({
   loadingIndustryDemoId = null,
   industryDemoError = null,
   onLoadIndustryDemo,
+  onLoadSample120,
   onJumpToResults,
   onFileUpload,
   onClearFile,
@@ -243,7 +247,9 @@ export function CsvStudioPage({
 
   // The five-domain snapshot has no CRM columns. Never show the unrelated
   // four-row example next to a populated domain list or uploaded file.
+  const billing = useBilling();
   const sheet = activeSheet;
+  const isSample120 = isRevopsSample120Sheet(sheet);
   const hasCustomCsvLoaded = !sheet.error && sheet.rows.length > 0;
   const hasResults = Object.keys(results).length > 0;
   const deferredSet = useMemo(() => new Set(deferredHosts), [deferredHosts]);
@@ -370,6 +376,8 @@ export function CsvStudioPage({
             onSelectColumn={onSelectColumn}
             onLoadPreset={onLoadPreset}
             onLoadIndustryDemo={onLoadIndustryDemo}
+            onLoadSample120={onLoadSample120}
+            isSample120={isSample120}
             activeIndustryDemoId={activeIndustryDemoId}
             loadingIndustryDemoId={loadingIndustryDemoId}
             industryDemoError={industryDemoError}
@@ -577,7 +585,17 @@ export function CsvStudioPage({
       </section>
 
       {/* Category-King AI Prospect Tech-Audit & Sales Pitch-Angle Executive Brief */}
-      <AiProspectBriefPanel results={results} isSnapshot={isSnapshot} />
+      <AiProspectBriefPanel
+        results={results}
+        isSnapshot={isSnapshot}
+        billing={billing}
+        uniqueHostCount={activeSheet.uniqueHosts.length}
+        deferredCount={deferredHosts.length}
+        isSample120={isSample120}
+        onViewPack={onViewPack}
+        onScanNextSlice={onScanNextSlice}
+        onPreviewSample120={onLoadSample120}
+      />
 
       {/* Single continuous RevOps Workbench below workspace */}
       <section id="workbench" aria-label="CSV Intelligence Workbench">
@@ -588,6 +606,7 @@ export function CsvStudioPage({
           sheet={activeSheet}
           isSnapshot={isSnapshot}
           isSample={isSample}
+          isSample120={isSample120}
           isScanning={busy}
           deferredHosts={deferredHosts}
           viewMode={viewMode}

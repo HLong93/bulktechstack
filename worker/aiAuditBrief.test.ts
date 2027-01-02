@@ -1,8 +1,11 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
+  AI_AUDIT_SYSTEM_PROMPT_V2,
+  BANNED_AI_WORDS_RE,
   handleAiAuditBrief,
   resetAiAuditRateLimiter,
   sanitizeFreeTextPii,
+  trimAtWordBoundary,
   type AiAuditBriefResponse,
   type AiAuditDomainInput,
 } from './aiAuditBrief';
@@ -566,5 +569,176 @@ describe('POST /api/ai-audit-brief', () => {
     );
     expect(routerNull.status).toBe(403);
     expect((await routerNull.json()) as { error: string }).toMatchObject({ error: 'INVALID_ORIGIN' });
+  });
+
+  it('HLO-1270: enforces Content-Type: application/json with 415 and 0 LLM calls', async () => {
+    const mockLlmFetch = vi.fn();
+    const llmEnv = { AI_API_KEY: 'sk-synthetic-mock', AI_BASE_URL: 'https://mock-llm.invalid/v1' };
+    const body = JSON.stringify({ domains: SAMPLE_DOMAINS, persona: 'revops' });
+
+    for (const badHeaders of [
+      { origin: ORIGIN, 'content-type': 'text/plain' },
+      { origin: ORIGIN, 'content-type': 'text/html; charset=utf-8' },
+      { origin: ORIGIN },
+    ] as Array<Record<string, string>>) {
+      const req = new Request(`${ORIGIN}/api/ai-audit-brief`, {
+        method: 'POST',
+        headers: badHeaders,
+        body,
+      });
+      const res = await handleAiAuditBrief(req, llmEnv, mockLlmFetch as unknown as typeof fetch);
+      expect(res.status).toBe(415);
+      expect((await res.json()) as { error: string }).toMatchObject({ error: 'UNSUPPORTED_MEDIA_TYPE' });
+      expect(res.headers.get('cache-control')).toBe('private, no-store');
+      expect(res.headers.get('x-robots-tag')).toBe('noindex');
+    }
+    expect(mockLlmFetch).not.toHaveBeenCalled();
+  });
+
+  it('HLO-1270: trims goal at word boundary without mid-word truncation and strips banned AI cliches across all 3 personas', async () => {
+    const longGoal = 'Prioritize enterprise AI adopters with outbound deliverability consolidation';
+    expect(trimAtWordBoundary(longGoal, 55)).toBe('Prioritize enterprise AI adopters with outbound');
+    expect(trimAtWordBoundary(longGoal, 55)).not.toContain('consolidati');
+
+    for (const persona of ['revops', 'security', 'engineering'] as const) {
+      const res = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona, goal: longGoal }),
+        {}
+      );
+      expect(res.status).toBe(200);
+      const data = (await res.json()) as AiAuditBriefResponse;
+      const prose = [
+        data.executiveSummary.headline,
+        data.executiveSummary.extensionBlindSpotEdge,
+        data.securityGapCard.dmarcRisk,
+        data.securityGapCard.spfRisk,
+        data.securityGapCard.urgentFinding,
+        ...data.securityGapCard.discoveryQuestions,
+        ...data.pitchAngles.flatMap((a) => [a.title, a.angleCopy, a.talkTrack]),
+        data.outreachPack.coldEmail.subject,
+        data.outreachPack.coldEmail.body,
+        data.outreachPack.linkedinDm.body,
+        ...data.outreachPack.preCallBrief,
+      ].join('\n');
+
+      expect(data.outreachPack.coldEmail.body, `mid-word cut on ${persona}`).not.toContain('consolidati');
+      expect(BANNED_AI_WORDS_RE.test(prose), `banned AI word on ${persona}: ${prose.match(BANNED_AI_WORDS_RE)?.[0]}`).toBe(false);
+      expect(prose, `weak Unlock cliche on ${persona}`).not.toMatch(/\bUnlock\b/);
+    }
+  });
+
+  it('HLO-1270: sends max_tokens: 1500 and static AI_AUDIT_SYSTEM_PROMPT_V2, and rejects banned words or unverified vendors', async () => {
+    const baseValidLlm = {
+      executiveSummary: {
+        headline: 'Vercel 8/10 SPF caution and p=quarantine create an immediate RevOps wedge',
+        stackHealthScore: 81,
+        extensionBlindSpotEdge: '83% of verified vendors (Anthropic, Cursor, Salesforce) live only in DNS records.',
+        topRiskLevel: 'Elevated',
+      },
+      securityGapCard: {
+        dmarcRisk: 'vercel.com sits at p=quarantine while stripe.com enforces p=reject.',
+        spfRisk: 'vercel.com uses 8/10 direct RFC 7208 lookups and risks PermError on nested includes.',
+        urgentFinding: 'vercel.com SPF budget is 2 hops from PermError failure.',
+        discoveryQuestions: [
+          'Who owns SPF flattening on vercel.com before adding another sender?',
+          'What prevents moving vercel.com from DMARC p=quarantine to p=reject?',
+        ],
+      },
+      pitchAngles: [
+        {
+          title: 'Eliminate SPF PermError risk on vercel.com',
+          personaFit: 'VP RevOps · Deliverability',
+          evidenceCited: ['vercel.com · SPF 8/10 (warning)', 'vercel.com · _dmarc p=quarantine'],
+          angleCopy: 'Direct RFC 7208 evidence gives teams a measurable reason to reply.',
+          talkTrack: 'We noticed vercel.com is at 8/10 SPF lookups alongside p=quarantine.',
+        },
+        {
+          title: 'Align verified AI workspaces across stripe.com and vercel.com',
+          personaFit: 'RevOps Systems · AI Governance',
+          evidenceCited: ['stripe.com · TXT Anthropic, Cursor, OpenAI', 'vercel.com · TXT Anthropic, Cursor'],
+          angleCopy: 'Public TXT tokens confirm enterprise AI deployments invisible to extensions.',
+          talkTrack: 'Both domains verify Anthropic and Cursor in DNS TXT — how are renewals governed?',
+        },
+        {
+          title: 'Benchmark PKI CAA issuer controls across peers',
+          personaFit: 'GTM Ops · Trust',
+          evidenceCited: ['stripe.com · CAA DigiCert, Amazon Trust Services', 'vercel.com · CAA Sectigo'],
+          angleCopy: 'Contrasting CAA authorities surfaces TLS governance priorities quickly.',
+          talkTrack: 'Are you consolidating certificate issuance policies across production domains this half?',
+        },
+      ],
+      outreachPack: {
+        coldEmail: {
+          subject: 'Vercel SPF 8/10 and DMARC quarantine review',
+          body: 'Public DNS on vercel.com shows 8/10 direct SPF lookups alongside DMARC p=quarantine and verified Anthropic and Cursor tokens.\n\nOpen to a 1-page RFC 7208 breakdown before another sender trips PermError?',
+        },
+        linkedinDm: {
+          body: 'Hi — noticed vercel.com sits at 8/10 SPF lookups with DMARC p=quarantine while verifying Anthropic and Cursor in DNS. Worth sharing a concise 1-page DNS audit breakdown?',
+        },
+        preCallBrief: [
+          'Lead with vercel.com SPF 8/10 caution and p=quarantine gap.',
+          'Contrast against stripe.com strict p=reject and 3/10 SPF baseline.',
+          'Explore AI workspace governance for Anthropic and Cursor TXT verifications.',
+          'Confirm CAA certificate automation ownership.',
+        ],
+      },
+    };
+
+    const capturedBodies: Array<Record<string, unknown>> = [];
+    const okFetch = vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+      capturedBodies.push(JSON.parse(String(init?.body ?? '{}')) as Record<string, unknown>);
+      return new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify(baseValidLlm) } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      );
+    });
+
+    const okRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { AI_API_KEY: 'sk-synthetic', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+      okFetch as unknown as typeof fetch
+    );
+    expect(okRes.status).toBe(200);
+    expect(((await okRes.json()) as AiAuditBriefResponse).mode).toBe('ai');
+    expect(capturedBodies[0].max_tokens).toBe(1500);
+    const sentMessages = capturedBodies[0].messages as Array<{ role: string; content: string }>;
+    expect(sentMessages[0].role).toBe('system');
+    expect(sentMessages[0].content).toBe(AI_AUDIT_SYSTEM_PROMPT_V2);
+
+    // Banned AI word -> deterministic fallback
+    const bannedLlm = structuredClone(baseValidLlm);
+    bannedLlm.executiveSummary.headline = 'Seamlessly streamline Vercel SPF risk';
+    const bannedFetch = vi.fn(async () =>
+      new Response(
+        JSON.stringify({ choices: [{ message: { content: JSON.stringify(bannedLlm) } }] }),
+        { status: 200, headers: { 'Content-Type': 'application/json' } }
+      )
+    );
+    const bannedRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { AI_API_KEY: 'sk-synthetic', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+      bannedFetch as unknown as typeof fetch
+    );
+    expect(bannedRes.status).toBe(200);
+    expect(((await bannedRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // Unverified vendor hallucination (Klaviyo / Mimecast not in SAMPLE_DOMAINS) -> deterministic fallback
+    for (const fakeVendor of ['Klaviyo', 'Mimecast']) {
+      const hallucinatedLlm = structuredClone(baseValidLlm);
+      hallucinatedLlm.pitchAngles[0].angleCopy = `Detected ${fakeVendor} mail gateway on vercel.com.`;
+      const hallFetch = vi.fn(async () =>
+        new Response(
+          JSON.stringify({ choices: [{ message: { content: JSON.stringify(hallucinatedLlm) } }] }),
+          { status: 200, headers: { 'Content-Type': 'application/json' } }
+        )
+      );
+      const hallRes = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        { AI_API_KEY: 'sk-synthetic', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+        hallFetch as unknown as typeof fetch
+      );
+      expect(hallRes.status).toBe(200);
+      expect(((await hallRes.json()) as AiAuditBriefResponse).mode, `hallucinated ${fakeVendor} must fall back`).toBe('deterministic');
+    }
   });
 });

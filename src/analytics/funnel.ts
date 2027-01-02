@@ -1,6 +1,11 @@
 import { useEffect, useMemo, useRef } from 'react';
 import { eligibleForFunnel } from './measurement';
-import { isFunnelHit, type FunnelHit } from './funnelContract';
+import {
+  isFunnelHit,
+  type FunnelHit,
+  type PaywallBridgeSurface,
+  type PaywallSurface,
+} from './funnelContract';
 
 function permitted() {
   try {
@@ -27,10 +32,14 @@ export function createFunnel() {
   }
   return {
     sample: () => send({ v: 1, event: 'sample_demo_click', surface: 'tool' }),
+    sample120: () => send({ v: 1, event: 'sample_120_loaded', surface: 'tool' }),
+    deliverablePreview: () => send({ v: 1, event: 'deliverable_preview_opened', surface: 'workbench' }),
     pricing: (surface: 'page' | 'limit' = 'page') =>
       send({ v: 1, event: 'paywall_cta_click', surface, cta_kind: 'nav_pricing_click' }),
     buy: () => send({ v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'buy_cta_click' }),
-    impression: (surface: 'page' | 'limit') => send({ v: 1, event: 'paywall_impression', surface }),
+    bridgeCta: (surface: PaywallBridgeSurface, ctaKind: 'buy_cta_click' | 'free_continue') =>
+      send({ v: 1, event: 'paywall_cta_click', surface, cta_kind: ctaKind }),
+    impression: (surface: PaywallSurface) => send({ v: 1, event: 'paywall_impression', surface }),
     reset: () => seen.clear(),
   };
 }
@@ -95,7 +104,7 @@ export function observeOffer(offer: Element, action: Element, report: () => void
   };
 }
 
-export function useOffer(surface: 'page' | 'limit', available: boolean, instance?: symbol) {
+export function useOffer(surface: PaywallSurface, available: boolean, instance?: symbol) {
   const funnel = useFunnel(instance ?? surface);
   const offer = useRef<HTMLDivElement>(null);
   const action = useRef<HTMLButtonElement>(null);
