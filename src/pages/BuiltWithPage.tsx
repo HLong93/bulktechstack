@@ -44,7 +44,7 @@ export default function BuiltWithPage({ onNavigate }: { onNavigate?: (path: stri
   function follow(event: MouseEvent<HTMLAnchorElement>) {
     if (!onNavigate || event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
     event.preventDefault();
-    onNavigate(event.currentTarget.pathname + event.currentTarget.hash);
+    onNavigate(event.currentTarget.pathname + event.currentTarget.search + event.currentTarget.hash);
   }
   return (
     <article className="cmp-root bw-guide">
@@ -70,6 +70,9 @@ export default function BuiltWithPage({ onNavigate }: { onNavigate?: (path: stri
                 <a className="bts-btn bts-btn-primary bts-btn-lg" href="/csv-tech-stack-checker/" onClick={follow}>
                   <FileSpreadsheet size={16} aria-hidden="true" />
                   <span>Check 10 domains free</span>
+                </a>
+                <a className="bts-btn bts-btn-secondary bts-btn-lg" href="/csv-tech-stack-checker/?demo=agency-120" onClick={follow}>
+                  Launch 120-account sample
                 </a>
                 <a className="bts-btn bts-btn-secondary bts-btn-lg" href="/pricing/#csv-pack" onClick={follow}>View CSV Pack · $29 once</a>
               </div>

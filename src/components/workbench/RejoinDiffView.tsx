@@ -1,4 +1,9 @@
-import { useEffect, useRef, useState } from 'react';
+import type React from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useOffer } from '../../analytics/funnel';
+import { useBilling } from '../../billing';
+import { FREE_ROWS } from '../../credits';
+import { canShowPackUpgrade } from '../../engine/packCopy';
 import type {
   BatchRow,
   DnsRecordType,
@@ -20,6 +25,10 @@ export interface RejoinDiffViewProps {
   inspectedHost: string | null;
   onInspectHost: (host: string | null, recordType?: DnsRecordType | 'ALL') => void;
   onRetryFailed?: (failedHosts: string[]) => void;
+  onViewPack?: () => void;
+  onScanNextSlice?: () => void;
+  onPreviewSample120?: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 interface RejoinBridgeGeometry {
@@ -48,7 +57,13 @@ export function RejoinDiffView({
   inspectedHost,
   onInspectHost,
   onRetryFailed,
+  onViewPack,
+  onScanNextSlice,
+  onPreviewSample120,
+  onNavigate,
 }: RejoinDiffViewProps) {
+  const billing = useBilling();
+  const [dismissedBridge, setDismissedBridge] = useState(false);
   const [activeDiffHost, setActiveDiffHost] = useState<string | null>(null);
   const rejoinGridRef = useRef<HTMLDivElement | null>(null);
   const rejoinBridgeRef = useRef<HTMLDivElement | null>(null);
@@ -59,6 +74,56 @@ export function RejoinDiffView({
     height: 0,
     links: [],
   });
+
+  const uniqueHostsCount = Math.max(sheet.uniqueHosts.length, scannedCount + deferredSet.size);
+  const showRejoinBridge =
+    !dismissedBridge &&
+    (deferredSet.size > 0 || sheet.uniqueHosts.length > FREE_ROWS) &&
+    canShowPackUpgrade(billing);
+  const freeRounds = Math.ceil(uniqueHostsCount / FREE_ROWS);
+  const resweepOffer = useOffer('watchlist_resweep', showRejoinBridge);
+
+  const handleOpenPricing = useCallback(() => {
+    resweepOffer.funnel.bridgeCta('watchlist_resweep', 'buy_cta_click');
+    if (onViewPack) {
+      onViewPack();
+    } else if (onNavigate) {
+      onNavigate('/pricing/#csv-pack');
+    } else if (typeof window !== 'undefined') {
+      window.location.assign('/pricing/#csv-pack');
+    }
+  }, [onNavigate, onViewPack, resweepOffer.funnel]);
+
+  const handleFreeContinue = useCallback(() => {
+    resweepOffer.funnel.bridgeCta('watchlist_resweep', 'free_continue');
+    if (deferredSet.size > 0 && onScanNextSlice) {
+      onScanNextSlice();
+    } else {
+      setDismissedBridge(true);
+    }
+  }, [deferredSet.size, onScanNextSlice, resweepOffer.funnel]);
+
+  const handleSampleLinkClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+      if (onPreviewSample120) {
+        event.preventDefault();
+        onPreviewSample120();
+      } else if (onNavigate) {
+        event.preventDefault();
+        onNavigate('/csv-tech-stack-checker/?demo=agency-120');
+      }
+    },
+    [onNavigate, onPreviewSample120]
+  );
 
   useEffect(() => {
     const gridEl = rejoinGridRef.current;
@@ -139,6 +204,58 @@ export function RejoinDiffView({
           Original row order & custom CRM columns untouched
         </span>
       </div>
+
+      {/* >10 Target Accounts Snapshot Comparison $29 Re-Sweep Bridge */}
+      {showRejoinBridge && (
+        <aside
+          ref={resweepOffer.offer}
+          className="wb-resweep-bridge"
+          data-testid="rejoin-resweep-bridge"
+          aria-label="Scale snapshot comparison re-sweep with CSV Pack"
+        >
+          <span className="wb-resweep-bridge-kicker">
+            SCALE RE-SWEEP · <span className="bts-num">{uniqueHostsCount}</span> TARGET ACCOUNTS
+          </span>
+          <p className="wb-resweep-bridge-lead">
+            Comparing <strong className="bts-num">{uniqueHostsCount}</strong> target accounts across
+            snapshots? Free re-sweeps 10 at a time (<span className="bts-num">{freeRounds}</span>{' '}
+            {freeRounds === 1 ? 'round' : 'rounds'}). Re-sweep up to 250 accounts in 1 click with
+            CSV Pack — $29 once (5 batches, never expire).
+          </p>
+          <div className="wb-resweep-bridge-actions">
+            <button
+              ref={resweepOffer.action}
+              type="button"
+              className="bts-btn bts-btn-primary bts-btn-sm"
+              onClick={handleOpenPricing}
+            >
+              Review CSV Pack — $29 once (5 × 250 domains)
+            </button>
+            <button
+              type="button"
+              className="bts-btn bts-btn-secondary bts-btn-sm"
+              disabled={isScanning}
+              onClick={handleFreeContinue}
+            >
+              Re-sweep next 10 free
+            </button>
+            <a
+              href="/csv-tech-stack-checker/?demo=agency-120"
+              onClick={handleSampleLinkClick}
+              className="bts-btn bts-btn-ghost bts-btn-sm"
+            >
+              Preview 120-row sample
+            </a>
+          </div>
+          <div className="wb-resweep-trust">
+            <span>
+              $29 USD before tax · 5 × 250 unique domains · No subscription · Never expires.
+            </span>
+            <span>After confirmation, open CSV Studio and re-sweep in 1 run.</span>
+            <span>Watchlist &amp; CRM IDs stay in this browser. Zero server storage.</span>
+          </div>
+        </aside>
+      )}
 
       {filteredRows.length === 0 ? (
         <div style={{ padding: '24px' }}>

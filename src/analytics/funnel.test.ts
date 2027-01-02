@@ -33,6 +33,9 @@ describe('CSV Pack funnel', () => {
       f.sample();
       f.sample120();
       f.deliverablePreview();
+      f.watchlistPinned();
+      f.watchlistIcsDownloaded('workbench');
+      f.watchlistIcsDownloaded('watchlist');
       f.pricing();
       f.pricing('limit');
       f.buy();
@@ -40,6 +43,9 @@ describe('CSV Pack funnel', () => {
       f.bridgeCta('ai_brief', 'free_continue');
       f.bridgeCta('deliverable_preview', 'buy_cta_click');
       f.bridgeCta('deliverable_preview', 'free_continue');
+      f.bridgeCta('watchlist_resweep', 'buy_cta_click');
+      f.bridgeCta('watchlist_resweep', 'free_continue');
+      f.impression('watchlist_resweep');
     }
     expect(fetch.mock.calls.map(([url, init]) => {
       expect(url).toBe('/_funnel');
@@ -50,6 +56,9 @@ describe('CSV Pack funnel', () => {
       { v: 1, event: 'sample_demo_click', surface: 'tool' },
       { v: 1, event: 'sample_120_loaded', surface: 'tool' },
       { v: 1, event: 'deliverable_preview_opened', surface: 'workbench' },
+      { v: 1, event: 'watchlist_pinned_post_scan', surface: 'workbench' },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'workbench' },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'watchlist' },
       { v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'nav_pricing_click' },
       { v: 1, event: 'paywall_cta_click', surface: 'limit', cta_kind: 'nav_pricing_click' },
       { v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'buy_cta_click' },
@@ -57,6 +66,9 @@ describe('CSV Pack funnel', () => {
       { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'free_continue' },
       { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'buy_cta_click' },
       { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'free_continue' },
+      { v: 1, event: 'paywall_cta_click', surface: 'watchlist_resweep', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'watchlist_resweep', cta_kind: 'free_continue' },
+      { v: 1, event: 'paywall_impression', surface: 'watchlist_resweep' },
     ]);
     expect(JSON.stringify(fetch.mock.calls)).not.toContain('private.example');
   });

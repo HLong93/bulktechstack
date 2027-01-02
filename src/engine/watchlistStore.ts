@@ -195,6 +195,104 @@ export function addToWatchlist(
   return next;
 }
 
+export interface BatchPinWatchlistResult {
+  state: WatchlistState;
+  addedCount: number;
+  alreadyPinnedCount: number;
+  skippedCapCount: number;
+  storageError: boolean;
+}
+
+/**
+ * Atomically pins multiple hosts to browser-local Watchlist without evicting
+ * existing entries once MAX_WATCHLIST_HOSTS (50) is reached, reporting cap and
+ * localStorage quota status cleanly for post-scan confirmation UI.
+ */
+export function addBatchToWatchlist(
+  hosts: readonly string[],
+  results?: Readonly<Record<string, DomainScanResult>>
+): BatchPinWatchlistResult {
+  const state = loadWatchlistState();
+  const existingSet = new Set(state.entries.map((entry) => entry.host));
+  const seenInput = new Set<string>();
+  const newEntries: WatchlistEntry[] = [];
+  let alreadyPinnedCount = 0;
+  let skippedCapCount = 0;
+  let remainingSlots = Math.max(0, MAX_WATCHLIST_HOSTS - state.entries.length);
+
+  for (const rawHost of hosts) {
+    const clean = normalizeDomain(rawHost);
+    if (!clean || seenInput.has(clean)) continue;
+    seenInput.add(clean);
+
+    if (existingSet.has(clean)) {
+      alreadyPinnedCount += 1;
+      continue;
+    }
+
+    if (remainingSlots <= 0) {
+      skippedCapCount += 1;
+      continue;
+    }
+
+    const initialResult = results?.[clean] ?? results?.[rawHost];
+    const nowIso = initialResult?.checkedUtc || new Date().toISOString();
+    const hasValidInitial =
+      Boolean(initialResult) && !INVALID_SCAN_STATUSES.has(initialResult!.status);
+    const spfAudit = initialResult ? auditSpfRecord(initialResult) : null;
+
+    newEntries.push({
+      host: clean,
+      addedUtc: nowIso,
+      lastCheckedUtc: nowIso,
+      lastCheckedLabel: formatHumanUtcDateTime(nowIso),
+      lastStatus: initialResult?.status ?? 'Deferred',
+      dmarcPolicy: hasValidInitial ? initialResult!.dmarcPolicy : null,
+      hasSpf: hasValidInitial ? initialResult!.hasSpf : false,
+      spfStatus: hasValidInitial && spfAudit ? spfAudit.status : 'missing',
+      subProbed: Boolean(initialResult?.subProbed),
+      vendors: hasValidInitial ? seedVendorsFromResult(initialResult!, nowIso) : {},
+      latestResult: hasValidInitial ? stripTraces(initialResult) : undefined,
+    });
+    existingSet.add(clean);
+    remainingSlots -= 1;
+  }
+
+  if (newEntries.length === 0) {
+    return {
+      state,
+      addedCount: 0,
+      alreadyPinnedCount,
+      skippedCapCount,
+      storageError: false,
+    };
+  }
+
+  const next: WatchlistState = {
+    version: 3,
+    entries: [...newEntries, ...state.entries].slice(0, MAX_WATCHLIST_HOSTS),
+    events: state.events,
+  };
+  const persisted = persistWatchlistState(next);
+  if (!persisted) {
+    return {
+      state,
+      addedCount: 0,
+      alreadyPinnedCount,
+      skippedCapCount,
+      storageError: true,
+    };
+  }
+
+  return {
+    state: next,
+    addedCount: newEntries.length,
+    alreadyPinnedCount,
+    skippedCapCount,
+    storageError: false,
+  };
+}
+
 export function removeFromWatchlist(host: string): WatchlistState {
   const clean = normalizeDomain(host);
   const state = loadWatchlistState();

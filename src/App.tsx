@@ -77,11 +77,13 @@ import { getVendorSpec } from './engine/vendorCatalog';
 import {
   acknowledgeAllDriftEvents,
   acknowledgeDriftEvent,
+  addBatchToWatchlist,
   addToWatchlist,
   isHostWatched,
   loadWatchlistState,
   reconcileWatchlistBatch,
   removeFromWatchlist,
+  type BatchPinWatchlistResult,
 } from './engine/watchlistStore';
 import type {
   BatchProgress,
@@ -240,7 +242,11 @@ async function copyTextSafe(text: string): Promise<boolean> {
 
 function RouteFallback() {
   return (
-    <div className="bts-container-wide" style={{ paddingBlock: '36px' }} aria-busy="true">
+    <div
+      className="bts-container-wide"
+      style={{ paddingBlock: '36px', minHeight: '100dvh' }}
+      aria-busy="true"
+    >
       <div className="bts-skeleton" style={{ height: '160px', width: '100%' }} />
     </div>
   );
@@ -480,29 +486,37 @@ export default function App() {
   }, [route.path, route.hash]);
 
   const funnel = useFunnel(route.path);
-  const navigate = useCallback((rawPath: string, source: 'page' | 'limit' = 'page') => {
-    if (isStaticDocumentPath(rawPath)) {
-      window.location.assign(rawPath);
-      return;
-    }
-    const next = normalizeRoutePath(rawPath);
-    if (next.path === '/pricing/' && route.path !== next.path) funnel.pricing(source);
-    const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
-    const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
-    if (fullUrl !== currentUrl) {
-      window.history.pushState({}, '', fullUrl);
-    }
-    setRoute(next);
+  const navigate = useCallback(
+    (rawPath: string, source: 'page' | 'limit' | 'skip' = 'page') => {
+      if (isStaticDocumentPath(rawPath)) {
+        window.location.assign(rawPath);
+        return;
+      }
+      const next = normalizeRoutePath(rawPath);
+      if (source !== 'skip' && next.path === '/pricing/' && route.path !== next.path) {
+        funnel.pricing(source);
+      }
+      const fullUrl = `${next.path === '/404' ? rawPath : next.path}${next.search}${next.hash}`;
+      const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+      if (fullUrl !== currentUrl) {
+        window.history.pushState({}, '', fullUrl);
+      }
+      setRoute(next);
 
-    const routeChanged = next.path !== route.path;
-    if (next.hash) {
-      const targetId = next.hash.slice(1);
-      if (routeChanged) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
-      window.setTimeout(() => scrollToId(targetId, routeChanged), 60);
-    } else {
-      window.scrollTo({ top: 0, behavior: routeChanged ? ('instant' as ScrollBehavior) : getScrollBehavior() });
-    }
-  }, [funnel, route.path]);
+      const routeChanged = next.path !== route.path;
+      if (next.hash) {
+        const targetId = next.hash.slice(1);
+        if (routeChanged) window.scrollTo({ top: 0, behavior: 'instant' as ScrollBehavior });
+        window.setTimeout(() => scrollToId(targetId, routeChanged), 60);
+      } else {
+        window.scrollTo({
+          top: 0,
+          behavior: routeChanged ? ('instant' as ScrollBehavior) : getScrollBehavior(),
+        });
+      }
+    },
+    [funnel, route.path]
+  );
 
   const toggleTheme = useCallback(() => {
     setTheme((prev) => (prev === 'obsidian' ? 'daylight' : 'obsidian'));
@@ -972,6 +986,88 @@ export default function App() {
     void executeScanForSheet(parsed, true, parsedDeep, 'hydrate');
   }, [executeScanForSheet, funnel, invalidatePendingBatchRequests, markCustomBatchWork, runLiveHosts]);
 
+  // Handle SPA navigations to ?demo=agency-120 or ?view=watchlist after initial mount
+  const didSkipInitialRouteQueryRef = useRef(false);
+  const lastHandledRouteQueryRef = useRef<string>('');
+  useEffect(() => {
+    const routeQueryKey = `${route.path}${route.search}`;
+    if (!didSkipInitialRouteQueryRef.current) {
+      didSkipInitialRouteQueryRef.current = true;
+      lastHandledRouteQueryRef.current = routeQueryKey;
+      return;
+    }
+    if (!route.search) {
+      lastHandledRouteQueryRef.current = '';
+      return;
+    }
+    if (route.path !== '/' && route.path !== '/csv-tech-stack-checker/') return;
+    if (lastHandledRouteQueryRef.current === routeQueryKey) return;
+    lastHandledRouteQueryRef.current = routeQueryKey;
+
+    let params: URLSearchParams;
+    try {
+      params = new URLSearchParams(route.search);
+    } catch {
+      return;
+    }
+
+    const viewParam = params.get('view');
+    if (
+      viewParam === 'table' ||
+      viewParam === 'heatmap' ||
+      viewParam === 'compare' ||
+      viewParam === 'diff' ||
+      viewParam === 'watchlist'
+    ) {
+      setViewMode(viewParam);
+    }
+
+    if (params.get('demo') === 'agency-120') {
+      const csv120 = buildRevopsSample120Csv();
+      const parsed120 = buildRevopsSample120Sheet();
+      if (!parsed120.error && parsed120.uniqueHosts.length > 0) {
+        invalidatePendingBatchRequests();
+        sampleBaselineRef.current = {
+          untouched: true,
+          baselineText: parsed120.uniqueHosts.join('\n'),
+        };
+        setError(null);
+        setProgress(null);
+        setCsvRawText(csv120);
+        setSheet(parsed120);
+        setSelectedColumn(parsed120.domainColumn);
+        setActivePresetId(null);
+        setActiveIndustryDemoId(null);
+        setDomainsText(parsed120.uniqueHosts.join('\n'));
+        setResults({});
+        setTraces([]);
+        setSnapshotKind(null);
+        const firstTen = parsed120.uniqueHosts.slice(0, FREE_BATCH_LIMIT);
+        const remaining = parsed120.uniqueHosts.slice(FREE_BATCH_LIMIT);
+        setDeferredHosts(remaining);
+        setActiveSnapshotDiff(null);
+        setInspectedHost(null);
+        setViewMode('table');
+        setActiveCategory('all');
+        funnel.sample120();
+        void runLiveHosts(firstTen, {
+          mergeWithExisting: false,
+          forceRefresh: false,
+          sourceName: REVOPS_SAMPLE_120_SOURCE,
+          measurementAction: 'hydrate',
+          remainingDeferred: remaining,
+          customNotice: formatSample120AccountingLine(
+            parsed120.uniqueHosts.length,
+            parsed120.duplicateRows,
+            firstTen.length,
+            remaining.length,
+            FREE_BATCH_LIMIT
+          ),
+        });
+      }
+    }
+  }, [funnel, invalidatePendingBatchRequests, route.path, route.search, runLiveHosts]);
+
   const handleStopScan = useCallback(() => {
     invalidatePendingBatchRequests();
     if (abortRef.current) {
@@ -1133,6 +1229,15 @@ export default function App() {
         ? removeFromWatchlist(clean)
         : addToWatchlist(clean, results[clean]);
       setWatchlistState(next);
+    },
+    [results]
+  );
+
+  const handlePinWatchHostsBatch = useCallback(
+    (hosts: string[]): BatchPinWatchlistResult => {
+      const res = addBatchToWatchlist(hosts, results);
+      setWatchlistState(res.state);
+      return res;
     },
     [results]
   );
@@ -1961,6 +2066,9 @@ export default function App() {
                 onOpenBrief={handleOpenBrief}
                 onExportCsv={handleExportCsv}
                 onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
+                onViewPackFromBridge={() => navigate('/pricing/#csv-pack', 'skip')}
+                onPreviewSample120={handleLoadSample120}
+                onNavigate={navigate}
                 onRetryFailed={handleRetryFailed}
                 onScanNextSlice={handleScanNextSlice}
                 onLiveRescan={handleLiveRescan}
@@ -1977,6 +2085,7 @@ export default function App() {
                 onActivePlaybookChange={setActivePlaybook}
                 watchlistState={watchlistState}
                 onToggleWatchHost={handleToggleWatchHost}
+                onPinHostsBatch={handlePinWatchHostsBatch}
                 onRemoveWatchedHost={handleRemoveWatchedHost}
                 onResweepWatchlist={handleResweepWatchlist}
                 onAcknowledgeDrift={handleAcknowledgeDrift}
@@ -2038,6 +2147,8 @@ export default function App() {
               onLoadPreset={handleLoadPreset}
               onSample={handleSample}
               onViewPack={() => navigate('/pricing/#csv-pack', 'limit')}
+              onViewPackFromBridge={() => navigate('/pricing/#csv-pack', 'skip')}
+              onNavigate={navigate}
               onRunScan={handleRunScan}
               onStopScan={handleStopScan}
               onQuickProbe={handleQuickProbe}
@@ -2078,6 +2189,7 @@ export default function App() {
               onActivePlaybookChange={setActivePlaybook}
               watchlistState={watchlistState}
               onToggleWatchHost={handleToggleWatchHost}
+              onPinHostsBatch={handlePinWatchHostsBatch}
               onRemoveWatchedHost={handleRemoveWatchedHost}
               onResweepWatchlist={handleResweepWatchlist}
               onAcknowledgeDrift={handleAcknowledgeDrift}

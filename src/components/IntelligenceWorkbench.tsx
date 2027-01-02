@@ -11,6 +11,7 @@ import React, {
 import {
   AlertTriangle,
   ArrowUpDown,
+  CalendarPlus,
   Check,
   ChevronDown,
   Clock,
@@ -78,15 +79,19 @@ import {
   togglePinSnapshot,
 } from '../engine/snapshotStore';
 import {
+  MAX_WATCHLIST_HOSTS,
   acknowledgeAllDriftEvents,
   acknowledgeDriftEvent,
+  addBatchToWatchlist,
   addToWatchlist,
   loadWatchlistState,
   removeFromWatchlist,
+  type BatchPinWatchlistResult,
 } from '../engine/watchlistStore';
+import { downloadWatchlistResweepIcs } from '../engine/watchlistCalendar';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
 import { recordExport } from '../analytics/measurement';
-import { useOffer } from '../analytics/funnel';
+import { useFunnel, useOffer } from '../analytics/funnel';
 import { useBilling } from '../billing';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
 import {
@@ -176,6 +181,12 @@ export interface IntelligenceWorkbenchProps {
   onExportCsv?: (filteredRows: BatchRow[]) => void;
   /** Navigate to the $29 once CSV Pack pricing anchor. */
   onViewPack?: () => void;
+  /** Bridge-specific pricing navigation that avoids double-counting limit clicks. */
+  onViewPackFromBridge?: () => void;
+  /** Preview 120-account RevOps sample CSV. */
+  onPreviewSample120?: () => void;
+  /** SPA route navigation helper for inline links inside subviews. */
+  onNavigate?: (path: string) => void;
   /** Re-query only timed-out or partial-failure hosts and merge cleanly. */
   onRetryFailed?: (failedHosts: string[]) => void;
   /** Scan the next 10 deferred unique hosts. */
@@ -200,6 +211,7 @@ export interface IntelligenceWorkbenchProps {
   /** v3 Controlled or uncontrolled Watchlist state & callbacks. */
   watchlistState?: WatchlistState;
   onToggleWatchHost?: (host: string) => void;
+  onPinHostsBatch?: (hosts: string[]) => BatchPinWatchlistResult;
   onRemoveWatchedHost?: (host: string) => void;
   onResweepWatchlist?: (hosts: string[]) => void;
   /** Alias for onResweepWatchlist aligned with blueprint Section 5.2. */
@@ -281,6 +293,9 @@ export function IntelligenceWorkbench({
   onOpenBrief,
   onExportCsv,
   onViewPack,
+  onViewPackFromBridge,
+  onPreviewSample120,
+  onNavigate,
   onRetryFailed,
   onScanNextSlice,
   onLiveRescan,
@@ -296,6 +311,7 @@ export function IntelligenceWorkbench({
   onActivePlaybookChange,
   watchlistState,
   onToggleWatchHost,
+  onPinHostsBatch,
   onRemoveWatchedHost,
   onResweepWatchlist,
   onRescanWatchlist,
@@ -436,18 +452,40 @@ export function IntelligenceWorkbench({
 
   const handlePinMultiple = useCallback(
     (hosts: string[]) => {
-      for (const h of hosts) {
-        if (!watchedHostSet.has(h)) {
-          if (onToggleWatchHost) {
+      if (onPinHostsBatch) {
+        onPinHostsBatch(hosts);
+        return;
+      }
+      if (onToggleWatchHost) {
+        for (const h of hosts) {
+          if (!watchedHostSet.has(h)) {
             onToggleWatchHost(h);
-          } else {
-            setLocalWatchlist(addToWatchlist(h, results[h]));
           }
         }
+        return;
       }
+      const batch = addBatchToWatchlist(hosts, results);
+      setLocalWatchlist(batch.state);
     },
-    [watchedHostSet, onToggleWatchHost, results]
+    [onPinHostsBatch, watchedHostSet, onToggleWatchHost, results]
   );
+
+  const watchlistFunnel = useFunnel('workbench-watchlist');
+  const [pinStripOpen, setPinStripOpen] = useState(false);
+  const [pinFeedback, setPinFeedback] = useState<{
+    kind: 'pinned' | 'already' | 'cap' | 'storage-error';
+    addedCount: number;
+    totalSlots: number;
+    skippedCapCount: number;
+  } | null>(null);
+  const [icsDownloaded, setIcsDownloaded] = useState(false);
+  const icsTimerRef = useRef<number | null>(null);
+
+  useEffect(() => {
+    return () => {
+      if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+    };
+  }, []);
 
   const handleAckDrift = useCallback(
     (eventId?: string) => {
@@ -583,6 +621,146 @@ export function IntelligenceWorkbench({
     }
     return list;
   }, [sheet.uniqueHosts, deferredSet, results]);
+
+  const scannedValidHosts = useMemo(() => {
+    const seen = new Set<string>();
+    const list: string[] = [];
+    for (const res of scannedResults) {
+      const host = res.normalizedHost || res.host;
+      if (host && !seen.has(host)) {
+        seen.add(host);
+        list.push(host);
+      }
+    }
+    return list;
+  }, [scannedResults]);
+
+  const allScannedPinned =
+    scannedValidHosts.length > 0 &&
+    scannedValidHosts.every((host) => watchedHostSet.has(host));
+
+  const handlePostScanPinClick = useCallback(() => {
+    if (scannedValidHosts.length === 0) return;
+
+    if (pinFeedback?.kind === 'pinned' && allScannedPinned && pinStripOpen) {
+      setView('watchlist');
+      return;
+    }
+
+    if (allScannedPinned) {
+      setPinFeedback({
+        kind: 'already',
+        addedCount: 0,
+        totalSlots: effectiveWatchlist.entries.length,
+        skippedCapCount: 0,
+      });
+      setPinStripOpen(true);
+      return;
+    }
+
+    let batchRes: BatchPinWatchlistResult;
+    if (onPinHostsBatch) {
+      batchRes = onPinHostsBatch(scannedValidHosts);
+    } else if (onToggleWatchHost) {
+      const prevCount = effectiveWatchlist.entries.length;
+      const toPin = scannedValidHosts.filter((h) => !watchedHostSet.has(h));
+      const availableSlots = Math.max(0, MAX_WATCHLIST_HOSTS - prevCount);
+      const willAdd = toPin.slice(0, availableSlots);
+      const skippedCapCount = Math.max(0, toPin.length - willAdd.length);
+      for (const h of willAdd) {
+        onToggleWatchHost(h);
+      }
+      batchRes = {
+        state: {
+          ...effectiveWatchlist,
+          entries: effectiveWatchlist.entries,
+        },
+        addedCount: willAdd.length,
+        alreadyPinnedCount: scannedValidHosts.length - toPin.length,
+        skippedCapCount,
+        storageError: false,
+      };
+    } else {
+      batchRes = addBatchToWatchlist(scannedValidHosts, results);
+      setLocalWatchlist(batchRes.state);
+    }
+
+    const totalSlots =
+      onPinHostsBatch || !onToggleWatchHost
+        ? batchRes.state.entries.length
+        : Math.min(MAX_WATCHLIST_HOSTS, effectiveWatchlist.entries.length + batchRes.addedCount);
+
+    if (batchRes.storageError) {
+      setPinFeedback({
+        kind: 'storage-error',
+        addedCount: 0,
+        totalSlots,
+        skippedCapCount: batchRes.skippedCapCount,
+      });
+      setPinStripOpen(true);
+      return;
+    }
+
+    if (batchRes.addedCount > 0) {
+      watchlistFunnel.watchlistPinned();
+    }
+
+    if (batchRes.skippedCapCount > 0) {
+      setPinFeedback({
+        kind: 'cap',
+        addedCount: batchRes.addedCount,
+        totalSlots,
+        skippedCapCount: batchRes.skippedCapCount,
+      });
+    } else if (batchRes.addedCount > 0) {
+      setPinFeedback({
+        kind: 'pinned',
+        addedCount: batchRes.addedCount,
+        totalSlots,
+        skippedCapCount: 0,
+      });
+    } else {
+      setPinFeedback({
+        kind: 'already',
+        addedCount: 0,
+        totalSlots,
+        skippedCapCount: 0,
+      });
+    }
+    setPinStripOpen(true);
+  }, [
+    allScannedPinned,
+    effectiveWatchlist,
+    onPinHostsBatch,
+    onToggleWatchHost,
+    pinFeedback?.kind,
+    pinStripOpen,
+    results,
+    scannedValidHosts,
+    setView,
+    watchedHostSet,
+    watchlistFunnel,
+  ]);
+
+  const handleDownloadPostScanIcs = useCallback(() => {
+    const pinnedCount = Math.max(
+      effectiveWatchlist.entries.length,
+      pinFeedback?.totalSlots ?? 0,
+      scannedValidHosts.length
+    );
+    if (pinnedCount <= 0) return;
+    const ok = downloadWatchlistResweepIcs(pinnedCount);
+    if (!ok) return;
+    watchlistFunnel.watchlistIcsDownloaded('workbench');
+    setIcsDownloaded(true);
+    if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+    icsTimerRef.current = window.setTimeout(() => setIcsDownloaded(false), 2400);
+  }, [
+    effectiveWatchlist.entries.length,
+    pinFeedback?.totalSlots,
+    scannedValidHosts.length,
+    watchlistFunnel,
+  ]);
 
   // Precompute maturity scorecards, ICP assessments, and extension blind-spot stats
   const scorecardsByHost = useMemo(() => {
@@ -1992,6 +2170,36 @@ export function IntelligenceWorkbench({
             </button>
           )}
 
+          {scannedValidHosts.length > 0 && !isScanning && (
+            <button
+              type="button"
+              className="bts-btn bts-btn-secondary bts-btn-sm wb-pin-batch-btn"
+              data-testid="pin-batch-watchlist-btn"
+              onClick={handlePostScanPinClick}
+            >
+              {pinFeedback?.kind === 'pinned' && allScannedPinned ? (
+                <>
+                  <Check size={13} style={{ color: 'var(--bts-status-ok)' }} aria-hidden="true" />
+                  <span>Pinned {scannedValidHosts.length} to Watchlist</span>
+                </>
+              ) : allScannedPinned ? (
+                <>
+                  <Check size={13} style={{ color: 'var(--bts-status-ok)' }} aria-hidden="true" />
+                  <span>
+                    In local Watchlist ({scannedValidHosts.length}/{scannedValidHosts.length})
+                  </span>
+                </>
+              ) : (
+                <>
+                  <Star size={13} aria-hidden="true" />
+                  <span>
+                    Track Stack Changes (Pin these {scannedValidHosts.length} to local Watchlist)
+                  </span>
+                </>
+              )}
+            </button>
+          )}
+
           <button
             type="button"
             className="bts-btn bts-btn-primary bts-btn-sm"
@@ -2003,6 +2211,113 @@ export function IntelligenceWorkbench({
           </button>
         </div>
       </div>
+
+      {/* Post-Scan Watchlist Pin Confirmation & Local .ics Strip (only opens on click — CLS = 0) */}
+      {pinStripOpen && pinFeedback && !isScanning && scannedValidHosts.length > 0 && (
+        <div
+          className="wb-pin-confirm-strip"
+          data-testid="pin-confirm-strip"
+          role="status"
+          aria-live="polite"
+        >
+          <div className="wb-pin-confirm-copy">
+            {pinFeedback.kind === 'storage-error' ? (
+              <span style={{ color: 'var(--bts-status-warn)', fontWeight: 500 }}>
+                Browser storage blocked or full — export JSON or allow localStorage.
+              </span>
+            ) : pinFeedback.kind === 'cap' ? (
+              <>
+                <span style={{ color: 'var(--bts-status-warn)', fontWeight: 500 }}>
+                  {pinFeedback.addedCount > 0
+                    ? `Pinned ${pinFeedback.addedCount} ${pinFeedback.addedCount === 1 ? 'account' : 'accounts'} before reaching the local limit (${MAX_WATCHLIST_HOSTS}/${MAX_WATCHLIST_HOSTS} hosts). Remove older entries in Watchlist to pin new accounts.`
+                    : `Local Watchlist is full (${MAX_WATCHLIST_HOSTS}/${MAX_WATCHLIST_HOSTS} hosts). Remove older entries in Watchlist to pin new accounts.`}
+                </span>
+                <span className="wb-pin-confirm-sub">
+                  100% browser-local snapshot &amp; calendar file — no account, no cloud crawler,
+                  no alert emails.
+                </span>
+              </>
+            ) : (
+              <>
+                <span style={{ display: 'inline-flex', alignItems: 'center', gap: '6px' }}>
+                  <Check
+                    size={14}
+                    style={{ color: 'var(--bts-status-ok)', flexShrink: 0 }}
+                    aria-hidden="true"
+                  />
+                  <span>
+                    {pinFeedback.addedCount > 0 ? (
+                      <>
+                        Pinned <strong className="bts-num">{pinFeedback.addedCount}</strong>{' '}
+                        {pinFeedback.addedCount === 1 ? 'account' : 'accounts'} to local Watchlist (
+                        <span className="bts-mono bts-num">
+                          {Math.max(effectiveWatchlist.entries.length, pinFeedback.totalSlots)}/
+                          {MAX_WATCHLIST_HOSTS}
+                        </span>{' '}
+                        local slots · 2-check anti-flake).
+                      </>
+                    ) : (
+                      <>
+                        All <strong className="bts-num">{scannedValidHosts.length}</strong>{' '}
+                        {scannedValidHosts.length === 1 ? 'account is' : 'accounts are'} in local
+                        Watchlist (
+                        <span className="bts-mono bts-num">
+                          {Math.max(effectiveWatchlist.entries.length, pinFeedback.totalSlots)}/
+                          {MAX_WATCHLIST_HOSTS}
+                        </span>{' '}
+                        local slots · 2-check anti-flake).
+                      </>
+                    )}
+                  </span>
+                </span>
+                <span className="wb-pin-confirm-sub">
+                  100% browser-local snapshot &amp; calendar file — no account, no cloud crawler,
+                  no alert emails.
+                </span>
+              </>
+            )}
+          </div>
+
+          <div className="wb-pin-confirm-actions">
+            {pinFeedback.kind !== 'storage-error' && (
+              <button
+                type="button"
+                className={`bts-btn bts-btn-signal bts-btn-sm${icsDownloaded ? ' is-copied' : ''}`}
+                data-testid="pin-confirm-ics-btn"
+                onClick={handleDownloadPostScanIcs}
+              >
+                {icsDownloaded ? (
+                  <>
+                    <Check size={13} aria-hidden="true" />
+                    <span>Reminder .ics downloaded</span>
+                  </>
+                ) : (
+                  <>
+                    <CalendarPlus size={13} aria-hidden="true" />
+                    <span>Add 30-Day Re-Sweep Reminder (.ics)</span>
+                  </>
+                )}
+              </button>
+            )}
+            <button
+              type="button"
+              className="bts-btn bts-btn-secondary bts-btn-sm"
+              onClick={() => setView('watchlist')}
+            >
+              Open Watchlist
+            </button>
+            <button
+              type="button"
+              className="bts-btn bts-btn-ghost bts-btn-sm wb-pin-dismiss-btn"
+              aria-label="Dismiss Watchlist confirmation"
+              onClick={() => setPinStripOpen(false)}
+            >
+              <X size={13} aria-hidden="true" />
+              <span className="wb-pin-dismiss-label">Dismiss</span>
+            </button>
+          </div>
+        </div>
+      )}
 
       {/* Explicit Failure / Timeout Recovery Strip */}
       {kpis.failedHosts.length > 0 && (
@@ -3171,6 +3486,10 @@ export function IntelligenceWorkbench({
                 inspectedHost={currentInspectedHost}
                 onInspectHost={inspectHost}
                 onRetryFailed={onRetryFailed}
+                onViewPack={onViewPackFromBridge ?? onViewPack}
+                onScanNextSlice={onScanNextSlice}
+                onPreviewSample120={onPreviewSample120}
+                onNavigate={onNavigate}
               />
             </Suspense>
           )}
@@ -3189,6 +3508,9 @@ export function IntelligenceWorkbench({
                 onRemoveHost={handleRemoveWatch}
                 onResweepWatchlist={resweepHandler}
                 onAcknowledgeDrift={handleAckDrift}
+                onViewPack={onViewPackFromBridge ?? onViewPack}
+                onPreviewSample120={onPreviewSample120}
+                onNavigate={onNavigate}
               />
             </Suspense>
           )}

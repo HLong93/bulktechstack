@@ -92,6 +92,40 @@ const COMPARISON_ROWS: readonly MatrixRow[] = [
   },
 ];
 
+const ANNUAL_BENCHMARK_ROWS: ReadonlyArray<{
+  tool: string;
+  annualSpend: string;
+  scope: string;
+  highlight?: boolean;
+}> = [
+  {
+    tool: 'BulkTechStack CSV Pack',
+    annualSpend: '$29 once (no annual renewal)',
+    scope: '5 × 250 unique domains · Live DoH DNS + SPF/DMARC · Lossless CRM IDs',
+    highlight: true,
+  },
+  {
+    tool: 'BuiltWith',
+    annualSpend: '$3,540 – $11,940 / year',
+    scope: 'Periodic server crawl · Basic caps at 2 technologies & 1 login',
+  },
+  {
+    tool: 'Wappalyzer',
+    annualSpend: '$2,400 – $5,400 / year',
+    scope: 'Frontend DOM & CRM sync · Annual Pro commitment',
+  },
+  {
+    tool: 'WhatRuns',
+    annualSpend: 'Free tab plugin · Enterprise ~$12,000 / year',
+    scope: 'Browser-tab DOM only · No bulk CSV in free plugin · No DNS/SPF/DMARC',
+  },
+  {
+    tool: 'RunsOnWhat',
+    annualSpend: '$2,388 – $3,588 / year',
+    scope: 'Reverse tool-to-company lists · No bring-your-own-CSV rejoin',
+  },
+];
+
 const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'How does CSV Pack billing work?',
@@ -521,7 +555,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                   whiteSpace: 'normal',
                 }}
               >
-                Compare annual spend vs BuiltWith, Wappalyzer &amp; RunsOnWhat
+                Compare annual spend vs BuiltWith, Wappalyzer, WhatRuns &amp; RunsOnWhat
               </a>
             </div>
           </div>
@@ -569,6 +603,70 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                 ))}
               </tbody>
             </table>
+          </div>
+        </div>
+      </section>
+
+      {/* Annual Competitor Spend Benchmark (strictly annual pricing — zero /mo substrings) */}
+      <section
+        className="bts-section bts-section-rule"
+        aria-labelledby="pricing-annual-benchmark-heading"
+      >
+        <div className="bts-container-wide">
+          <div style={{ marginBottom: '16px' }}>
+            <h2
+              id="pricing-annual-benchmark-heading"
+              className="bts-display"
+              style={{ margin: 0, fontSize: '1.5rem' }}
+            >
+              Annual competitor spend benchmark
+            </h2>
+            <p style={{ margin: '6px 0 0', fontSize: '0.875rem', color: 'var(--bts-ink-muted)' }}>
+              Public list ranges billed annually compared with a single $29 one-time CSV Pack.
+            </p>
+          </div>
+
+          <div className="pricing-annual-compare" data-testid="pricing-annual-compare">
+            <div className="pricing-annual-table-wrap">
+              <table
+                className="pricing-annual-table"
+                aria-label="Annual competitor spend benchmark"
+              >
+                <thead>
+                  <tr>
+                    <th>Tool</th>
+                    <th>Published annual spend</th>
+                    <th>Primary scope</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {ANNUAL_BENCHMARK_ROWS.map((row) => (
+                    <tr key={row.tool} className={row.highlight ? 'is-bts-row' : undefined}>
+                      <td data-label="Tool">{row.tool}</td>
+                      <td className="bts-mono bts-num" data-label="Published annual spend">
+                        {row.annualSpend}
+                      </td>
+                      <td data-label="Primary scope">{row.scope}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+
+            <div className="pricing-annual-foot">
+              <p className="cmp-trademark-note">
+                Competitor names are trademarks of their respective owners; annual ranges reflect
+                public list pricing verified Dec 2026.
+              </p>
+              <a
+                href="/csv-tech-stack-checker/?demo=agency-120"
+                onClick={(e) => go(e, '/csv-tech-stack-checker/?demo=agency-120')}
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                data-shipsite-sample=""
+              >
+                Preview 120-row sample
+              </a>
+            </div>
           </div>
         </div>
       </section>

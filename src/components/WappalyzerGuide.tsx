@@ -215,7 +215,8 @@ export function WappalyzerGuide({ onNavigate }: WappalyzerGuideProps) {
   const [copiedCsv, setCopiedCsv] = useState(false);
 
   function follow(event: MouseEvent<HTMLAnchorElement>) {
-    const href = event.currentTarget.pathname + event.currentTarget.hash;
+    const href =
+      event.currentTarget.pathname + event.currentTarget.search + event.currentTarget.hash;
     if (isStaticDocumentPath(href)) {
       return;
     }
@@ -557,14 +558,23 @@ export function WappalyzerGuide({ onNavigate }: WappalyzerGuideProps) {
                 check up to <strong>{FREE_ROWS} unique domains free</strong>—with no account and no
                 CRM integration.
               </p>
-              <a
-                href="/csv-tech-stack-checker/"
-                onClick={follow}
-                className="bts-btn bts-btn-primary bts-btn-sm"
-              >
-                <FileSpreadsheet size={14} aria-hidden="true" />
-                <span>Check {FREE_ROWS} domains free</span>
-              </a>
+              <div style={{ display: 'flex', flexWrap: 'wrap', gap: '8px' }}>
+                <a
+                  href="/csv-tech-stack-checker/"
+                  onClick={follow}
+                  className="bts-btn bts-btn-primary bts-btn-sm"
+                >
+                  <FileSpreadsheet size={14} aria-hidden="true" />
+                  <span>Check {FREE_ROWS} domains free</span>
+                </a>
+                <a
+                  href="/csv-tech-stack-checker/?demo=agency-120"
+                  onClick={follow}
+                  className="bts-btn bts-btn-secondary bts-btn-sm"
+                >
+                  <span>Launch 120-account sample</span>
+                </a>
+              </div>
             </div>
           </div>
         </div>
@@ -1059,6 +1069,13 @@ export function WappalyzerGuide({ onNavigate }: WappalyzerGuideProps) {
                 >
                   <FileSpreadsheet size={15} aria-hidden="true" />
                   <span>Check {FREE_ROWS} domains free</span>
+                </a>
+                <a
+                  href="/csv-tech-stack-checker/?demo=agency-120"
+                  onClick={follow}
+                  className="bts-btn bts-btn-secondary"
+                >
+                  <span>Launch 120-account sample</span>
                 </a>
                 <a
                   href="/pricing/#csv-pack"
