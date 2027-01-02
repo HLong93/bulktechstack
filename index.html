@@ -74,17 +74,74 @@
   <script type="application/ld+json" data-home-schema>
     {
       "@context": "https://schema.org",
-      "@type": "WebApplication",
-      "name": "BulkTechStack",
-      "applicationCategory": "DeveloperApplication",
-      "operatingSystem": "Any",
-      "url": "https://bulktechstack.com/",
-      "description": "Browser-local DNS-over-HTTPS observatory for B2B RevOps and engineering teams. Query live MX, TXT, CNAME, NS, CAA, and DMARC records to fingerprint 134 B2B vendors, run RFC 7208 SPF audits, and enrich CRM CSVs with zero server storage.",
-      "offers": {
-        "@type": "Offer",
-        "price": "0",
-        "priceCurrency": "USD"
-      }
+      "@graph": [
+        {
+          "@type": "WebApplication",
+          "name": "BulkTechStack",
+          "applicationCategory": "DeveloperApplication",
+          "operatingSystem": "Any",
+          "url": "https://bulktechstack.com/",
+          "description": "Browser-local DNS-over-HTTPS observatory for B2B RevOps and engineering teams. Query live MX, TXT, CNAME, NS, CAA, and DMARC records to fingerprint 134 B2B vendors, run RFC 7208 SPF audits, and enrich CRM CSVs with zero server storage.",
+          "offers": {
+            "@type": "Offer",
+            "price": "0",
+            "priceCurrency": "USD"
+          }
+        },
+        {
+          "@type": "Organization",
+          "@id": "https://bulktechstack.com/#organization",
+          "name": "BulkTechStack",
+          "url": "https://bulktechstack.com/",
+          "description": "Bulk DNS, SPF, MX, DMARC & tech-stack CSV auditing for RevOps analysts and growth engineers.",
+          "sameAs": [
+            "https://www.youtube.com/@jamiehubuilds",
+            "https://bsky.app/profile/jamiehubuilds.bsky.social",
+            "https://x.com/jamiehubuilds",
+            "https://dev.to/jamiehubuilds",
+            "https://www.pinterest.com/jamiehubuilds/",
+            "https://github.com/HLong93",
+            "https://hlongstudio.hashnode.dev/"
+          ],
+          "founder": {
+            "@type": "Person",
+            "@id": "https://bulktechstack.com/#founder",
+            "name": "Jamie Hu",
+            "alternateName": "@jamiehubuilds",
+            "sameAs": [
+              "https://www.youtube.com/@jamiehubuilds",
+              "https://bsky.app/profile/jamiehubuilds.bsky.social",
+              "https://x.com/jamiehubuilds",
+              "https://dev.to/jamiehubuilds",
+              "https://www.pinterest.com/jamiehubuilds/",
+              "https://github.com/HLong93"
+            ]
+          },
+          "parentOrganization": {
+            "@type": "Organization",
+            "name": "HLong Studio",
+            "alternateName": "@jamiehubuilds",
+            "sameAs": [
+              "https://www.youtube.com/@jamiehubuilds",
+              "https://bsky.app/profile/jamiehubuilds.bsky.social",
+              "https://x.com/jamiehubuilds",
+              "https://dev.to/jamiehubuilds",
+              "https://www.pinterest.com/jamiehubuilds/",
+              "https://github.com/HLong93",
+              "https://hlongstudio.hashnode.dev/"
+            ]
+          }
+        },
+        {
+          "@type": "WebSite",
+          "@id": "https://bulktechstack.com/#website",
+          "name": "BulkTechStack",
+          "url": "https://bulktechstack.com/",
+          "publisher": {
+            "@id": "https://bulktechstack.com/#organization"
+          }
+        }
+      ]
     }
   </script>
   </head>

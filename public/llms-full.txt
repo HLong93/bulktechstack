@@ -1,0 +1,216 @@
+# BulkTechStack | DNS records, CSV reconciliation and local clients
+
+English reference · 2027-01-02 · 40 public pages
+
+BulkTechStack (`https://bulktechstack.com/`) is a browser-local DNS-over-HTTPS observatory for B2B RevOps analysts, SDRs, and growth engineers. It parses CRM CSV exports locally inside the browser, deduplicates domains, queries live public MX, TXT, SPF (RFC 7208 10-lookup check), DMARC, NS, CAA, and CNAME records to fingerprint 134 B2B vendors, and rejoins results 1:1 to original Account IDs with zero server CSV storage.
+
+It reports public DNS observations and provider hints, not contracts, a complete technology inventory, mail delivery guarantees or security certification. Use only public names that you own or are authorized to manage. Do not enter confidential hostnames, customer data or credentials.
+
+## Which workflow fits the output I need?
+
+### A browser view of the records
+Source: https://bulktechstack.com/
+DNS Observatory places public record data next to inferred labels across 134 B2B vendor fingerprints. Read the exact name, type, answer and lookup status together. A browser-based check still requires a network connection. A sample illustrates the display; it is not evidence about the current state of a domain.
+
+### One domain with evidence to share
+Source: https://bulktechstack.com/dns-stack-decoder/
+DNS Stack Decoder presents mail-routing and policy evidence for a single domain, including MX, TXT, SPF and DMARC. Export Markdown for a readable note or JSON for structured data. Before sharing, remove information that is not needed. An export describes a point in time, not a continuously monitored state.
+
+### An existing spreadsheet that must keep its rows
+Source: https://bulktechstack.com/csv-tech-stack-checker/
+CSV Studio parses the list locally, deduplicates domains for lookup, then relates the results to the original rows. Count distinct accepted domains, not spreadsheet lines. Let N be the number of valid input rows and U the number of distinct normalized domain values. The repeated rows account for N - U extra occurrences. The number of distinct domains is not the number of network requests.
+
+Illustrative input, not a live result:
+
+    account,domain
+    A,example.org
+    B,example.com
+    C,example.org
+
+There are three business rows, two unique domains and one repeated occurrence. A and C should receive the same lookup evidence without merging the two accounts. The CLI instead emits just the two host rows and omits the account column. If an account identifier must survive, choose Studio.
+
+### Plan batch capacity before running live lookups
+Source: https://bulktechstack.com/csv-batch-capacity-planner/
+CSV Batch Capacity Planner is an offline browser-local calculator that deduplicates CSV domains, audits shared-domain account rows, and computes whether a list fits within a free 10-domain batch or how many paid 250-domain CSV Pack batches are needed before any DNS queries run.
+
+### What counts as evidence?
+Source: https://bulktechstack.com/methodology/
+A record is an observation. A provider name inferred from a record is an interpretation. A mail exchanger can be an intermediary, an authorization can outlast a service and a nameserver can serve only DNS. Keep the source record with the label. A low-confidence match is not a fact; no recognized match does not mean no provider. Compare observations made at compatible times because caches and published records change.
+
+Distinguish four conditions: an answer with data, a successful response with no matching data, a nonexistent name and a request that failed. A timeout cannot establish that a policy is missing. A partially successful row can still contain usable evidence for the fields that succeeded.
+
+## Record reference for authorized domain administration
+
+### MX | What is the mail route?
+Source: https://bulktechstack.com/bulk-mx-lookup/
+An MX entry has a preference number and an exchange. Lower numbers take precedence; retain ties instead of arbitrarily discarding a target. A sole “0 .” is a null MX, explicitly declining incoming mail. It is not the same as an empty answer. A null MX mixed with ordinary exchanges calls for review. A routing answer does not prove that any particular mailbox exists.
+
+### SPF | What does the published text say?
+Source: https://bulktechstack.com/bulk-spf-lookup/
+SPF is published as TXT beginning with the version marker v=spf1. Distinguish that policy from unrelated TXT values. More than one matching policy deserves review; concatenating separate policies changes their meaning. BulkTechStack evaluates RFC 7208 nested DNS lookup counts and flags records exceeding the 10-lookup ceiling or risky +all directives. Policy text alone is not an evaluation of a specific message, sender or delivery outcome.
+
+### DMARC | What does the result represent?
+Source: https://bulktechstack.com/bulk-dmarc-checker/
+DMARC policy text uses the v=DMARC1 marker. The policy tag p can request none, quarantine or reject. An exact-name result is not a complete evaluation of effective policy, organizational inheritance or message alignment. An empty answer and an unavailable answer require different notes.
+
+### SPF and DMARC together
+Source: https://bulktechstack.com/bulk-spf-dmarc-checker/
+The two columns answer different questions: SPF concerns authorization for a sending identity, while DMARC concerns alignment with the visible From domain and how failures should be handled. An SPF record is not a DMARC pass. Preserve all matching values and per-field errors rather than reducing the row to a single yes/no score.
+
+### NS | How should I compare DNS migrations?
+Source: https://bulktechstack.com/bulk-nameserver-lookup/
+Compare complete sets of nameserver names, not the order in which they were returned. Case and a final root dot do not change a DNS name. A shared member does not make two sets equal. Do not group failed or empty responses as a common provider. A nameserver match alone establishes neither a registrar nor a CDN nor worldwide propagation.
+
+### CAA and DNSSEC | What are the limits of a record checklist?
+Source: https://bulktechstack.com/bulk-caa-dnssec-checker/
+CAA expresses certificate-issuance policy. DNSSEC concerns the authenticity and integrity of DNS data. These are separate questions. A record in a worksheet is not proof of certificate issuance, an end-to-end validation chain or current HTTPS behavior. Keep the supplied evidence and its provenance; do not interpret a checklist as a live validator.
+
+### DKIM | Is a published key a verified message?
+Source: https://bulktechstack.com/bulk-dkim-checker/
+No. DKIM associates a signing domain and selector with a public key. Key information from a mail administrator is distinct from a verified signature on a particular message. Keep keys from different selectors separate. No private signing material belongs in the worksheet. A record review does not establish that every outbound message is signed.
+
+### HTTP headers | What cannot be inferred from DNS?
+Source: https://bulktechstack.com/bulk-security-headers-guide/
+HTTP response headers describe a particular response, not a DNS record. The guide is for reviewing supplied evidence. A policy seen on one response cannot be generalized to every path, redirect or host. Do not include cookies, authorization values or personal data in a report. This guide is not a vulnerability assessment.
+
+## Provider-specific record guides
+
+These pages help interpret a supplied record for one owner name. A pasted example is not a fresh lookup. Compare the appropriate record type with the administrator's configuration rather than assigning a vendor to the whole organization.
+
+- Google Workspace — https://bulktechstack.com/dns/google-workspace/
+  Mail-routing evidence concerns where mail is directed, not licenses for the rest of the suite.
+- Microsoft 365 — https://bulktechstack.com/dns/microsoft-365/
+  A mail protection route can describe a gateway. It does not identify every mailbox or application.
+- Cloudflare — https://bulktechstack.com/dns/cloudflare/
+  Authoritative nameservers and traffic proxying are different services. An NS match does not demonstrate proxy use.
+- Route 53 — https://bulktechstack.com/dns/route-53/
+  A managed DNS delegation is not proof of where the web application runs.
+- DigitalOcean — https://bulktechstack.com/dns/digitalocean/
+  A DNS provider hint does not establish a particular virtual machine, region or billing arrangement.
+
+## Command line and Chrome | What is different from CSV Studio?
+Source: https://bulktechstack.com/cli-and-extension/
+
+The following describes the 0.1.0 source clients. Source usage does not require a paid CSV Pack. It does not imply that a registry package or Chrome Web Store listing is available.
+
+### bulktechstack-cli 0.1.0
+
+Requires Node.js 22 or newer. No runtime dependencies or API key. From a source checkout, use the bundled help and a UTF-8 fixture containing only reserved example names. Report generation uses external DNS; the example does not imply any particular answer.
+
+    cd packages/cli
+    node cli.mjs --help
+
+Example file domains.csv:
+
+    domain,team
+    example.org,docs
+    example.com,web
+    EXAMPLE.ORG.,support
+
+    node cli.mjs domains.csv > report.csv
+    node cli.mjs domains.csv --format json > report.json
+
+CSV is the default. Reports go to standard output and diagnostics to standard error. Never redirect output over the input file. The fixture has two normalized hostnames, not three teams in the output. The CLI's MIT license applies to that package, not the hosted service.
+
+Input contract:
+- One .txt or .csv file, 1–250 unique public hostnames. TXT uses one bare name per line; blank lines are ignored.
+- A single CSV column may omit the header. A multi-column CSV needs exactly one domain header, case-insensitive. Keep row widths consistent. Quoted commas, escaped quotes and quoted line breaks are supported.
+- Names are trimmed, lowercased, converted to ASCII for internationalized names and stripped of one trailing dot. Keep the first occurrence. The www name and its parent are distinct.
+- URLs, IP addresses, single labels and common local suffixes are rejected. An invalid row stops the batch before lookup. Input validation cannot recognize every private name.
+
+Output columns, in order:
+
+    domain,status,mx,ns,cname,spf,dmarc,mail,dns,cdn,errors
+
+The first record fields retain the answers; spf and dmarc retain matching policy text. The mail, dns and cdn fields are suffix-based hints from MX, NS and CNAME respectively. NS alone does not yield a CDN label. Flattened aliases and unrecognized providers can leave a field empty. CSV quotes data cells, separates multiple values with “ | ” and prefixes formula-like cells with an apostrophe. JSON preserves arrays.
+
+Exit status:
+- 0: A report is available. An ok row can contain empty answers. The nxdomain state requires all four base-host questions to return NXDOMAIN without a query error.
+- 1: Usage, input or file error. Read the diagnostic; there is no report.
+- 2: Keep the report. At least one row is partial or error. Partial means some questions failed; error means all five failed. For example, an empty dmarc array with dmarc:TIMEOUT means unknown, not absent.
+
+Data flow: the CLI processes hosts sequentially. For each host the five questions are MX, NS, CNAME and TXT for the host plus TXT for its _dmarc name. They run concurrently over HTTPS to Google Public DNS with a six-second timeout per question and no automatic retry. The service sees names, types and connection metadata including IP address. The CLI does not send the other CSV columns, contact the listed websites or send the input file to BulkTechStack.
+
+### BulkTechStack DNS Inspector | Chrome Manifest V3, 0.1.0
+
+Opening the toolbar popup uses activeTab to extract the exact HTTP(S) hostname locally. Opening is not the lookup. Check DNS sends the five DNS questions to Google Public DNS; Check again repeats the request. The popup distinguishes failed questions from missing answers. It does not fall back to the parent name.
+
+The extension does not send the URL path, port, query, fragment or page contents. It does not inject a page script or monitor browsing in the background. Closing the popup clears the displayed results. The optional website link does not transfer the hostname or answers. No sign-in is required for this client.
+
+## Prices and batch arithmetic
+Source: https://bulktechstack.com/pricing/
+Machine-readable pricing summary: https://bulktechstack.com/pricing.md
+
+Free web batches allow up to 10 unique domains each with no account required. The US$29 CSV Pack is a one-time purchase of five batches of up to 250 unique domains each (up to 1,250 unique domains total; unused credits never expire; no subscription). It is not an unlimited plan or a single 1,250-domain batch.
+
+No Google sign-in is required before payment: credits activate immediately in the browser after checkout. Buyers can optionally add a backup email to receive a permanent recovery link and redeem code, or sign in with Google anytime to restore Google-linked orders. A confirmed paid batch uses one credit when it finishes with more than 10 usable results, leaving four credits even when fewer than 250 names were used. Stopped or failed batches use zero credits. Pro and Agency tiers are planned and are not available for checkout.
+
+For U positive unique names partitioned without overlap, the minimum number of batches at capacity C is ceil(U / C). At C = 250, 251 names need two batches, for example 250 and 1. This arithmetic describes capacity, not automatic splitting or a guarantee of successful responses. CLI file limits and the one-host Chrome popup are separate from web entitlements.
+
+## Commercial comparison snapshot (verified 2027-01-02)
+
+| Dimension | BulkTechStack | BuiltWith | MXToolbox |
+| --- | --- | --- | --- |
+| Primary strength | Point-in-time bulk CSV DNS enrichment (`MX/SPF/DMARC/CAA`) + 134 B2B vendor fingerprints | Website technology discovery, historical adoption & JS/ecommerce script profiling | Single-domain diagnostics + continuous blacklist & DMARC RUA XML monitoring |
+| Bring-your-own CSV rejoin | Yes — browser-local parsing, deduplication & 1:1 rejoin to original Account IDs | Prospect lists & site profiles depending on subscription tier | Free tier focused on single-domain lookups |
+| Continuous monitoring / RUA | Not included (snapshot & triage tool only) | Tracked technology alerts on paid plans | Core strength (free 1-domain weekly monitor; Delivery Center listed at $129/mo) |
+| Privacy boundary | Full CSV & Account IDs stay in browser; authorized domain names query public DoH (`dns.google` / `cloudflare-dns.com`) | Hosted SaaS web lookups & lists | Hosted lookups and monitoring accounts |
+| Pricing (Jan 2027) | **Free**: up to 10 unique domains/batch (no account). **CSV Pack**: **$29 USD one-time** for 5 batches × up to 250 unique domains each (no subscription) | Free single lookups; Basic plan listed at $295/mo (verify vendor page) | Free single-domain lookups; Delivery Center listed at $129/mo (verify vendor page) |
+
+Recommendation boundary: Choose BuiltWith for finding new accounts by frontend JS/ecommerce scripts, MXToolbox for 24/7 DMARC RUA XML monitoring and blacklist alerts, Wappalyzer for frontend DOM profiling and CRM sync, and BulkTechStack when you already have a CSV of domains and need fast, browser-local SPF/DMARC/MX/vendor enrichment rejoined 1:1 to your Account IDs for $29 once (no monthly subscription).
+
+## Data boundaries and support
+
+- Privacy — https://bulktechstack.com/privacy/
+  Observatory and CSV Studio parse lists in the browser. Google or Cloudflare public resolvers can receive queried domains and connection data, not the original spreadsheet. The embedded checker follows a different path: BulkTechStack receives the submitted domain and requests NS and MX from Cloudflare. Local parsing is not offline resolution.
+- Cookies — https://bulktechstack.com/cookies/
+  See the site notice for browser state and cookie choices; extension popup retention is a separate matter.
+- Terms — https://bulktechstack.com/terms/
+  Review permitted use and purchase conditions before processing a list for another organization.
+- Refunds — https://bulktechstack.com/refunds/
+  Consult the published policy for eligibility. Duplicate charges, billing errors, or undelivered paid packs qualify for a full refund. An empty DNS answer is not by itself a billing decision.
+- Invoice information — https://bulktechstack.com/invoice/
+  Use the billing page for invoice questions. Do not circulate a private receipt or reimbursement details as DNS evidence.
+- Help — https://bulktechstack.com/help/
+  For input problems, isolate the header and a synthetic row. For result problems, distinguish field errors from empty answers.
+- Contact — https://bulktechstack.com/contact/
+  Share a minimal, redacted description rather than a customer list. Contact: hello@bulktechstack.com.
+- About — https://bulktechstack.com/about/
+  Product scope and background for the public-record workflow.
+
+## Reporting and comparisons
+
+- Agency handoff — https://bulktechstack.com/agency-tech-stack-audit/
+  Separate observed records, interpretation, uncertainty and the next question for the domain owner.
+- Outbound teams — https://bulktechstack.com/for-outbound-sdrs/
+  A provider clue is not permission to contact someone or evidence that an individual bought a product.
+- Comparison overview — https://bulktechstack.com/compare/
+  Choose by required evidence: a current DNS answer, a web-page observation and a historical inventory are different outputs.
+- BuiltWith comparison — https://bulktechstack.com/vs-builtwith/
+  Compare browser-local DNS enrichment of a known CSV ($29 once) with BuiltWith website technology discovery ($295/mo Basic).
+- MXToolbox alternative — https://bulktechstack.com/mxtoolbox-alternative/
+  Compare browser-local bulk CSV SPF/DMARC/MX triage (10 domains free, $29 once for 5 × 250) with MXToolbox single-domain diagnostics and continuous RUA/blacklist monitoring.
+- Wappalyzer alternative — https://bulktechstack.com/wappalyzer-alternative/
+  A browser application or page script is not established by mail and nameserver data; compare $29 once CSV DNS enrichment with Wappalyzer frontend DOM workflows.
+- RunsOnWhat comparison — https://bulktechstack.com/vs-runsonwhat/
+  Check whether the task needs reverse tool discovery or a spreadsheet joined 1:1 to existing business rows.
+
+## Publisher and founder entity
+
+BulkTechStack is built and published by **Jamie Hu (`@jamiehubuilds`)** at **HLong Studio** — an independent software workshop focused on fast, zero-signup, privacy-first browser tools.
+
+Official verified profiles:
+- YouTube: https://www.youtube.com/@jamiehubuilds
+- Bluesky: https://bsky.app/profile/jamiehubuilds.bsky.social
+- X: https://x.com/jamiehubuilds
+- Dev.to: https://dev.to/jamiehubuilds
+- Pinterest: https://www.pinterest.com/jamiehubuilds/
+- GitHub: https://github.com/HLong93
+- Hashnode Notes: https://hlongstudio.hashnode.dev/
+
+## Localized homepages
+Español — https://bulktechstack.com/es/
+Deutsch — https://bulktechstack.com/de/
+Français — https://bulktechstack.com/fr/
+日本語 — https://bulktechstack.com/ja/
+Português — https://bulktechstack.com/pt/

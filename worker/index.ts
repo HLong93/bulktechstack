@@ -188,7 +188,7 @@ export async function handleEmailReport(
   writeFunnelPoint(env, ['email_report', emailed ? 'emailed' : 'stored', sourcePath], [marketingOptIn, 1], ['email_report']);
   return Response.json({ ok: true, id, stored: true, emailed }, { status: 200, headers: apiPrivateHeaders });
 }
-const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/favicon.svg', '/clarity-consent.js', '/brand/logo.svg']);
+const publicFiles = new Set(['/robots.txt', '/sitemap.xml', '/llms.txt', '/llms-full.txt', '/pricing.md', '/favicon.svg', '/clarity-consent.js', '/brand/logo.svg']);
 const publicPress = /^\/press\/[a-z0-9-]+\.png$/;
 const fingerprinted = /^\/assets\/[^/]+-[\w-]{8}\.(?:js|css)$/;
 
@@ -242,8 +242,10 @@ async function serveStatic(request: Request, env: Env, url: URL): Promise<Respon
     status = 404;
   }
   const headers = new Headers(asset.headers);
-  if (pathname === '/llms.txt' && status === 200) {
+  if ((pathname === '/llms.txt' || pathname === '/llms-full.txt') && status === 200) {
     headers.set('Content-Type', 'text/plain; charset=utf-8');
+  } else if (pathname === '/pricing.md' && status === 200) {
+    headers.set('Content-Type', 'text/markdown; charset=utf-8');
   }
   headers.set('Cache-Control', noStore['Cache-Control']);
   headers.delete('Cloudflare-CDN-Cache-Control');

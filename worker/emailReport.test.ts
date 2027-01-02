@@ -44,14 +44,18 @@ afterEach(() => {
 });
 
 describe('2026 telemetry, SEO, and email lead capture', () => {
-  it('embeds valid WebApplication + DeveloperApplication JSON-LD on homepage only without aggregateRating', () => {
+  it('embeds valid WebApplication + Organization sameAs + WebSite JSON-LD graph on homepage only without aggregateRating', () => {
     const shell = read('index.html');
     const homeHtml = renderPage(shell, '/');
     const matches = [...homeHtml.matchAll(/<script type="application\/ld\+json"[^>]*>([\s\S]*?)<\/script>/g)];
     expect(matches).toHaveLength(1);
     const jsonLd = JSON.parse(matches[0][1]);
-    expect(jsonLd).toMatchObject({
-      '@context': 'https://schema.org',
+    expect(jsonLd['@context']).toBe('https://schema.org');
+    expect(Array.isArray(jsonLd['@graph'])).toBe(true);
+    const webApp = jsonLd['@graph'].find((item: Record<string, unknown>) => item['@type'] === 'WebApplication');
+    const org = jsonLd['@graph'].find((item: Record<string, unknown>) => item['@type'] === 'Organization');
+    const webSite = jsonLd['@graph'].find((item: Record<string, unknown>) => item['@type'] === 'WebSite');
+    expect(webApp).toMatchObject({
       '@type': 'WebApplication',
       name: 'BulkTechStack',
       applicationCategory: 'DeveloperApplication',
@@ -59,7 +63,25 @@ describe('2026 telemetry, SEO, and email lead capture', () => {
       url: 'https://bulktechstack.com/',
       offers: { '@type': 'Offer', price: '0', priceCurrency: 'USD' },
     });
-    expect(JSON.stringify(jsonLd)).not.toMatch(/aggregateRating|ratingValue/i);
+    expect(org).toMatchObject({
+      '@type': 'Organization',
+      '@id': 'https://bulktechstack.com/#organization',
+      name: 'BulkTechStack',
+      url: 'https://bulktechstack.com/',
+      founder: {
+        '@type': 'Person',
+        '@id': 'https://bulktechstack.com/#founder',
+        name: 'Jamie Hu',
+        alternateName: '@jamiehubuilds',
+      },
+    });
+    expect(webSite).toMatchObject({
+      '@type': 'WebSite',
+      '@id': 'https://bulktechstack.com/#website',
+      url: 'https://bulktechstack.com/',
+      publisher: { '@id': 'https://bulktechstack.com/#organization' },
+    });
+    expect(JSON.stringify(jsonLd)).not.toMatch(/aggregateRating|ratingValue|hlongwebstudio/i);
   });
 
   it('allows all 6 AI search crawlers in robots.txt while preserving Disallow and Sitemap', () => {
