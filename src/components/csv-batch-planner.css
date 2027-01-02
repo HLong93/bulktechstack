@@ -145,7 +145,7 @@
 .bcp-chip-btn.is-active {
   background: var(--bts-action-bg);
   color: var(--bts-action-ink);
-  border-color: var(--bts-action-bg);
+  border-color: var(--bts-action-border, var(--bts-action-bg));
 }
 
 .bcp-chip-btn:focus-visible {

@@ -10,7 +10,7 @@
 ## 1. Visual Philosophy & Architectural Rules
 
 1. **Machined Monochrome Chrome + Pure Spectral Data**:
-   - Primary actions use tactile monochrome keycaps: **Machined Chalk** (`#F3F2EE` / `#090A0C` ink) in Carbon Observatory, **Machined Carbon Ink** (`#111317` / `#F7F7F5` ink) in Archival Drafting Lab.
+   - Primary actions use tactile high-contrast keycaps with light ink in both themes: **Calibrated Oscilloscope Teal** (`#075462` fill / `#2EC4D6` rim / `#FFFFFF` ink) in Carbon Observatory, **Machined Carbon Ink** (`#111317` / `#F7F7F5` ink) in Archival Drafting Lab.
    - Color is reserved strictly for live DNS telemetry: Calibrated Oscilloscope Cyan (`#2EC4D6` / `#096574`) for focus, active trace, blind-spot proofs, and live wire beams, plus 5 spectral vendor category wavelengths (`ai`, `crm`, `security`, `cloud`, `workspace`).
 2. **0px Hairline Architecture (Zero Rounded-Card Soup)**:
    - `0px`: Full-bleed cockpit panes, KPI strata, ICP playbook strip, workbench control bars, continuous tables, Watchlist split, 134+2 Atlas directory, CSV Studio split, Pricing tariff ledger, `/compare/` Arena ledger, ROI Calculator shell, Methodology sections.
@@ -43,7 +43,7 @@
 | `--bts-ink-secondary` | `#C9C8C2` | `#2E323A` | Body prose, wire excerpts, outreach copy |
 | `--bts-ink-muted` | `#A5A49D` | `#4F545D` | Table headers, labels, disclosures |
 | `--bts-ink-subtle` | `#94938C` | `#595E68` | Timestamps, resolver tags, placeholders |
-| `--bts-action-bg` / `-hover` / `-ink` | `#F3F2EE` / `#FFFFFF` / `#090A0C` | `#111317` / `#242830` / `#F7F7F5` | Primary keycap CTA |
+| `--bts-action-bg` / `-hover` / `-ink` | `#075462` / `#0A6170` / `#FFFFFF` | `#111317` / `#242830` / `#F7F7F5` | Primary keycap CTA |
 | `--bts-signal` / `-bright` / `-ink` | `#2EC4D6` / `#67DCEB` / `#051317` | `#096574` / `#064C57` / `#FFFFFF` | Focus ring, blind-spot meter, SPF active segs, ROI savings |
 | `--bts-status-ok` (`-dot`) | `#5EE2A6` (`#34C785`) | `#0A6847` (`#0F8A5F`) | Match, `Hot` ICP fit, `Added` drift, SPF safe, `p=reject` |
 | `--bts-status-warn` (`-dot`) | `#F0C065` (`#E5A93C`) | `#8A4B04` (`#C4730A`) | Partial, `Warm` ICP fit, `Pending 1/2` drift, SPF warn |

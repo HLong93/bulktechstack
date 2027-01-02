@@ -162,7 +162,7 @@ dialog.purchase-panel::backdrop{
   border-color:color-mix(in srgb,var(--account-text) 28%,transparent);
   background:var(--account-surface);
 }
-.purchase-panel .panel-signout:disabled{opacity:.55;cursor:not-allowed}
+.purchase-panel .panel-signout:disabled{opacity:1;background:var(--bts-btn-disabled-bg,var(--account-surface));border-color:var(--bts-btn-disabled-border,var(--account-line));color:var(--bts-btn-disabled-ink,var(--account-text));cursor:not-allowed}
 .purchase-panel .panel-error{
   margin:12px 0 0;padding:9px 12px;
   border:1px solid color-mix(in srgb,#ef4444 45%,transparent);
