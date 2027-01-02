@@ -6,7 +6,7 @@ const heading = 'BulkTechStack vs BuiltWith';
 const path = '/vs-builtwith/';
 const questions = [
   ['Does the $29 CSV Pack renew?',
-    'No. You pay once for five batches of up to 250 unique domains each. Unused credits do not expire. Sign in with Google before payment and use the same account to recover your credits.'],
+    'No. You pay once for five batches of up to 250 unique domains each. Unused credits do not expire. No Google sign-in required before payment — credits activate in this browser with an optional backup email recovery link or redeem code.'],
   ['Can I check a CSV for free?',
     'Yes. Check up to 10 unique domains per batch without an account. Include two rows with the same domain and different account IDs to test how the export rejoins your data.'],
   ['Can DNS tell me which shopping cart a store uses?',

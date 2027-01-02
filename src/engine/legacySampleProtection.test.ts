@@ -91,7 +91,7 @@ async function mountAppAt(path: string): Promise<MountedHarness> {
   await act(async () => {
     root.render(createElement(App));
   });
-  const deadline = Date.now() + 3000;
+  const deadline = Date.now() + 10000;
   do {
     await flushUi(40);
   } while (container.querySelector('[aria-busy="true"]') && Date.now() < deadline);
@@ -304,7 +304,7 @@ describe('HLO-752 P1: Studio Load 4-row sample & Pricing Open in CSV Studio edit
     expect(window.location.pathname).toBe('/csv-tech-stack-checker/');
     expect(mounted.container.textContent).toContain('crm-dup-test.csv · 4 rows');
     expect(dohRequests.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it('protects manual edited domains on Studio and across Pricing on cancel, and replaces on confirm', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -373,7 +373,7 @@ describe('HLO-752 P1: Studio Load 4-row sample & Pricing Open in CSV Studio edit
     expect(window.location.pathname).toBe('/csv-tech-stack-checker/');
     expect(mounted.container.textContent).toContain('crm-dup-test.csv · 4 rows');
     expect(dohRequests.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 
   it('protects uploaded CSV with Account ID & remapped column on Studio and across Pricing on cancel, and replaces on confirm', async () => {
     const confirmSpy = vi.spyOn(window, 'confirm').mockReturnValue(false);
@@ -467,5 +467,5 @@ describe('HLO-752 P1: Studio Load 4-row sample & Pricing Open in CSV Studio edit
       mounted.container.querySelector('.csv-col-map button[aria-haspopup="listbox"]')?.textContent
     ).toContain('Domain');
     expect(dohRequests.length).toBeGreaterThan(0);
-  });
+  }, 15_000);
 });

@@ -54,7 +54,7 @@ const articles = [
   {
     id: 'csv-pack', category: 'Billing',
     question: 'Is the $29 CSV Pack a subscription? When is a credit used?',
-    answer: 'No. One USD 29 purchase gives you five batch credits with no automatic renewal or expiration. No Google sign-in is required before payment — credits activate in your browser and can be backed up via an optional recovery link or Google account.',
+    answer: 'No. One USD 29 purchase gives you five batch credits with no automatic renewal or expiration. No Google sign-in required before payment — credits activate in your browser and can be backed up via an optional recovery link or Google account.',
     next: `A completed paid batch uses one credit when it returns more than ${FREE_ROWS} usable results. Stopped or failed batches use none. Check your balance before repeating a run if the confirmation was interrupted.`,
     link: '/pricing/', label: 'Check current pricing',
   },

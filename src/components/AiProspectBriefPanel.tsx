@@ -753,7 +753,7 @@ export function AiProspectBriefPanel({
                 <p className="aipb-bridge-account bts-mono">
                   {billing?.account
                     ? 'Check your account before continuing to Waffo.'
-                    : 'Next: Sign in with Google, then review your order on Waffo.'}
+                    : 'No account required — pay $29 once via Waffo with optional backup email or recovery code.'}
                 </p>
 
                 <div className="aipb-bridge-actions">

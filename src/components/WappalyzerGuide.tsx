@@ -878,8 +878,9 @@ export function WappalyzerGuide({ onNavigate }: WappalyzerGuideProps) {
                   checker takes a different server path through our Cloudflare Worker.
                 </li>
                 <li>
-                  <strong>Checkout account:</strong> purchasing a $29 CSV Pack requires Google
-                  sign-in so unused batch credits stay recoverable across sessions.
+                  <strong>Direct checkout &amp; recovery:</strong> no Google sign-in required before
+                  paying for a $29 one-time CSV Pack — credits activate in this browser, with an optional
+                  backup email recovery link or redeem code to restore unused batches across sessions.
                 </li>
               </ul>
             </article>

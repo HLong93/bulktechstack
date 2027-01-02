@@ -406,7 +406,10 @@ describe('AiProspectBriefPanel regression suite (P0 PII & P1 retry/abort/stale-r
     expect(bridge.textContent).toContain(
       'Your CSV and CRM Account IDs stay in your browser. DNS providers only receive the domains you check.'
     );
-    expect(bridge.textContent).toContain('Next: Sign in with Google, then review your order on Waffo.');
+    expect(bridge.textContent).toContain(
+      'No account required — pay $29 once via Waffo with optional backup email or recovery code.'
+    );
+    expect(bridge.textContent).not.toMatch(/Sign in with Google/i);
     expect(bridge.textContent).toContain('Replace with your own CSV anytime — credits apply to your real lists.');
     expect(bridge.textContent).toContain('105 unique domains → 10 more manual free rounds vs. 1 paid batch credit (up to 250/run)');
     expect(bridge.textContent).toContain('Review CSV Pack — $29 once (5 × 250 domains)');

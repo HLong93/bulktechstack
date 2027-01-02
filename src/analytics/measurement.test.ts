@@ -12,6 +12,8 @@ async function setup(options: {
   gpc?: boolean;
   consent?: boolean;
   choice?: 'yes' | 'no' | null;
+  legacyV2?: 'yes' | 'no' | null;
+  legacyV1?: 'yes' | 'no' | null;
   version?: string;
   htmlVersion?: string;
 } = {}) {
@@ -43,8 +45,14 @@ async function setup(options: {
     return new Response(null, { status: 204 });
   });
   vi.stubGlobal('window', win);
-  vi.stubGlobal('localStorage', { getItem: (key: string) => key === 'analytics-choice-v3'
-    ? (options.choice === undefined ? 'yes' : options.choice) : null });
+  vi.stubGlobal('localStorage', {
+    getItem: (key: string) => {
+      if (key === 'analytics-choice-v3') return options.choice === undefined ? 'yes' : options.choice;
+      if (key === 'analytics-choice-v2') return options.legacyV2 ?? null;
+      if (key === 'clarity-choice-v1') return options.legacyV1 ?? null;
+      return null;
+    },
+  });
   vi.stubGlobal('document', doc);
   vi.stubGlobal('navigator', {
     webdriver: options.webdriver ?? false, userAgent: 'Browser',
@@ -119,6 +127,52 @@ describe('anonymous site measurement', () => {
     expect(win.plausible).not.toHaveBeenCalled();
     expect(win.gtag).not.toHaveBeenCalled();
     expect(win.clarity).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { legacyV2: 'no' as const },
+    { legacyV1: 'no' as const },
+  ])('respects legacy analytics refusal on ?utm_ entrance when v3 is unset: %o', async (legacy) => {
+    const { helper, requests, scripts, win } = await setup({
+      choice: null,
+      ...legacy,
+      search: '?utm_source=bluesky&utm_medium=social&utm_campaign=launch',
+    });
+    expect(helper.eligibleForFunnel()).toBe(false);
+    helper.pageView('/');
+    helper.beginScan(new AbortController().signal)('ok');
+    helper.recordExport();
+    expect(requests).toEqual([]);
+    expect(scripts).toEqual([]);
+    expect(win.plausible).not.toHaveBeenCalled();
+    expect(win.gtag).not.toHaveBeenCalled();
+    expect(win.clarity).not.toHaveBeenCalled();
+  });
+
+  it('does not upgrade legacy v2 yes into opt-in vendors and allows explicit v3 yes to override stale v2 no', async () => {
+    const legacyYes = await setup({ choice: null, legacyV2: 'yes', search: '?utm_source=bluesky' });
+    expect(legacyYes.helper.eligibleForFunnel()).toBe(false);
+    legacyYes.helper.pageView('/');
+    expect(legacyYes.requests.map((r) => r.name)).toEqual(['page_view']);
+    expect(legacyYes.scripts).toEqual([]);
+
+    const upgraded = await setup({ choice: 'yes', legacyV2: 'no' });
+    expect(upgraded.helper.eligibleForFunnel()).toBe(true);
+    upgraded.helper.pageView('/');
+    expect(upgraded.requests.map((r) => r.name)).toEqual(['page_view']);
+    expect(upgraded.scripts).toHaveLength(1);
+  });
+
+  it('drops pending activity when another tab writes analytics-choice-v2=no', async () => {
+    const options = { choice: null as 'yes' | 'no' | null, legacyV2: null as 'yes' | 'no' | null };
+    const { helper, win, requests } = await setup(options);
+    helper.pageView('/');
+    helper.beginScan(new AbortController().signal)('ok');
+    options.legacyV2 = 'no';
+    win.dispatchEvent(Object.assign(new Event('storage'), { key: 'analytics-choice-v2', newValue: 'no' }));
+    helper.recordExport();
+    helper.jobNext('leave');
+    expect(requests.map((r) => r.name)).toEqual(['page_view', 'task_start', 'task_complete']);
   });
 
   it('loads Plausible on opt-in without duplicating page_view and drops pending activity on withdrawal', async () => {

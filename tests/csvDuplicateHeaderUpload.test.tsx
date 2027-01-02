@@ -66,16 +66,26 @@ function UploadHarness() {
   });
 }
 
-async function uploadFile(container: HTMLElement, name: string, content: string) {
+async function uploadFile(
+  container: HTMLElement,
+  name: string,
+  content: string,
+  ready?: () => boolean
+) {
   const input = container.querySelector('input[type="file"]') as HTMLInputElement | null;
   if (!input) throw new Error('File input not found');
   const file = new File([content], name, { type: 'text/csv' });
   Object.defineProperty(input, 'files', { value: [file], configurable: true });
   await act(async () => {
     input.dispatchEvent(new Event('change', { bubbles: true }));
-    await Promise.resolve();
-    await new Promise((r) => setTimeout(r, 10));
   });
+  const deadline = Date.now() + 5000;
+  do {
+    await act(async () => {
+      await Promise.resolve();
+      await new Promise((r) => setTimeout(r, 20));
+    });
+  } while (ready && !ready() && Date.now() < deadline);
 }
 
 describe('HLO-787 UI upload non-overwrite regression', () => {
@@ -98,11 +108,21 @@ describe('HLO-787 UI upload non-overwrite regression', () => {
       root.render(createElement(UploadHarness));
     });
 
-    await uploadFile(container, 'valid.csv', 'Account ID,Domain,Parent ID\nA01,example.com,P99\n');
+    await uploadFile(
+      container,
+      'valid.csv',
+      'Account ID,Domain,Parent ID\nA01,example.com,P99\n',
+      () => (container.textContent ?? '').includes('valid.csv · 1 rows')
+    );
     expect(container.textContent).toContain('valid.csv · 1 rows');
     expect(container.querySelector('[role="alert"]')).toBeNull();
 
-    await uploadFile(container, 'conflict.csv', 'Account ID,Domain,Account ID\nA01,example.com,P99\n');
+    await uploadFile(
+      container,
+      'conflict.csv',
+      'Account ID,Domain,Account ID\nA01,example.com,P99\n',
+      () => container.querySelector('[role="alert"]') !== null
+    );
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('"Account ID"');
     expect(alert?.textContent).toContain('columns 1 and 3');
@@ -113,7 +133,8 @@ describe('HLO-787 UI upload non-overwrite regression', () => {
     await uploadFile(
       container,
       'fixed.csv',
-      'Account ID,Domain,Parent ID,Company\nA01,stripe.com,P99,"Acme, Inc."\nA02,stripe.com,P99,"Acme EMEA, Ltd."\n'
+      'Account ID,Domain,Parent ID,Company\nA01,stripe.com,P99,"Acme, Inc."\nA02,stripe.com,P99,"Acme EMEA, Ltd."\n',
+      () => (container.textContent ?? '').includes('fixed.csv · 2 rows')
     );
     expect(container.querySelector('[role="alert"]')).toBeNull();
     expect(container.textContent).toContain('fixed.csv · 2 rows');
@@ -149,11 +170,21 @@ describe('HLO-787 CsvBatchPlannerPage duplicate-header protection', () => {
       root.render(createElement(CsvBatchPlannerPage));
     });
 
-    await uploadFile(container, 'valid-plan.csv', 'Account ID,Domain,Parent ID\nA01,example.com,P99\n');
+    await uploadFile(
+      container,
+      'valid-plan.csv',
+      'Account ID,Domain,Parent ID\nA01,example.com,P99\n',
+      () => (container.textContent ?? '').includes('valid-plan.csv')
+    );
     expect(container.textContent).toContain('valid-plan.csv');
     expect(container.querySelector('[role="alert"]')).toBeNull();
 
-    await uploadFile(container, 'dup-plan.csv', 'Account ID,Domain,Account ID\nA01,example.com,P99\n');
+    await uploadFile(
+      container,
+      'dup-plan.csv',
+      'Account ID,Domain,Account ID\nA01,example.com,P99\n',
+      () => container.querySelector('[role="alert"]') !== null
+    );
     const alert = container.querySelector('[role="alert"]');
     expect(alert?.textContent).toContain('"Account ID"');
     expect(alert?.textContent).toContain('columns 1 and 3');

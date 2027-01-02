@@ -14,6 +14,8 @@ const randomHex = () => crypto.randomUUID().replaceAll('-','')+crypto.randomUUID
 const EMAIL_RE = /^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'
 const CODE_RE = /^BTS-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}-[A-HJ-NP-Z2-9]{4}$/
+const RECOVERY_COOLDOWN_MS = 60_000
+const MAX_RECOVERY_ROWS_PER_OWNER = 5
 const CREATE_RECOVERY_SQL = "CREATE TABLE IF NOT EXISTS purchase_recovery (ref TEXT PRIMARY KEY, scope TEXT NOT NULL, owner TEXT NOT NULL, email TEXT NOT NULL, token_hash TEXT UNIQUE, code_hash TEXT UNIQUE, sent_at INTEGER NOT NULL DEFAULT 0, created_at INTEGER NOT NULL)"
 const CREATE_RECOVERY_IDX_SQL = "CREATE INDEX IF NOT EXISTS purchase_recovery_owner ON purchase_recovery(scope, owner)"
 const ordersForOwners = count => {
@@ -88,6 +90,10 @@ async function loadGrants(db, scope, owners) {
   return (await db.prepare(ordersForOwners(owners.length)).bind(scope, ...owners, Date.now()).all()).results
 }
 
+async function manualRecoveryRef(scope, owner) {
+  return 'rec_' + await digest(scope + '|' + owner)
+}
+
 async function issueRecovery(db, scope, owner, email, ref, env, sendFetch = fetch) {
   await ensureRecoveryTable(db)
   const token = randomHex()
@@ -95,19 +101,29 @@ async function issueRecovery(db, scope, owner, email, ref, env, sendFetch = fetc
   const tokenHash = await digest(token)
   const codeHash = await digest(code)
   const now = Date.now()
-  if (ref) {
+  const isManual = !ref
+  const recordRef = ref || await manualRecoveryRef(scope, owner)
+  if (isManual) {
+    await db.prepare(
+      "DELETE FROM purchase_recovery WHERE scope=? AND owner=? AND ref LIKE 'rec_%' AND ref!=?"
+    ).bind(scope, owner, recordRef).run()
+    await db.prepare(
+      'INSERT INTO purchase_recovery(ref,scope,owner,email,token_hash,code_hash,sent_at,created_at) VALUES(?,?,?,?,?,?,0,?) ' +
+      'ON CONFLICT(ref) DO UPDATE SET email=excluded.email, token_hash=excluded.token_hash, code_hash=excluded.code_hash, sent_at=0, created_at=excluded.created_at'
+    ).bind(recordRef, scope, owner, email, tokenHash, codeHash, now).run()
+    await db.prepare(
+      'DELETE FROM purchase_recovery WHERE scope=? AND owner=? AND ref!=? AND ref NOT IN (' +
+      'SELECT ref FROM purchase_recovery WHERE scope=? AND owner=? ORDER BY CASE WHEN ref=? THEN 1 ELSE 0 END DESC, CASE WHEN sent_at > created_at THEN sent_at ELSE created_at END DESC, created_at DESC LIMIT ?)'
+    ).bind(scope, owner, recordRef, scope, owner, recordRef, MAX_RECOVERY_ROWS_PER_OWNER).run()
+  } else {
     const updated = await db.prepare(
-      'UPDATE purchase_recovery SET token_hash=?, code_hash=?, email=?, sent_at=? WHERE ref=? AND scope=? AND owner=?'
-    ).bind(tokenHash, codeHash, email, now, ref, scope, owner).run()
+      'UPDATE purchase_recovery SET token_hash=?, code_hash=?, email=?, sent_at=0 WHERE ref=? AND scope=? AND owner=?'
+    ).bind(tokenHash, codeHash, email, recordRef, scope, owner).run()
     if (!updated?.meta?.changes) {
       await db.prepare(
-        'INSERT OR REPLACE INTO purchase_recovery(ref,scope,owner,email,token_hash,code_hash,sent_at,created_at) VALUES(?,?,?,?,?,?,?,?)'
-      ).bind(ref, scope, owner, email, tokenHash, codeHash, now, now).run()
+        'INSERT OR REPLACE INTO purchase_recovery(ref,scope,owner,email,token_hash,code_hash,sent_at,created_at) VALUES(?,?,?,?,?,?,0,?)'
+      ).bind(recordRef, scope, owner, email, tokenHash, codeHash, now).run()
     }
-  } else {
-    await db.prepare(
-      'INSERT INTO purchase_recovery(ref,scope,owner,email,token_hash,code_hash,sent_at,created_at) VALUES(?,?,?,?,?,?,?,?)'
-    ).bind('rec_' + crypto.randomUUID(), scope, owner, email, tokenHash, codeHash, now, now).run()
   }
 
   const restoreUrl = `https://${site}/pricing/#claim=${token}`
@@ -148,6 +164,11 @@ async function issueRecovery(db, scope, owner, email, ref, env, sendFetch = fetc
       await env.EMAIL.send({ from, to: email, subject, text, html })
       emailed = true
     } catch { /* Best-effort delivery. */ }
+  }
+  if (emailed) {
+    await db.prepare(
+      'UPDATE purchase_recovery SET sent_at=? WHERE ref=? AND scope=? AND owner=?'
+    ).bind(Math.max(now, Date.now()), recordRef, scope, owner).run()
   }
   return { emailed, code }
 }
@@ -264,11 +285,25 @@ export async function payment(req,env,onSession,sendFetch=fetch){
   }
   if(route==='recovery'){
     if(!bound)return error('not_ready',503)
-    if(!owners.length || !grants.length)return error('no_active_pack',403)
+    if(user)return error('guest_only',403)
+    if(!guest?.owner)return error('no_active_pack',403)
+    const guestGrants=grants.filter(g=>g.owner===guest.owner)
+    if(!guestGrants.length)return error('no_active_pack',403)
     const email=normalizeEmail(body?.email)
     if(!email || !validEmail(email))return error('invalid_email',400)
-    const targetOwner=(guest?.owner && grants.some(g=>g.owner===guest.owner))?guest.owner:grants[0].owner
-    const {emailed,code}=await issueRecovery(db,scope,targetOwner,email,null,env,sendFetch)
+    await ensureRecoveryTable(db)
+    const manualRef=await manualRecoveryRef(scope,guest.owner)
+    const recent=await db.prepare(
+      'SELECT MAX(sent_at) AS last_sent, MAX(CASE WHEN ref=? THEN created_at ELSE 0 END) AS last_manual FROM purchase_recovery WHERE scope=? AND owner=?'
+    ).bind(manualRef,scope,guest.owner).first()
+    const lastActivity=Math.max(Number(recent?.last_sent||0),Number(recent?.last_manual||0))
+    const now=Date.now()
+    if(lastActivity>0 && now-lastActivity<RECOVERY_COOLDOWN_MS){
+      const elapsed=Math.max(0,now-lastActivity)
+      const retryAfter=Math.min(Math.ceil(RECOVERY_COOLDOWN_MS/1000),Math.max(1,Math.ceil((RECOVERY_COOLDOWN_MS-elapsed)/1000)))
+      return reply({error:'rate_limited',retryAfter},429,{'Retry-After':String(retryAfter)})
+    }
+    const {emailed,code}=await issueRecovery(db,scope,guest.owner,email,null,env,sendFetch)
     return reply({ok:true,emailed,code})
   }
   if(route==='claim'){

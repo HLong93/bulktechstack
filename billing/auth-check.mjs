@@ -2,7 +2,7 @@ import {test} from 'node:test'
 import assert from 'node:assert/strict'
 import {DatabaseSync} from 'node:sqlite'
 import {readFileSync} from 'node:fs'
-import {createHash} from 'node:crypto'
+import {createHash, createSign, generateKeyPairSync} from 'node:crypto'
 import {generateKeyPair,SignJWT,exportPKCS8} from 'jose'
 import {WaffoPancake} from '@waffo/pancake-ts'
 import {payment} from './payment.mjs'
@@ -161,6 +161,12 @@ test('guest direct checkout, signed cookie, credit settlement, email recovery, c
    const tokenMatch=sentEmails[0].body.text.match(/#claim=([a-f0-9]{64})/)
    assert.ok(tokenMatch)
 
+   // Immediate repeat recovery within 60s is rate-limited without sending a duplicate email
+   const throttledRec=await request('recovery',guestCookie,{email:'buyer@example.com'})
+   assert.equal(throttledRec.status,429)
+   assert.equal((await throttledRec.json()).error,'rate_limited')
+   assert.equal(sentEmails.length,1)
+
    // Invalid code fails closed
    assert.equal((await request('claim','',{code:'BTS-AAAA-BBBB-CCCC'})).status,404)
    assert.equal((await request('claim','',{code:'bad'})).status,400)
@@ -198,6 +204,10 @@ test('guest direct checkout, signed cookie, credit settlement, email recovery, c
    entry('order.completed')
    for(const who of [a,b])assert.equal((await plan(who)).active,true)
    for(const who of [c,expired,''])assert.equal((await plan(who)).active,false)
+   // Signed-in Google accounts cannot mint guest bearer recovery codes
+   const googleRec=await request('recovery',a,{email:'google@example.com'})
+   assert.equal(googleRec.status,403)
+   assert.equal((await googleRec.json()).error,'guest_only')
    assert.equal((await request('logout',a,{})).status,200)
    assert.equal((await plan(a)).account,null)
    assert.equal((await plan(b)).active,true)
@@ -205,5 +215,71 @@ test('guest direct checkout, signed cookie, credit settlement, email recovery, c
    assert.equal((await plan(b)).active,false)
  } finally {
    checkoutProto.createSession=origCreateSession
+ }
+})
+
+test('webhook recovery keeps sent_at=0 on Resend 5xx so retry delivers without blocking fulfillment',async()=>{
+ const {publicKey,privateKey}=generateKeyPairSync('rsa',{modulusLength:2048})
+ const prevKey=process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY
+ process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY=publicKey.export({type:'spki',format:'pem'}).toString()
+ const {sql,db}=makeDb()
+ sql.exec('CREATE TABLE IF NOT EXISTS shipsite_events(id TEXT PRIMARY KEY, name TEXT NOT NULL, path TEXT NOT NULL, props TEXT NOT NULL, occurred_at TEXT NOT NULL, sid TEXT NOT NULL)')
+ const merchantId='MER_'+'A'.repeat(22),storeId='STO_'+'B'.repeat(22),productId='PROD_'+'C'.repeat(22)
+ const origin='https://'+site,sku=Object.keys(prices)[0]
+ const {privateKey:waffoKey}=await generateKeyPair('RS256',{extractable:true})
+ const waffoPem=await exportPKCS8(waffoKey)
+ const env={
+   DB:db,
+   WAFFO_PRIVATE_KEY:waffoPem,
+   RESEND_API_KEY:'re_test_key',
+   WAFFO_CHECKOUT:JSON.stringify({origin,mode:'prod',store:storeId,merchant:merchantId,webhookVerified:true,open:true,products:{[sku]:productId}}),
+ }
+ let emailAttempts=0
+ const flakyFetch=async()=>{
+   emailAttempts++
+   return emailAttempts===1
+     ? new Response('bad gateway',{status:502})
+     : new Response(JSON.stringify({id:'re_retry_ok'}),{status:200})
+ }
+ const dummyClient=new WaffoPancake({merchantId,privateKey:waffoPem,environment:'prod'})
+ const checkoutProto=Object.getPrototypeOf(dummyClient.checkout)
+ const origCreateSession=checkoutProto.createSession
+ checkoutProto.createSession=async()=>({checkoutUrl:'https://checkout.waffo.ai/pay?s=retry_test'})
+ try {
+   const checkoutRes=await payment(new Request(origin+'/api/pay/checkout',{
+     method:'POST',
+     headers:{origin,'Content-Type':'application/json'},
+     body:JSON.stringify({sku,email:'retry@example.com'}),
+   }),env,undefined,flakyFetch)
+   assert.equal(checkoutRes.status,200)
+   const {ref}=await checkoutRes.json()
+   const signedWebhook=()=>{
+     const payload=JSON.stringify({
+       eventId:'pay_hook_1',eventType:'order.completed',mode:'prod',storeId,timestamp:new Date().toISOString(),
+       data:{orderMerchantExternalId:ref,orderId:'ORD_HOOK_1',paymentId:'pay_hook_1',orderStatus:'completed',
+         paymentStatus:'succeeded',currency:'USD',subtotal:'29.00',taxAmount:'0.00',chargedAmount:'29.00',
+         productMetadata:{sku,site},orderMetadata:{product:productId,site,sku}},
+     })
+     const t=String(Date.now())
+     const signer=createSign('RSA-SHA256')
+     signer.update(t+'.'+payload)
+     return new Request(origin+'/api/pay/webhook',{
+       method:'POST',
+       headers:{'Content-Type':'application/json','X-Waffo-Signature':'t='+t+',v1='+signer.sign(privateKey,'base64')},
+       body:payload,
+     })
+   }
+   assert.equal((await payment(signedWebhook(),env,undefined,flakyFetch)).status,200)
+   assert.equal(emailAttempts,1)
+   assert.equal(sql.prepare('SELECT sent_at FROM purchase_recovery WHERE ref=?').get(ref).sent_at,0)
+   assert.equal((await payment(signedWebhook(),env,undefined,flakyFetch)).status,200)
+   assert.equal(emailAttempts,2)
+   assert.ok(sql.prepare('SELECT sent_at FROM purchase_recovery WHERE ref=?').get(ref).sent_at>0)
+   assert.equal((await payment(signedWebhook(),env,undefined,flakyFetch)).status,200)
+   assert.equal(emailAttempts,2)
+ } finally {
+   checkoutProto.createSession=origCreateSession
+   if(prevKey===undefined) delete process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY
+   else process.env.WAFFO_WEBHOOK_PROD_PUBLIC_KEY=prevKey
  }
 })

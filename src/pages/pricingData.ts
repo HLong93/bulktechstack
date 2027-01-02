@@ -133,7 +133,7 @@ export const ANNUAL_BENCHMARK_ROWS: ReadonlyArray<{
 export const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
   {
     q: 'How does CSV Pack billing work?',
-    a: 'The CSV Pack is a one-time $29 purchase for five batches. No Google sign-in is required before checkout — credits activate immediately in this browser after payment. Optionally add a backup email to receive a permanent recovery link and redeem code, or sign in with Google anytime to restore Google-linked orders. Subscription plans are not yet available.',
+    a: 'The CSV Pack is a one-time $29 purchase for five batches. No Google sign-in required before checkout — credits activate immediately in this browser after payment. Optionally add a backup email to receive a permanent recovery link and redeem code, or sign in with Google anytime to restore Google-linked orders. Subscription plans are not yet available.',
   },
   {
     q: 'Do CSV Pack credits expire?',
