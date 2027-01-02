@@ -309,8 +309,9 @@ export default function MxToolboxAlternativePage({ onNavigate }: { onNavigate?: 
               SPF lookups or duplicate <code className="bts-mono">v=spf1</code> TXT records, and surface{' '}
               {TOTAL_VENDOR_COUNT} MIT-clean vendor hints. Click any domain in the{' '}
               <a href="/dns-stack-decoder/" onClick={follow}>DNS Stack Decoder</a> to inspect raw TXT/MX/DMARC wire
-              evidence, or run focused checks in <a href="/bulk-mx-lookup/" onClick={follow}>Bulk MX Lookup</a> and{' '}
-              <a href="/bulk-dmarc-checker/" onClick={follow}>Bulk DMARC Checker</a>.
+              evidence, or run focused checks in <a href="/bulk-mx-lookup/" onClick={follow}>Bulk MX Lookup</a>,{' '}
+              <a href="/bulk-dmarc-checker/" onClick={follow}>Bulk DMARC Checker</a>, and{' '}
+              <a href="/bulk-dkim-checker/" onClick={follow}>Bulk DKIM Checker</a>.
             </p>
             <div className="bw-callout">
               <p>

@@ -46,6 +46,13 @@ function getPages(xml) {
     assert.match(path, /^\/(?:[a-z0-9-]+\/)*$/, `Expected slash-terminated path: ${path}`);
     assert(!pages.has(path), `Duplicate sitemap entry: ${path}`);
     pages.add(path);
+    const lastmodNodes = entry.querySelectorAll(':scope > lastmod');
+    assert.equal(lastmodNodes.length, 1, `Each sitemap entry needs one lastmod: ${path}`);
+    const lastmod = text(lastmodNodes[0]);
+    assert.match(lastmod, /^\d{4}-\d{2}-\d{2}$/, `Invalid lastmod format on ${path}: ${lastmod}`);
+    const parsedDate = new Date(`${lastmod}T00:00:00Z`);
+    assert(!Number.isNaN(parsedDate.getTime()) && parsedDate.toISOString().slice(0, 10) === lastmod, `Invalid lastmod date on ${path}: ${lastmod}`);
+    assert(lastmod <= new Date().toISOString().slice(0, 10), `Future lastmod date on ${path}: ${lastmod}`);
   }
   for (const path of required) assert(pages.has(path), `Missing sitemap entry: ${path}`);
   return pages;
@@ -228,8 +235,9 @@ async function run(port) {
     assert.equal(await read('/llms.txt', plain, bot), llms);
     assert.match(await read(guide, /^text\/html\b/i, bot), /<h1\b/i);
   }
-  const indexKey = await read('/indexnow-key.txt', plain);
-  assert(/^[A-Za-z0-9-]{8,128}$/.test(indexKey.trim()), 'Invalid IndexNow resource');
+  const indexNowKey = '4e8a1c6d9b2f5a73c0e4d8b1f6a39c52';
+  const indexKey = await read(`/${indexNowKey}.txt`, plain);
+  assert.equal(indexKey.trim(), indexNowKey, 'Active IndexNow key file mismatch');
   const graph = new Map();
   for (const path of pages) {
     try { graph.set(path, checkPage(await read(path, /^text\/html\b/i), path, pages)); }
@@ -245,8 +253,18 @@ async function run(port) {
     for (const path of [...reachable]) for (const target of graph.get(path)) reachable.add(target);
   }
   assert.deepEqual([...pages].filter(path => !reachable.has(path)), [], 'Beyond two static hops from home');
+  const inbound = new Map([...pages].map(p => [p, new Set()]));
+  for (const [sourcePath, targets] of graph.entries()) {
+    for (const target of targets) {
+      if (target !== sourcePath && inbound.has(target)) inbound.get(target).add(sourcePath);
+    }
+  }
+  const dkimInbound = inbound.get('/bulk-dkim-checker/')?.size ?? 0;
+  assert(dkimInbound >= 2, `Expected /bulk-dkim-checker/ static inbound links >= 2, got ${dkimInbound}`);
+  const singleInbound = [...inbound.entries()].filter(([, srcs]) => srcs.size < 2).map(([p, srcs]) => `${p} (${srcs.size})`);
+  assert.deepEqual(singleInbound, [], `Single-inbound sitemap pages found: ${singleInbound.join(', ')}`);
   const miss = `/seo-gate-${randomUUID()}`;
-  for (const path of [miss, miss + '/', miss + '/nested', '/vs-builtwith/unknown/', '/404', miss + '.js']) {
+  for (const path of [miss, miss + '/', miss + '/nested', '/vs-builtwith/unknown/', '/404', miss + '.js', '/indexnow-key.txt']) {
     const response = await get(path, 404);
     assert.match(response.headers.get('x-robots-tag') ?? '', /noindex/i, path);
     assert.doesNotMatch(await response.text(), /rel="canonical"|id="root"/i, 'SPA fallback on a miss');

@@ -2,6 +2,7 @@
 <urlset xmlns="http://www.sitemaps.org/schemas/sitemap/0.9" xmlns:xhtml="http://www.w3.org/1999/xhtml">
   <url>
     <loc>https://bulktechstack.com/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -12,6 +13,7 @@
   </url>
   <url>
     <loc>https://bulktechstack.com/es/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -22,6 +24,7 @@
   </url>
   <url>
     <loc>https://bulktechstack.com/de/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -32,6 +35,7 @@
   </url>
   <url>
     <loc>https://bulktechstack.com/fr/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -42,6 +46,7 @@
   </url>
   <url>
     <loc>https://bulktechstack.com/ja/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -52,6 +57,7 @@
   </url>
   <url>
     <loc>https://bulktechstack.com/pt/</loc>
+    <lastmod>2027-01-02</lastmod>
     <xhtml:link rel="alternate" hreflang="en" href="https://bulktechstack.com/" />
     <xhtml:link rel="alternate" hreflang="es" href="https://bulktechstack.com/es/" />
     <xhtml:link rel="alternate" hreflang="de" href="https://bulktechstack.com/de/" />
@@ -60,38 +66,38 @@
     <xhtml:link rel="alternate" hreflang="pt" href="https://bulktechstack.com/pt/" />
     <xhtml:link rel="alternate" hreflang="x-default" href="https://bulktechstack.com/" />
   </url>
-  <url><loc>https://bulktechstack.com/csv-tech-stack-checker/</loc></url>
-  <url><loc>https://bulktechstack.com/csv-batch-capacity-planner/</loc></url>
-  <url><loc>https://bulktechstack.com/dns-stack-decoder/</loc></url>
-  <url><loc>https://bulktechstack.com/dns/google-workspace/</loc></url>
-  <url><loc>https://bulktechstack.com/dns/microsoft-365/</loc></url>
-  <url><loc>https://bulktechstack.com/dns/cloudflare/</loc></url>
-  <url><loc>https://bulktechstack.com/dns/route-53/</loc></url>
-  <url><loc>https://bulktechstack.com/dns/digitalocean/</loc></url>
-  <url><loc>https://bulktechstack.com/compare/</loc></url>
-  <url><loc>https://bulktechstack.com/vs-builtwith/</loc></url>
-  <url><loc>https://bulktechstack.com/mxtoolbox-alternative/</loc></url>
-  <url><loc>https://bulktechstack.com/wappalyzer-alternative/</loc></url>
-  <url><loc>https://bulktechstack.com/vs-runsonwhat/</loc></url>
-  <url><loc>https://bulktechstack.com/pricing/</loc></url>
-  <url><loc>https://bulktechstack.com/about/</loc></url>
-  <url><loc>https://bulktechstack.com/methodology/</loc></url>
-  <url><loc>https://bulktechstack.com/contact/</loc></url>
-  <url><loc>https://bulktechstack.com/help/</loc></url>
-  <url><loc>https://bulktechstack.com/for-outbound-sdrs/</loc></url>
-  <url><loc>https://bulktechstack.com/invoice/</loc></url>
-  <url><loc>https://bulktechstack.com/privacy/</loc></url>
-  <url><loc>https://bulktechstack.com/terms/</loc></url>
-  <url><loc>https://bulktechstack.com/refunds/</loc></url>
-  <url><loc>https://bulktechstack.com/cookies/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-mx-lookup/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-spf-dmarc-checker/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-dmarc-checker/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-spf-lookup/</loc></url>
-  <url><loc>https://bulktechstack.com/agency-tech-stack-audit/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-dkim-checker/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-caa-dnssec-checker/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-security-headers-guide/</loc></url>
-  <url><loc>https://bulktechstack.com/bulk-nameserver-lookup/</loc></url>
-  <url><loc>https://bulktechstack.com/cli-and-extension/</loc></url>
+  <url><loc>https://bulktechstack.com/csv-tech-stack-checker/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://bulktechstack.com/csv-batch-capacity-planner/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns-stack-decoder/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns/google-workspace/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns/microsoft-365/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns/cloudflare/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns/route-53/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/dns/digitalocean/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/compare/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/vs-builtwith/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/mxtoolbox-alternative/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/wappalyzer-alternative/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/vs-runsonwhat/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/pricing/</loc><lastmod>2027-01-01</lastmod></url>
+  <url><loc>https://bulktechstack.com/about/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/methodology/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/contact/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/help/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/for-outbound-sdrs/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/invoice/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/privacy/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/terms/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/refunds/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/cookies/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-mx-lookup/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-spf-dmarc-checker/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-dmarc-checker/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-spf-lookup/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/agency-tech-stack-audit/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-dkim-checker/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-caa-dnssec-checker/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-security-headers-guide/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/bulk-nameserver-lookup/</loc><lastmod>2027-01-02</lastmod></url>
+  <url><loc>https://bulktechstack.com/cli-and-extension/</loc><lastmod>2027-01-02</lastmod></url>
 </urlset>

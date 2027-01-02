@@ -15,19 +15,19 @@ const content = {
     description: 'See published SPF and DMARC records side by side before reviewing a domain list.',
     action: 'Check SPF and DMARC', headers: ['Domain', 'SPF TXT', 'DMARC TXT', 'Review'],
     detail: 'Compare SPF at each exact hostname with DMARC at _dmarc.&lt;hostname&gt;. Review multiple matching records before changing a sender configuration. This lookup does not evaluate inherited policy, syntax, alignment or deliverability.',
-    next: '<a href="/dns-stack-decoder/">Inspect one domain in DNS Stack Decoder</a>',
+    next: '<a href="/dns-stack-decoder/">Inspect one domain in DNS Stack Decoder</a> · ' + links(['dkim']),
   },
   dmarc: {
     description: 'Compare DMARC policies and aggregate report destinations for up to 10 domains. See which clients request enforcement and where reports go.',
     action: 'Check DMARC policies', headers: ['Domain', 'Policy', 'Aggregate reports (rua)', 'Review'],
     detail: 'This preview reads the exact _dmarc record. It does not check inherited policy, mailbox access, external reporting authorization or message alignment. Unavailable means the lookup failed, not that a policy is missing.',
-    next: links(['spf', 'policy', 'agency']),
+    next: links(['spf', 'dkim', 'policy', 'agency']),
   },
   spf: {
     description: 'Trace nested SPF includes across up to 10 domains. Compare include depth with the RFC 7208 limit of 10 DNS-querying terms before adding a sender.',
     action: 'Trace SPF lookups', headers: ['Domain', 'DNS terms', 'Include depth', 'Budget review'],
     detail: 'This is a potential lookup budget, not a sender-IP test. The trace stops at the eleventh term. Depth shows the most nested includes reached, not the number of DNS packets. A dash means the trace could not be completed.',
-    next: links(['dmarc', 'policy', 'agency']),
+    next: links(['dmarc', 'dkim', 'policy', 'agency']),
   },
   dkim: {
     description: 'Check seven common DKIM selectors across up to 10 sending domains. Find published keys, revoked keys and records that need review before a mail migration.',
