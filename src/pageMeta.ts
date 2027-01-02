@@ -10,6 +10,7 @@ export type CanonicalPath =
   | '/compare/'
   | '/vs-builtwith/'
   | '/mxtoolbox-alternative/'
+  | '/dmarcian-alternative/'
   | '/wappalyzer-alternative/'
   | '/vs-runsonwhat/'
   | '/pricing/'
@@ -29,6 +30,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
   '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
   '/mxtoolbox-alternative/': 'MXToolbox Alternative for Bulk SPF, DMARC & CSV Audits | BulkTechStack',
+  '/dmarcian-alternative/': 'dmarcian Alternative for Bulk CSV Audits | BulkTechStack',
   '/wappalyzer-alternative/': 'Wappalyzer Alternative for Bulk CSV Lookups — BulkTechStack',
   '/vs-runsonwhat/': 'BulkTechStack vs RunsOnWhat — DNS Observatory Comparison',
   '/pricing/': 'Pricing — BulkTechStack',
@@ -54,6 +56,8 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
     'Compare public DNS checks for your existing CSV with BuiltWith website technology reports. Try 10 domains free or get five batches for $29 with no monthly fee.',
   '/mxtoolbox-alternative/':
     'Need an MXToolbox alternative for bulk domain lists? Audit SPF 10-lookup limits, MX, DMARC & 134 B2B vendor signals from your CSV in-browser. 10 domains free, $29 once for 5×250.',
+  '/dmarcian-alternative/':
+    'Skip $129+/mo DMARC subscriptions for one-off CSV lists. Audit 10 domains free or 5x250 for $29 once locally, keeping Account IDs intact.',
   '/wappalyzer-alternative/':
     'Wappalyzer bulk lookup alternative for existing CSVs: skip $2,400/yr CRM syncs. Check 10 domains free in your browser or 5×250 for $29 once.',
   '/vs-runsonwhat/':

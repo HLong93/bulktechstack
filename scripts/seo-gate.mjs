@@ -15,7 +15,7 @@ const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
   ...bulk,
   '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
-  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', guide, '/mxtoolbox-alternative/',
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', guide, '/mxtoolbox-alternative/', '/dmarcian-alternative/',
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
   '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
 ];
@@ -110,6 +110,31 @@ function checkSchemas(document, path, h1) {
     assert.equal(faqs.length, 4);
     assert.deepEqual(one('FAQPage').mainEntity, faqs, 'FAQ schema must match displayed answers on /mxtoolbox-alternative/');
     assert(document.querySelector('article a[href="/bulk-spf-dmarc-checker/"]'), 'Missing bulk SPF/DMARC CTA');
+    assert.match(text(document.querySelector('article a[href="/pricing/#csv-pack"]')), /\$29/);
+    return;
+  }
+  if (path === '/dmarcian-alternative/') {
+    const one = type => {
+      const entries = schemas.filter(s => s['@type'] === type);
+      assert.equal(entries.length, 1, `Expected one ${type} on /dmarcian-alternative/`);
+      return entries[0];
+    };
+    const article = one('Article');
+    assert.equal(article.headline, h1);
+    assert.equal(article.mainEntityOfPage, origin + '/dmarcian-alternative/');
+    assert(article.author?.name && article.description, 'Incomplete article on /dmarcian-alternative/');
+    const crumb = one('BreadcrumbList');
+    assert.equal(crumb.itemListElement?.length, 3, 'Expected 3-step BreadcrumbList on /dmarcian-alternative/');
+    const faqs = [...document.querySelectorAll('main details')].map(details => {
+      const name = text(details.querySelector('summary'));
+      const answer = text(details.querySelector('p'));
+      assert(name && answer, 'Missing visible FAQ text on /dmarcian-alternative/');
+      return { '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer } };
+    });
+    assert.equal(faqs.length, 6);
+    assert.equal(new Set(faqs.map(q => q.name)).size, 6, 'Duplicate question on /dmarcian-alternative/');
+    assert.deepEqual(one('FAQPage').mainEntity, faqs, 'FAQ schema must match displayed answers on /dmarcian-alternative/');
+    assert(document.querySelector('article a[href="/csv-tech-stack-checker/"]'), 'Missing CSV checker CTA on /dmarcian-alternative/');
     assert.match(text(document.querySelector('article a[href="/pricing/#csv-pack"]')), /\$29/);
     return;
   }

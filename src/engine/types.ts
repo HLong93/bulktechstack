@@ -45,6 +45,7 @@ export type RoutePath =
   | '/compare/'
   | '/vs-builtwith/'
   | '/mxtoolbox-alternative/'
+  | '/dmarcian-alternative/'
   | '/wappalyzer-alternative/'
   | '/vs-runsonwhat/'
   | '/vendors'

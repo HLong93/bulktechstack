@@ -58,6 +58,7 @@ export default function BuiltWithPage({ onNavigate }: { onNavigate?: (path: stri
             <a className="cmp-tab" href="/compare/" onClick={follow}>All comparisons</a>
             <span className="cmp-tab is-active" aria-current="page">BulkTechStack vs BuiltWith</span>
             <a className="cmp-tab" href="/mxtoolbox-alternative/" onClick={follow}>vs MXToolbox</a>
+            <a className="cmp-tab" href="/dmarcian-alternative/" onClick={follow}>vs dmarcian</a>
           </div>
           <div className="bw-split">
             <div className="bw-hero-copy">

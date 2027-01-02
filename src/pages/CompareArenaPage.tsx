@@ -429,6 +429,13 @@ export function CompareArenaPage({
             >
               vs MXToolbox
             </a>
+            <a
+              href="/dmarcian-alternative/"
+              onClick={(e) => go(e, '/dmarcian-alternative/')}
+              className="cmp-tab"
+            >
+              vs dmarcian
+            </a>
           </nav>
 
           <div

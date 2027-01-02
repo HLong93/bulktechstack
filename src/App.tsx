@@ -121,6 +121,7 @@ const CsvBatchPlannerPage = lazy(() =>
 );
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const MxToolboxAlternativePage = lazy(() => import('./pages/MxToolboxAlternativePage'));
+const DmarcianAlternativePage = lazy(() => import('./pages/DmarcianAlternativePage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
@@ -2280,6 +2281,12 @@ export default function App() {
         {route.path === '/mxtoolbox-alternative/' && (
           <Suspense fallback={<RouteFallback />}>
             <MxToolboxAlternativePage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.path === '/dmarcian-alternative/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <DmarcianAlternativePage onNavigate={navigate} />
           </Suspense>
         )}
 
