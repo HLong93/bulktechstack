@@ -70,19 +70,75 @@ export interface AiAuditEnv {
   OPENAI_API_KEY?: string;
   DEEPSEEK_API_KEY?: string;
   AI_BASE_URL?: string;
+  AI_API_BASE_URL?: string;
   AI_MODEL?: string;
+  AI_FALLBACK_MODEL?: string;
 }
+
+export type AiFallbackReason =
+  | 'none'
+  | 'no_key'
+  | 'timeout'
+  | 'upstream_http'
+  | 'json_parse'
+  | 'schema'
+  | 'pii'
+  | 'banned_word'
+  | 'unverified_vendor';
+
+export const AI_FALLBACK_REASON_HEADER = 'X-AI-Fallback-Reason';
 
 const MAX_PAYLOAD_BYTES = 24 * 1024;
 const MAX_DOMAINS = 10;
 const MAX_VENDORS_PER_DOMAIN = 40;
 const MAX_CAA_PER_DOMAIN = 12;
 const MAX_GOAL_CHARS = 240;
-const LLM_TIMEOUT_MS = 12_000;
+export const PRIMARY_ATTEMPT_TIMEOUT_MS = 21_000;
+export const FALLBACK_ATTEMPT_TIMEOUT_MS = 14_000;
+export const TOTAL_LLM_BUDGET_MS = PRIMARY_ATTEMPT_TIMEOUT_MS + FALLBACK_ATTEMPT_TIMEOUT_MS;
+export const MIN_FALLBACK_TIMEOUT_MS = 2_500;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const RATE_LIMIT_MAX_KEYS = 500;
-const LLM_MAX_TOKENS = 1500;
+export const LLM_MAX_TOKENS = 1350;
+
+export const WORKERS_AI_LLAMA_MODEL = '@cf/meta/llama-3.3-70b-instruct-fp8-fast';
+export const WORKERS_AI_MISTRAL_MODEL = '@cf/mistralai/mistral-small-3.1-24b-instruct';
+
+const WORKERS_AI_SHORT_ALIASES: Record<string, string> = {
+  'llama-3.3-70b-instruct-fp8-fast': WORKERS_AI_LLAMA_MODEL,
+  'mistral-small-3.1-24b-instruct': WORKERS_AI_MISTRAL_MODEL,
+};
+
+const DISABLED_FALLBACK_VALUES = new Set(['none', 'off', 'false', 'disabled']);
+
+const SOFT_B2B_WORD_REPLACEMENTS: Record<string, string> = {
+  leverage: 'use',
+  leveraged: 'used',
+  leverages: 'uses',
+  leveraging: 'using',
+  streamline: 'simplify',
+  streamlines: 'simplifies',
+  streamlined: 'simplified',
+  streamlining: 'simplifying',
+};
+
+const SOFT_B2B_WORDS_RE =
+  /\b(?:leverage|leveraged|leverages|leveraging|streamline|streamlines|streamlined|streamlining)\b/gi;
+
+export function sanitizeSoftB2bWords(text: string): string {
+  return text.replace(SOFT_B2B_WORDS_RE, (match) => {
+    const replacement = SOFT_B2B_WORD_REPLACEMENTS[match.toLowerCase()];
+    if (!replacement) return match;
+    if (match === match.toUpperCase() && match !== match.toLowerCase()) {
+      return replacement.toUpperCase();
+    }
+    if (match[0] && match[0] === match[0].toUpperCase()) {
+      return replacement[0].toUpperCase() + replacement.slice(1);
+    }
+    return replacement;
+  });
+}
 
 export const BANNED_AI_WORDS_RE =
   /\b(?:delve|seamless|seamlessly|streamline|streamlined|streamlining|synergy|leverage|leveraging|revolutionize|game-changer|unlock the power|elevate|unleash|cutting-edge|tapestry|vibrant|embark|in today's fast-paced)\b/i;
@@ -125,23 +181,23 @@ const CASE_SENSITIVE_VENDOR_NAMES = new Set<string>([
 const SKIP_VENDOR_CHECK_NAMES = new Set<string>(['SPF', 'DMARC']);
 
 export const AI_AUDIT_SYSTEM_PROMPT_V2 = [
-  'You are a Principal B2B GTM & DNS Security Strategist at BulkTechStack writing evidence-locked executive prospect briefs for RevOps, SecOps, and Platform Engineering leaders.',
+  'You are a Principal B2B GTM & DNS Security Strategist at BulkTechStack writing concise, evidence-locked executive prospect briefs for RevOps, SecOps, and Platform Engineering leaders.',
   '',
   'ZERO-HALLUCINATION GROUNDING CONTRACT:',
   '- Every vendor name, domain host, DMARC policy (p=reject/p=quarantine/p=none/missing), SPF lookup count (X/10), and CAA issuer MUST come verbatim from verifiedDnsDomains in the user JSON.',
   '- NEVER invent vendors, employee counts, funding rounds, revenue, contact names, or DNS records not in the input.',
-  '- Write crisp, peer-to-peer B2B copy (average sentence <= 19 words). Zero exclamation marks. Zero salesy fluff.',
+  '- Write crisp, compact peer-to-peer B2B copy (sentences <= 18 words, total JSON <= 1150 tokens). Zero exclamation marks. Zero fluff.',
   '- outreachPack.coldEmail (subject + body combined) MUST be <= 85 words, end with a clean low-friction question, and never cut words mid-sentence.',
-  '- outreachPack.linkedinDm.body MUST be <= 280 characters.',
+  '- outreachPack.linkedinDm.body MUST be <= 260 characters.',
   '',
   'HARD COMPLIANCE & ANTI-CLICHE RULES:',
   '- Zero PII: never output emails, phone numbers, personal names, or CRM IDs.',
-  "- BANNED AI WORDS (output rejected if present): delve, seamless, seamlessly, streamline, synergy, leverage, revolutionize, game-changer, unlock the power, elevate, unleash, cutting-edge, tapestry, vibrant, embark, in today's fast-paced.",
+  "- BANNED AI WORDS (output rejected if present): delve, seamless, seamlessly, synergy, revolutionize, game-changer, unlock the power, elevate, unleash, cutting-edge, tapestry, vibrant, embark, in today's fast-paced. Prefer plain verbs like use/simplify over leverage/streamline.",
   '',
   'OUTPUT CONTRACT:',
-  'Return ONE valid minified JSON object with no markdown fences matching:',
-  '{"executiveSummary":{"headline":"<=140 chars naming exact count of hosts, mail-auth gaps, and verified DNS vendors","stackHealthScore":0,"extensionBlindSpotEdge":"<=220 chars quantifying % of DNS-only signals invisible to DOM browser extensions","topRiskLevel":"Critical|Elevated|Moderate|Low"},"securityGapCard":{"dmarcRisk":"<=220 chars citing exact hosts","spfRisk":"<=220 chars citing exact X/10 RFC 7208 lookup counts","urgentFinding":"<=190 chars single sharpest technical hook","discoveryQuestions":["<=170 chars question 1","<=170 chars question 2"]},"pitchAngles":[{"title":"<=110 chars","personaFit":"<=60 chars","evidenceCited":["host · exact DNS proof"],"angleCopy":"2 crisp sentences <=280 chars","talkTrack":"1 quoted spoken opener <=220 chars"}],"outreachPack":{"coldEmail":{"subject":"<=65 chars","body":"<=75 words so subject+body<=85 words"},"linkedinDm":{"body":"<=275 chars"},"preCallBrief":["bullet 1","bullet 2","bullet 3","bullet 4"]}}',
-  'Always return exactly 3 pitchAngles and 4 preCallBrief bullets.',
+  'Return ONE valid minified JSON object with no markdown fences and no surrounding prose. Use plain strings (not arrays) for scalar fields and an integer 0-100 for stackHealthScore:',
+  '{"executiveSummary":{"headline":"<=115 chars naming exact host count, mail-auth gaps, and verified DNS vendors","stackHealthScore":0,"extensionBlindSpotEdge":"<=175 chars quantifying % of DNS-only signals invisible to browser extensions","topRiskLevel":"Critical|Elevated|Moderate|Low"},"securityGapCard":{"dmarcRisk":"<=175 chars citing exact hosts","spfRisk":"<=175 chars citing exact X/10 RFC 7208 lookup counts","urgentFinding":"<=150 chars single sharpest technical hook","discoveryQuestions":["<=140 chars question 1","<=140 chars question 2"]},"pitchAngles":[{"title":"<=90 chars","personaFit":"<=50 chars","evidenceCited":["host · exact DNS proof"],"angleCopy":"1-2 crisp sentences <=210 chars","talkTrack":"1 quoted spoken opener <=170 chars"}],"outreachPack":{"coldEmail":{"subject":"<=60 chars","body":"<=70 words so subject+body<=85 words"},"linkedinDm":{"body":"<=250 chars"},"preCallBrief":["bullet 1 <=140 chars","bullet 2 <=140 chars","bullet 3 <=140 chars","bullet 4 <=140 chars"]}}',
+  'Always return 3 concise pitchAngles, 2 discoveryQuestions, and 4 preCallBrief bullets.',
 ].join('\n');
 
 export function trimAtWordBoundary(text: string, maxChars: number): string {
@@ -1644,131 +1700,439 @@ export function generateDeterministicAuditBrief(
   };
 }
 
-// ── Pluggable OpenAI-Compatible LLM Synthesis + Strict Schema Validation ────
+// ── Pluggable OpenAI-Compatible & Cloudflare Workers AI Synthesis ────────────
 
-function resolveLlmConfig(env: AiAuditEnv): { apiKey: string; endpoint: string; model: string } | null {
-  const aiKey = env.AI_API_KEY?.trim();
-  const openaiKey = env.OPENAI_API_KEY?.trim();
-  const deepseekKey = env.DEEPSEEK_API_KEY?.trim();
-  const apiKey = aiKey || openaiKey || deepseekKey || '';
+export interface ResolvedLlmConfig {
+  apiKey: string;
+  baseUrl: string;
+  endpoint: string;
+  model: string;
+  fallbackModel?: string;
+}
+
+function isPlainObject(v: unknown): v is Record<string, unknown> {
+  return v !== null && typeof v === 'object' && !Array.isArray(v);
+}
+
+function firstNonEmpty(...vals: Array<string | undefined>): string {
+  for (const val of vals) {
+    if (typeof val === 'string') {
+      const trimmed = val.trim();
+      if (trimmed) return trimmed;
+    }
+  }
+  return '';
+}
+
+function isCloudflareWorkersAiUrl(url: string): boolean {
+  const lower = url.toLowerCase();
+  return (
+    lower.includes('gateway.ai.cloudflare.com') ||
+    (lower.includes('api.cloudflare.com') && lower.includes('/ai/'))
+  );
+}
+
+function normalizeModelName(rawModel: string, baseUrl: string): string {
+  const trimmed = rawModel.trim();
+  if (!trimmed) return '';
+  if (isCloudflareWorkersAiUrl(baseUrl)) {
+    const alias = WORKERS_AI_SHORT_ALIASES[trimmed.toLowerCase()];
+    if (alias) return alias;
+  }
+  return trimmed;
+}
+
+function inferWorkersAiFallbackModel(primaryModel: string, baseUrl: string): string | undefined {
+  if (!isCloudflareWorkersAiUrl(baseUrl)) return undefined;
+  const lower = primaryModel.toLowerCase();
+  if (lower.includes('llama-3.3-70b-instruct-fp8-fast')) return WORKERS_AI_MISTRAL_MODEL;
+  if (lower.includes('mistral-small-3.1-24b-instruct')) return WORKERS_AI_LLAMA_MODEL;
+  return undefined;
+}
+
+export function resolveLlmConfig(env: AiAuditEnv): ResolvedLlmConfig | null {
+  const aiKey = firstNonEmpty(env.AI_API_KEY);
+  const openaiKey = firstNonEmpty(env.OPENAI_API_KEY);
+  const deepseekKey = firstNonEmpty(env.DEEPSEEK_API_KEY);
+  const apiKey = aiKey || openaiKey || deepseekKey;
   if (!apiKey) return null;
 
   const isDeepSeekDefault = !aiKey && !openaiKey && Boolean(deepseekKey);
   const rawBase =
-    env.AI_BASE_URL?.trim() ||
+    firstNonEmpty(env.AI_BASE_URL, env.AI_API_BASE_URL) ||
     (isDeepSeekDefault ? 'https://api.deepseek.com/v1' : 'https://api.openai.com/v1');
-  const trimmedBase = rawBase.replace(/\/+$/, '');
-  const endpoint = trimmedBase.endsWith('/chat/completions')
-    ? trimmedBase
-    : `${trimmedBase}/chat/completions`;
-  const model =
-    env.AI_MODEL?.trim() || (isDeepSeekDefault ? 'deepseek-chat' : 'gpt-4o-mini');
+  const baseUrl = rawBase.replace(/\/+$/, '');
+  const endpoint = /\/chat\/completions$/i.test(baseUrl)
+    ? baseUrl
+    : `${baseUrl}/chat/completions`;
 
-  return { apiKey, endpoint, model };
+  const rawModel =
+    firstNonEmpty(env.AI_MODEL) ||
+    (baseUrl.toLowerCase().includes('deepseek')
+      ? 'deepseek-chat'
+      : isCloudflareWorkersAiUrl(baseUrl)
+        ? WORKERS_AI_LLAMA_MODEL
+        : 'gpt-4o-mini');
+  const model = normalizeModelName(rawModel, baseUrl);
+
+  const rawFallback = firstNonEmpty(env.AI_FALLBACK_MODEL);
+  let fallbackModel: string | undefined;
+  if (rawFallback && DISABLED_FALLBACK_VALUES.has(rawFallback.toLowerCase())) {
+    fallbackModel = undefined;
+  } else if (rawFallback) {
+    const normalizedFallback = normalizeModelName(rawFallback, baseUrl);
+    fallbackModel = normalizedFallback && normalizedFallback !== model ? normalizedFallback : undefined;
+  } else {
+    const auto = inferWorkersAiFallbackModel(model, baseUrl);
+    fallbackModel = auto && auto !== model ? auto : undefined;
+  }
+
+  return { apiKey, baseUrl, endpoint, model, ...(fallbackModel ? { fallbackModel } : {}) };
 }
 
-function isNonEmptyString(v: unknown): v is string {
-  return typeof v === 'string' && v.trim().length > 0;
+function coerceLlmString(value: unknown): string | null {
+  if (typeof value === 'string') return value;
+  if (Array.isArray(value) && value.length === 1 && typeof value[0] === 'string') {
+    return value.join(' ');
+  }
+  return null;
 }
 
-function extractJsonObject(rawContent: string): unknown {
-  const stripped = rawContent
-    .trim()
+function normalizeLlmProseField(
+  value: unknown,
+  maxLen: number,
+  preserveNewlines = false
+): string | null {
+  const coerced = coerceLlmString(value);
+  if (coerced === null) return null;
+  const softened = sanitizeSoftB2bWords(coerced);
+  const cleaned = preserveNewlines
+    ? softened.replace(/\r\n/g, '\n').trim()
+    : softened.replace(/\s+/g, ' ').trim();
+  if (!cleaned) return null;
+  return maxLen > 0 ? cleaned.slice(0, maxLen) : cleaned;
+}
+
+function parseStackHealthScore(value: unknown): number | null {
+  const unwrapped = Array.isArray(value) && value.length === 1 ? value[0] : value;
+  if (typeof unwrapped === 'number') {
+    return Number.isFinite(unwrapped) ? Math.max(0, Math.min(100, Math.round(unwrapped))) : null;
+  }
+  if (typeof unwrapped === 'string') {
+    const trimmed = unwrapped.trim();
+    if (!/^[+-]?\d+(?:\.\d+)?$/.test(trimmed)) return null;
+    const parsed = Number(trimmed);
+    return Number.isFinite(parsed) ? Math.max(0, Math.min(100, Math.round(parsed))) : null;
+  }
+  return null;
+}
+
+function normalizeTopRiskLevel(value: unknown): AuditRiskLevel | null {
+  const coerced = coerceLlmString(value);
+  if (coerced === null) return null;
+  const key = coerced.trim().toLowerCase().replace(/[\s_-]+/g, ' ');
+  if (key === 'critical' || key === 'severe' || key === 'very high') return 'Critical';
+  if (key === 'elevated' || key === 'high') return 'Elevated';
+  if (key === 'moderate' || key === 'medium' || key === 'med') return 'Moderate';
+  if (key === 'low' || key === 'minimal') return 'Low';
+  return null;
+}
+
+function unwrapParsedJsonObject(parsed: unknown): Record<string, unknown> | null {
+  if (isPlainObject(parsed)) return parsed;
+  if (Array.isArray(parsed) && parsed.length === 1 && isPlainObject(parsed[0])) {
+    return parsed[0];
+  }
+  return null;
+}
+
+function scanFirstBalancedJsonObject(text: string): Record<string, unknown> | null {
+  let attempts = 0;
+  let searchFrom = 0;
+  while (searchFrom < text.length && attempts < 16) {
+    const start = text.indexOf('{', searchFrom);
+    if (start === -1) break;
+    attempts += 1;
+
+    let depth = 0;
+    let inString = false;
+    let escaped = false;
+    let end = -1;
+
+    for (let i = start; i < text.length; i += 1) {
+      const ch = text[i];
+      if (inString) {
+        if (escaped) {
+          escaped = false;
+        } else if (ch === '\\') {
+          escaped = true;
+        } else if (ch === '"') {
+          inString = false;
+        }
+        continue;
+      }
+      if (ch === '"') {
+        inString = true;
+      } else if (ch === '{') {
+        depth += 1;
+      } else if (ch === '}') {
+        depth -= 1;
+        if (depth === 0) {
+          end = i;
+          break;
+        }
+      }
+    }
+
+    if (end === -1) break;
+    const slice = text.slice(start, end + 1);
+    try {
+      const parsed = unwrapParsedJsonObject(JSON.parse(slice));
+      if (parsed) return parsed;
+    } catch {
+      // Advance past opening brace to look for the next complete JSON object.
+    }
+    searchFrom = start + 1;
+  }
+  return null;
+}
+
+export function extractJsonObject(rawContent: string): Record<string, unknown> | null {
+  if (typeof rawContent !== 'string') return null;
+  const trimmed = rawContent.trim();
+  if (!trimmed) return null;
+
+  const candidates: string[] = [];
+  const fenceRe = /```(?:json)?\s*([\s\S]*?)```/gi;
+  let match: RegExpExecArray | null;
+  while ((match = fenceRe.exec(trimmed)) !== null) {
+    const fenced = match[1]?.trim();
+    if (fenced) candidates.push(fenced);
+  }
+  const unfenced = trimmed
     .replace(/^```(?:json)?\s*/i, '')
     .replace(/\s*```$/i, '')
     .trim();
-  return JSON.parse(stripped);
+  if (unfenced) candidates.push(unfenced);
+  if (trimmed !== unfenced) candidates.push(trimmed);
+
+  for (const candidate of candidates) {
+    try {
+      const direct = unwrapParsedJsonObject(JSON.parse(candidate));
+      if (direct) return direct;
+    } catch {
+      // Fall through to balanced-object scanner when prose wraps the JSON object.
+    }
+    const scanned = scanFirstBalancedJsonObject(candidate);
+    if (scanned) return scanned;
+  }
+
+  return null;
 }
 
-function validateAndNormalizeLlmBrief(
+function extractTextFromContentParts(content: unknown): string | null {
+  if (typeof content === 'string') return content;
+  if (Array.isArray(content)) {
+    const parts: string[] = [];
+    for (const part of content) {
+      if (typeof part === 'string') {
+        parts.push(part);
+      } else if (isPlainObject(part)) {
+        if (typeof part.text === 'string') parts.push(part.text);
+        else if (typeof part.content === 'string') parts.push(part.content);
+      }
+    }
+    return parts.length > 0 ? parts.join('\n') : null;
+  }
+  return null;
+}
+
+function isContentPart(part: unknown): boolean {
+  if (typeof part === 'string') return true;
+  if (isPlainObject(part)) {
+    return typeof part.text === 'string' || typeof part.content === 'string';
+  }
+  return false;
+}
+
+export function extractUpstreamLlmPayload(data: unknown): Record<string, unknown> | null {
+  if (!isPlainObject(data)) return null;
+  const choices = Array.isArray(data.choices) ? data.choices : null;
+  const firstChoice = choices && isPlainObject(choices[0]) ? choices[0] : null;
+  const firstMessage = firstChoice && isPlainObject(firstChoice.message) ? firstChoice.message : null;
+
+  const resultObj = isPlainObject(data.result) ? data.result : null;
+  const resultChoices = resultObj && Array.isArray(resultObj.choices) ? resultObj.choices : null;
+  const firstResultChoice = resultChoices && isPlainObject(resultChoices[0]) ? resultChoices[0] : null;
+  const firstResultMessage =
+    firstResultChoice && isPlainObject(firstResultChoice.message) ? firstResultChoice.message : null;
+
+  const candidates: unknown[] = [
+    firstMessage?.content,
+    resultObj?.response,
+    firstResultMessage?.content,
+    data.response,
+  ];
+
+  for (const candidate of candidates) {
+    if (candidate === undefined || candidate === null) continue;
+    if (Array.isArray(candidate) && candidate.length > 0 && candidate.every(isContentPart)) {
+      const text = extractTextFromContentParts(candidate);
+      if (text && text.trim()) {
+        const extracted = extractJsonObject(text);
+        if (extracted) return extracted;
+      }
+      continue;
+    }
+    const directObj = unwrapParsedJsonObject(candidate);
+    if (directObj) return directObj;
+    const text = extractTextFromContentParts(candidate);
+    if (text && text.trim()) {
+      const extracted = extractJsonObject(text);
+      if (extracted) return extracted;
+    }
+  }
+  return null;
+}
+
+export type LlmValidationResult =
+  | { ok: true; brief: AiAuditBriefResponse }
+  | { ok: false; reason: 'schema' | 'pii' | 'banned_word' | 'unverified_vendor' };
+
+export function validateAndNormalizeLlmBriefWithReason(
   raw: unknown,
   request: AiAuditBriefRequest,
   strippedPiiCount: number
-): AiAuditBriefResponse | null {
-  if (!raw || typeof raw !== 'object' || Array.isArray(raw)) return null;
-  const obj = raw as Record<string, unknown>;
+): LlmValidationResult {
+  if (!isPlainObject(raw)) return { ok: false, reason: 'schema' };
 
-  const exec = obj.executiveSummary as Record<string, unknown> | undefined;
-  const sec = obj.securityGapCard as Record<string, unknown> | undefined;
-  const angles = obj.pitchAngles;
-  const outreach = obj.outreachPack as Record<string, unknown> | undefined;
+  const exec = isPlainObject(raw.executiveSummary) ? raw.executiveSummary : null;
+  const sec = isPlainObject(raw.securityGapCard) ? raw.securityGapCard : null;
+  const angles = raw.pitchAngles;
+  const outreach = isPlainObject(raw.outreachPack) ? raw.outreachPack : null;
 
-  if (!exec || !sec || !Array.isArray(angles) || angles.length !== 3 || !outreach) {
-    return null;
+  if (!exec || !sec || !Array.isArray(angles) || angles.length < 2 || !outreach) {
+    return { ok: false, reason: 'schema' };
   }
 
-  const validRiskLevels = new Set<AuditRiskLevel>(['Critical', 'Elevated', 'Moderate', 'Low']);
-  if (
-    !isNonEmptyString(exec.headline) ||
-    typeof exec.stackHealthScore !== 'number' ||
-    !Number.isFinite(exec.stackHealthScore) ||
-    !isNonEmptyString(exec.extensionBlindSpotEdge) ||
-    !validRiskLevels.has(exec.topRiskLevel as AuditRiskLevel)
-  ) {
-    return null;
+  const headline = normalizeLlmProseField(exec.headline, 180);
+  const stackHealthScore = parseStackHealthScore(exec.stackHealthScore);
+  const extensionBlindSpotEdge = normalizeLlmProseField(exec.extensionBlindSpotEdge, 280);
+  const topRiskLevel = normalizeTopRiskLevel(exec.topRiskLevel);
+
+  if (!headline || stackHealthScore === null || !extensionBlindSpotEdge || !topRiskLevel) {
+    return { ok: false, reason: 'schema' };
   }
 
-  if (
-    !isNonEmptyString(sec.dmarcRisk) ||
-    !isNonEmptyString(sec.spfRisk) ||
-    !isNonEmptyString(sec.urgentFinding) ||
-    !Array.isArray(sec.discoveryQuestions) ||
-    sec.discoveryQuestions.length !== 2 ||
-    !sec.discoveryQuestions.every(isNonEmptyString)
-  ) {
-    return null;
+  const dmarcRisk = normalizeLlmProseField(sec.dmarcRisk, 280);
+  const spfRisk = normalizeLlmProseField(sec.spfRisk, 280);
+  const urgentFinding = normalizeLlmProseField(sec.urgentFinding, 240);
+  if (!dmarcRisk || !spfRisk || !urgentFinding || !Array.isArray(sec.discoveryQuestions)) {
+    return { ok: false, reason: 'schema' };
+  }
+
+  const parsedQuestions: string[] = [];
+  for (const rawQ of sec.discoveryQuestions) {
+    const cleanedQ = normalizeLlmProseField(rawQ, 220);
+    if (cleanedQ) parsedQuestions.push(cleanedQ);
+  }
+  if (parsedQuestions.length < 1) {
+    return { ok: false, reason: 'schema' };
   }
 
   const normalizedAngles: PitchAngleItem[] = [];
-  for (const item of angles) {
-    if (!item || typeof item !== 'object' || Array.isArray(item)) return null;
-    const a = item as Record<string, unknown>;
-    if (
-      !isNonEmptyString(a.title) ||
-      !isNonEmptyString(a.personaFit) ||
-      !Array.isArray(a.evidenceCited) ||
-      a.evidenceCited.length === 0 ||
-      !a.evidenceCited.every(isNonEmptyString) ||
-      !isNonEmptyString(a.angleCopy) ||
-      !isNonEmptyString(a.talkTrack)
-    ) {
-      return null;
+  for (const item of angles.slice(0, 3)) {
+    if (!isPlainObject(item)) return { ok: false, reason: 'schema' };
+    const title = normalizeLlmProseField(item.title, 140);
+    const personaFit = normalizeLlmProseField(item.personaFit, 80);
+    const angleCopy = normalizeLlmProseField(item.angleCopy, 420);
+    const talkTrack = normalizeLlmProseField(item.talkTrack, 320);
+
+    const rawEvidenceList = Array.isArray(item.evidenceCited)
+      ? item.evidenceCited
+      : typeof item.evidenceCited === 'string'
+        ? [item.evidenceCited]
+        : null;
+    if (!title || !personaFit || !angleCopy || !talkTrack || !rawEvidenceList) {
+      return { ok: false, reason: 'schema' };
     }
+
+    const evidenceCited: string[] = [];
+    for (const rawEv of rawEvidenceList.slice(0, 5)) {
+      const cleanedEv = normalizeLlmProseField(rawEv, 120);
+      if (cleanedEv) evidenceCited.push(cleanedEv);
+    }
+    if (evidenceCited.length === 0) {
+      return { ok: false, reason: 'schema' };
+    }
+
     normalizedAngles.push({
-      title: a.title.trim().slice(0, 140),
-      personaFit: a.personaFit.trim().slice(0, 80),
-      evidenceCited: a.evidenceCited.map((e) => e.trim().slice(0, 120)).slice(0, 5),
-      angleCopy: a.angleCopy.trim().slice(0, 420),
-      talkTrack: a.talkTrack.trim().slice(0, 320),
+      title,
+      personaFit,
+      evidenceCited,
+      angleCopy,
+      talkTrack,
     });
   }
 
-  const rawEmail = outreach.coldEmail as Record<string, unknown> | undefined;
-  const rawDm = outreach.linkedinDm as Record<string, unknown> | string | undefined;
-  const rawPreCall = outreach.preCallBrief;
-
-  if (
-    !rawEmail ||
-    !isNonEmptyString(rawEmail.subject) ||
-    !isNonEmptyString(rawEmail.body) ||
-    !Array.isArray(rawPreCall) ||
-    rawPreCall.length < 2 ||
-    !rawPreCall.every(isNonEmptyString)
-  ) {
-    return null;
+  if (normalizedAngles.length < 2) {
+    return { ok: false, reason: 'schema' };
   }
 
-  const dmText =
-    typeof rawDm === 'string'
-      ? rawDm
-      : rawDm && typeof rawDm === 'object' && isNonEmptyString((rawDm as Record<string, unknown>).body)
-        ? String((rawDm as Record<string, unknown>).body)
-        : '';
-  if (!dmText.trim()) return null;
+  let baselineBrief: AiAuditBriefResponse | null = null;
+  const getBaseline = (): AiAuditBriefResponse => {
+    if (!baselineBrief) {
+      baselineBrief = generateDeterministicAuditBrief(request, strippedPiiCount);
+    }
+    return baselineBrief;
+  };
 
-  const coldEmail = clampEmailTo85Words(rawEmail.subject, rawEmail.body);
+  if (parsedQuestions.length === 1) {
+    const detQuestions = getBaseline().securityGapCard.discoveryQuestions;
+    const firstLower = parsedQuestions[0].toLowerCase();
+    const filler =
+      detQuestions.find((q) => q.toLowerCase() !== firstLower) ?? detQuestions[1] ?? detQuestions[0];
+    parsedQuestions.push(filler);
+  }
+
+  if (normalizedAngles.length === 2) {
+    const detAngles = getBaseline().pitchAngles;
+    const existingTitles = new Set(normalizedAngles.map((a) => a.title.toLowerCase()));
+    const fillerAngle =
+      detAngles.find((a, idx) => idx === 2 && !existingTitles.has(a.title.toLowerCase())) ??
+      detAngles.find((a) => !existingTitles.has(a.title.toLowerCase())) ??
+      detAngles[2];
+    normalizedAngles.push(fillerAngle);
+  }
+
+  const rawEmail = isPlainObject(outreach.coldEmail) ? outreach.coldEmail : null;
+  const rawDm = outreach.linkedinDm;
+  const rawPreCall = outreach.preCallBrief;
+
+  const emailSubject = rawEmail ? normalizeLlmProseField(rawEmail.subject, 120) : null;
+  const emailBody = rawEmail ? normalizeLlmProseField(rawEmail.body, 0, true) : null;
+  if (!emailSubject || !emailBody || !Array.isArray(rawPreCall)) {
+    return { ok: false, reason: 'schema' };
+  }
+
+  const preCallBrief: string[] = [];
+  for (const rawBullet of rawPreCall.slice(0, 6)) {
+    const cleanedBullet = normalizeLlmProseField(rawBullet, 260);
+    if (cleanedBullet) preCallBrief.push(cleanedBullet);
+  }
+  if (preCallBrief.length < 2) {
+    return { ok: false, reason: 'schema' };
+  }
+
+  const dmText = isPlainObject(rawDm)
+    ? normalizeLlmProseField(rawDm.body, 0)
+    : normalizeLlmProseField(rawDm, 0);
+  if (!dmText) {
+    return { ok: false, reason: 'schema' };
+  }
+
+  const coldEmail = clampEmailTo85Words(emailSubject, emailBody);
   const linkedinDm = clampLinkedInDmTo280(dmText);
-  const preCallBrief = rawPreCall.map((b) => b.trim().slice(0, 260)).slice(0, 6);
 
   const response: AiAuditBriefResponse = {
     mode: 'ai',
@@ -1778,19 +2142,16 @@ function validateAndNormalizeLlmBrief(
     domainCount: request.domains.length,
     strippedPiiCount,
     executiveSummary: {
-      headline: exec.headline.trim().slice(0, 180),
-      stackHealthScore: Math.max(0, Math.min(100, Math.round(exec.stackHealthScore))),
-      extensionBlindSpotEdge: exec.extensionBlindSpotEdge.trim().slice(0, 280),
-      topRiskLevel: exec.topRiskLevel as AuditRiskLevel,
+      headline,
+      stackHealthScore,
+      extensionBlindSpotEdge,
+      topRiskLevel,
     },
     securityGapCard: {
-      dmarcRisk: sec.dmarcRisk.trim().slice(0, 280),
-      spfRisk: sec.spfRisk.trim().slice(0, 280),
-      urgentFinding: sec.urgentFinding.trim().slice(0, 240),
-      discoveryQuestions: [
-        sec.discoveryQuestions[0].trim().slice(0, 220),
-        sec.discoveryQuestions[1].trim().slice(0, 220),
-      ],
+      dmarcRisk,
+      spfRisk,
+      urgentFinding,
+      discoveryQuestions: [parsedQuestions[0], parsedQuestions[1]],
     },
     pitchAngles: [normalizedAngles[0], normalizedAngles[1], normalizedAngles[2]],
     outreachPack: {
@@ -1800,10 +2161,10 @@ function validateAndNormalizeLlmBrief(
     },
   };
 
-  // Ensure LLM output never echoes emails/phones/CRM IDs
+  // Hard Zero-PII check: LLM output must never echo emails/phones/CRM IDs (both pre-clamp and final serialized)
   const serialized = JSON.stringify(response);
-  if (containsDirectPii(serialized)) {
-    return null;
+  if (containsDirectPii(serialized) || containsDirectPii(emailBody) || containsDirectPii(dmText)) {
+    return { ok: false, reason: 'pii' };
   }
 
   // Collect all prose fields (excluding topRiskLevel enum 'Elevated' and metadata)
@@ -1828,14 +2189,101 @@ function validateAndNormalizeLlmBrief(
   ].join('\n');
 
   if (BANNED_AI_WORDS_RE.test(proseText)) {
-    return null;
+    return { ok: false, reason: 'banned_word' };
   }
 
   if (findUnverifiedVendorMention(proseText, request.domains) !== null) {
-    return null;
+    return { ok: false, reason: 'unverified_vendor' };
   }
 
-  return response;
+  return { ok: true, brief: response };
+}
+
+export function validateAndNormalizeLlmBrief(
+  raw: unknown,
+  request: AiAuditBriefRequest,
+  strippedPiiCount: number
+): AiAuditBriefResponse | null {
+  const result = validateAndNormalizeLlmBriefWithReason(raw, request, strippedPiiCount);
+  return result.ok ? result.brief : null;
+}
+
+type LlmAttemptResult =
+  | { ok: true; brief: AiAuditBriefResponse }
+  | { ok: false; reason: Exclude<AiFallbackReason, 'none' | 'no_key'> };
+
+function isTimeoutOrAbortError(err: unknown, signal: AbortSignal): boolean {
+  if (signal.aborted) return true;
+  if (err && typeof err === 'object' && 'name' in err) {
+    const name = String((err as { name?: unknown }).name ?? '');
+    if (name === 'AbortError' || name === 'TimeoutError') return true;
+  }
+  return false;
+}
+
+async function requestLlmAttempt(
+  request: AiAuditBriefRequest,
+  cfg: ResolvedLlmConfig,
+  model: string,
+  userContent: string,
+  timeoutMs: number,
+  strippedPiiCount: number,
+  aiFetch: typeof fetch
+): Promise<LlmAttemptResult> {
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    let res: Response;
+    try {
+      res = await aiFetch(cfg.endpoint, {
+        method: 'POST',
+        headers: {
+          Authorization: `Bearer ${cfg.apiKey}`,
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          model,
+          temperature: 0.25,
+          max_tokens: LLM_MAX_TOKENS,
+          response_format: { type: 'json_object' },
+          messages: [
+            { role: 'system', content: AI_AUDIT_SYSTEM_PROMPT_V2 },
+            { role: 'user', content: userContent },
+          ],
+        }),
+        signal: controller.signal,
+      });
+    } catch (err) {
+      return {
+        ok: false,
+        reason: isTimeoutOrAbortError(err, controller.signal) ? 'timeout' : 'upstream_http',
+      };
+    }
+
+    if (!res.ok) {
+      return { ok: false, reason: 'upstream_http' };
+    }
+
+    let data: unknown;
+    try {
+      data = await res.json();
+    } catch (err) {
+      return {
+        ok: false,
+        reason: isTimeoutOrAbortError(err, controller.signal) ? 'timeout' : 'json_parse',
+      };
+    }
+
+    const extracted = extractUpstreamLlmPayload(data);
+    if (!extracted) {
+      return { ok: false, reason: 'json_parse' };
+    }
+
+    return validateAndNormalizeLlmBriefWithReason(extracted, request, strippedPiiCount);
+  } finally {
+    clearTimeout(timer);
+  }
 }
 
 async function requestLlmAuditBrief(
@@ -1843,50 +2291,50 @@ async function requestLlmAuditBrief(
   env: AiAuditEnv,
   strippedPiiCount: number,
   aiFetch: typeof fetch
-): Promise<AiAuditBriefResponse | null> {
+): Promise<{ brief: AiAuditBriefResponse | null; fallbackReason: AiFallbackReason }> {
   const cfg = resolveLlmConfig(env);
-  if (!cfg) return null;
+  if (!cfg) {
+    return { brief: null, fallbackReason: 'no_key' };
+  }
 
   const personaMeta = PERSONA_META[request.persona];
-  const userPayload = {
+  const userContent = JSON.stringify({
     targetPersona: personaMeta.title,
     personaFocus: personaMeta.focus,
     ...(request.goal ? { campaignGoal: request.goal } : {}),
     verifiedDnsDomains: request.domains,
-  };
+  });
 
-  try {
-    const res = await aiFetch(cfg.endpoint, {
-      method: 'POST',
-      headers: {
-        Authorization: `Bearer ${cfg.apiKey}`,
-        'Content-Type': 'application/json',
-      },
-      body: JSON.stringify({
-        model: cfg.model,
-        temperature: 0.25,
-        max_tokens: LLM_MAX_TOKENS,
-        response_format: { type: 'json_object' },
-        messages: [
-          { role: 'system', content: AI_AUDIT_SYSTEM_PROMPT_V2 },
-          { role: 'user', content: JSON.stringify(userPayload) },
-        ],
-      }),
-      signal: AbortSignal.timeout(LLM_TIMEOUT_MS),
-    });
+  const models = cfg.fallbackModel ? [cfg.model, cfg.fallbackModel] : [cfg.model];
+  const totalBudgetMs = models.length > 1 ? TOTAL_LLM_BUDGET_MS : PRIMARY_ATTEMPT_TIMEOUT_MS;
+  const deadline = Date.now() + totalBudgetMs;
+  let lastReason: Exclude<AiFallbackReason, 'none' | 'no_key'> = 'timeout';
 
-    if (!res.ok) return null;
-    const data = (await res.json()) as {
-      choices?: Array<{ message?: { content?: string } }>;
-    };
-    const content = data?.choices?.[0]?.message?.content;
-    if (!isNonEmptyString(content)) return null;
+  for (let idx = 0; idx < models.length; idx += 1) {
+    const remainingMs = deadline - Date.now();
+    if (idx > 0 && remainingMs < MIN_FALLBACK_TIMEOUT_MS) break;
+    const attemptTimeoutMs =
+      idx === 0
+        ? Math.min(PRIMARY_ATTEMPT_TIMEOUT_MS, Math.max(1, remainingMs))
+        : Math.min(FALLBACK_ATTEMPT_TIMEOUT_MS, remainingMs);
+    if (attemptTimeoutMs <= 0) break;
 
-    const parsed = extractJsonObject(content);
-    return validateAndNormalizeLlmBrief(parsed, request, strippedPiiCount);
-  } catch {
-    return null;
+    const attempt = await requestLlmAttempt(
+      request,
+      cfg,
+      models[idx],
+      userContent,
+      attemptTimeoutMs,
+      strippedPiiCount,
+      aiFetch
+    );
+    if (attempt.ok) {
+      return { brief: attempt.brief, fallbackReason: 'none' };
+    }
+    lastReason = attempt.reason;
   }
+
+  return { brief: null, fallbackReason: lastReason };
 }
 
 export async function handleAiAuditBrief(
@@ -1972,17 +2420,20 @@ export async function handleAiAuditBrief(
     );
   }
 
-  const llmBrief = await requestLlmAuditBrief(
+  const llmResult = await requestLlmAuditBrief(
     validation.data,
     env,
     validation.strippedPiiCount,
     aiFetch
   );
   const brief =
-    llmBrief ?? generateDeterministicAuditBrief(validation.data, validation.strippedPiiCount);
+    llmResult.brief ?? generateDeterministicAuditBrief(validation.data, validation.strippedPiiCount);
 
   return Response.json(brief, {
     status: 200,
-    headers: AI_AUDIT_PRIVATE_HEADERS,
+    headers: {
+      ...AI_AUDIT_PRIVATE_HEADERS,
+      [AI_FALLBACK_REASON_HEADER]: llmResult.fallbackReason,
+    },
   });
 }

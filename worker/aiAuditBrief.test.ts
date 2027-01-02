@@ -1,11 +1,23 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import {
   AI_AUDIT_SYSTEM_PROMPT_V2,
+  AI_FALLBACK_REASON_HEADER,
   BANNED_AI_WORDS_RE,
+  FALLBACK_ATTEMPT_TIMEOUT_MS,
+  LLM_MAX_TOKENS,
+  PRIMARY_ATTEMPT_TIMEOUT_MS,
+  TOTAL_LLM_BUDGET_MS,
+  WORKERS_AI_LLAMA_MODEL,
+  WORKERS_AI_MISTRAL_MODEL,
+  extractJsonObject,
+  extractUpstreamLlmPayload,
   handleAiAuditBrief,
   resetAiAuditRateLimiter,
+  resolveLlmConfig,
   sanitizeFreeTextPii,
+  sanitizeSoftB2bWords,
   trimAtWordBoundary,
+  validateAndNormalizeLlmBriefWithReason,
   type AiAuditBriefResponse,
   type AiAuditDomainInput,
 } from './aiAuditBrief';
@@ -627,7 +639,7 @@ describe('POST /api/ai-audit-brief', () => {
     }
   });
 
-  it('HLO-1270: sends max_tokens: 1500 and static AI_AUDIT_SYSTEM_PROMPT_V2, and rejects banned words or unverified vendors', async () => {
+  it('HLO-1270 / HLO-1388: sends max_tokens: 1350 and static AI_AUDIT_SYSTEM_PROMPT_V2, and rejects hard-banned words or unverified vendors', async () => {
     const baseValidLlm = {
       executiveSummary: {
         headline: 'Vercel 8/10 SPF caution and p=quarantine create an immediate RevOps wedge',
@@ -699,13 +711,14 @@ describe('POST /api/ai-audit-brief', () => {
       okFetch as unknown as typeof fetch
     );
     expect(okRes.status).toBe(200);
+    expect(okRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
     expect(((await okRes.json()) as AiAuditBriefResponse).mode).toBe('ai');
-    expect(capturedBodies[0].max_tokens).toBe(1500);
+    expect(capturedBodies[0].max_tokens).toBe(1350);
     const sentMessages = capturedBodies[0].messages as Array<{ role: string; content: string }>;
     expect(sentMessages[0].role).toBe('system');
     expect(sentMessages[0].content).toBe(AI_AUDIT_SYSTEM_PROMPT_V2);
 
-    // Banned AI word -> deterministic fallback
+    // Hard-banned AI word ("Seamlessly") -> deterministic fallback with X-AI-Fallback-Reason: banned_word
     const bannedLlm = structuredClone(baseValidLlm);
     bannedLlm.executiveSummary.headline = 'Seamlessly streamline Vercel SPF risk';
     const bannedFetch = vi.fn(async () =>
@@ -720,6 +733,7 @@ describe('POST /api/ai-audit-brief', () => {
       bannedFetch as unknown as typeof fetch
     );
     expect(bannedRes.status).toBe(200);
+    expect(bannedRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('banned_word');
     expect(((await bannedRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
 
     // Unverified vendor hallucination (Klaviyo / Mimecast not in SAMPLE_DOMAINS) -> deterministic fallback
@@ -738,7 +752,622 @@ describe('POST /api/ai-audit-brief', () => {
         hallFetch as unknown as typeof fetch
       );
       expect(hallRes.status).toBe(200);
+      expect(hallRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('unverified_vendor');
       expect(((await hallRes.json()) as AiAuditBriefResponse).mode, `hallucinated ${fakeVendor} must fall back`).toBe('deterministic');
     }
+  });
+
+  // ── HLO-1388: 21s+14s Dual-Model Failover, Robust Parsing & Diagnostic Header ──
+
+  const makeValidLlmFixture = () => ({
+    executiveSummary: {
+      headline: 'Vercel 8/10 SPF caution and p=quarantine create an immediate RevOps wedge',
+      stackHealthScore: 81,
+      extensionBlindSpotEdge: '83% of verified vendors (Anthropic, Cursor, Salesforce) live only in DNS records.',
+      topRiskLevel: 'Elevated',
+    },
+    securityGapCard: {
+      dmarcRisk: 'vercel.com sits at p=quarantine while stripe.com enforces p=reject.',
+      spfRisk: 'vercel.com uses 8/10 direct RFC 7208 lookups and risks PermError on nested includes.',
+      urgentFinding: 'vercel.com SPF budget is 2 hops from PermError failure.',
+      discoveryQuestions: [
+        'Who owns SPF flattening on vercel.com before adding another sender?',
+        'What prevents moving vercel.com from DMARC p=quarantine to p=reject?',
+      ],
+    },
+    pitchAngles: [
+      {
+        title: 'Eliminate SPF PermError risk on vercel.com',
+        personaFit: 'VP RevOps · Deliverability',
+        evidenceCited: ['vercel.com · SPF 8/10 (warning)', 'vercel.com · _dmarc p=quarantine'],
+        angleCopy: 'Direct RFC 7208 evidence gives teams a measurable reason to reply.',
+        talkTrack: 'We noticed vercel.com is at 8/10 SPF lookups alongside p=quarantine.',
+      },
+      {
+        title: 'Align verified AI workspaces across stripe.com and vercel.com',
+        personaFit: 'RevOps Systems · AI Governance',
+        evidenceCited: ['stripe.com · TXT Anthropic, Cursor, OpenAI', 'vercel.com · TXT Anthropic, Cursor'],
+        angleCopy: 'Public TXT tokens confirm enterprise AI deployments invisible to extensions.',
+        talkTrack: 'Both domains verify Anthropic and Cursor in DNS TXT — how are renewals governed?',
+      },
+      {
+        title: 'Benchmark PKI CAA issuer controls across peers',
+        personaFit: 'GTM Ops · Trust',
+        evidenceCited: ['stripe.com · CAA DigiCert, Amazon Trust Services', 'vercel.com · CAA Sectigo'],
+        angleCopy: 'Contrasting CAA authorities surfaces TLS governance priorities quickly.',
+        talkTrack: 'Are you consolidating certificate issuance policies across production domains this half?',
+      },
+    ],
+    outreachPack: {
+      coldEmail: {
+        subject: 'Vercel SPF 8/10 and DMARC quarantine review',
+        body: 'Public DNS on vercel.com shows 8/10 direct SPF lookups alongside DMARC p=quarantine and verified Anthropic and Cursor tokens.\n\nOpen to a 1-page RFC 7208 breakdown before another sender trips PermError?',
+      },
+      linkedinDm: {
+        body: 'Hi — noticed vercel.com sits at 8/10 SPF lookups with DMARC p=quarantine while verifying Anthropic and Cursor in DNS. Worth sharing a concise 1-page DNS audit breakdown?',
+      },
+      preCallBrief: [
+        'Lead with vercel.com SPF 8/10 caution and p=quarantine gap.',
+        'Contrast against stripe.com strict p=reject and 3/10 SPF baseline.',
+        'Explore AI workspace governance for Anthropic and Cursor TXT verifications.',
+        'Confirm CAA certificate automation ownership.',
+      ],
+    },
+  });
+
+  it('HLO-1388: enforces 21s primary + 14s fallback (35s total) timeouts and LLM_MAX_TOKENS=1350', async () => {
+    expect(PRIMARY_ATTEMPT_TIMEOUT_MS).toBe(21_000);
+    expect(FALLBACK_ATTEMPT_TIMEOUT_MS).toBe(14_000);
+    expect(TOTAL_LLM_BUDGET_MS).toBe(35_000);
+    expect(LLM_MAX_TOKENS).toBe(1350);
+
+    const validReply = makeValidLlmFixture();
+    const cfEnv = {
+      AI_API_KEY: 'cf-test-key',
+      AI_API_BASE_URL: 'https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1',
+      AI_MODEL: WORKERS_AI_LLAMA_MODEL,
+    };
+
+    const timeoutsOk: number[] = [];
+    const origSetTimeout = globalThis.setTimeout;
+    globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      if (typeof ms === 'number') timeoutsOk.push(ms);
+      return origSetTimeout(fn, ms, ...args);
+    }) as typeof setTimeout;
+    try {
+      const res = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        cfEnv,
+        vi.fn(async () =>
+          Response.json({ choices: [{ message: { content: JSON.stringify(validReply) } }] })
+        ) as unknown as typeof fetch
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+      expect(((await res.json()) as AiAuditBriefResponse).mode).toBe('ai');
+    } finally {
+      globalThis.setTimeout = origSetTimeout;
+    }
+    expect(timeoutsOk).toEqual([21_000]);
+
+    const timeoutsFailover: number[] = [];
+    globalThis.setTimeout = ((fn: TimerHandler, ms?: number, ...args: unknown[]) => {
+      if (typeof ms === 'number') timeoutsFailover.push(ms);
+      return origSetTimeout(fn, ms, ...args);
+    }) as typeof setTimeout;
+    try {
+      let call = 0;
+      const res = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        cfEnv,
+        vi.fn(async () => {
+          call += 1;
+          if (call === 1) return new Response('gateway timeout', { status: 504 });
+          return Response.json({ choices: [{ message: { content: JSON.stringify(validReply) } }] });
+        }) as unknown as typeof fetch
+      );
+      expect(res.status).toBe(200);
+      expect(res.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+      expect(((await res.json()) as AiAuditBriefResponse).mode).toBe('ai');
+      expect(call).toBe(2);
+    } finally {
+      globalThis.setTimeout = origSetTimeout;
+    }
+    expect(timeoutsFailover).toEqual([21_000, 14_000]);
+  });
+
+  it('HLO-1388: resolveLlmConfig supports AI_API_BASE_URL alias, Workers AI auto-pairing, short aliases, and explicit AI_FALLBACK_MODEL control', () => {
+    const cfBase = 'https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1';
+    const gwBase = 'https://gateway.ai.cloudflare.com/v1/acc123/gw/workers-ai/v1';
+
+    // AI_API_BASE_URL alias + trailing slashes + Llama -> Mistral auto-pair
+    const cfg1 = resolveLlmConfig({
+      AI_API_KEY: 'cf-key',
+      AI_API_BASE_URL: `${cfBase}///`,
+      AI_MODEL: WORKERS_AI_LLAMA_MODEL,
+    });
+    expect(cfg1).toMatchObject({
+      baseUrl: cfBase,
+      endpoint: `${cfBase}/chat/completions`,
+      model: WORKERS_AI_LLAMA_MODEL,
+      fallbackModel: WORKERS_AI_MISTRAL_MODEL,
+    });
+
+    // AI_BASE_URL takes precedence over AI_API_BASE_URL + Mistral -> Llama auto-pair
+    const cfg2 = resolveLlmConfig({
+      AI_API_KEY: 'cf-key',
+      AI_BASE_URL: `${gwBase}/chat/completions`,
+      AI_API_BASE_URL: 'https://ignored.example/v1',
+      AI_MODEL: WORKERS_AI_MISTRAL_MODEL,
+    });
+    expect(cfg2).toMatchObject({
+      endpoint: `${gwBase}/chat/completions`,
+      model: WORKERS_AI_MISTRAL_MODEL,
+      fallbackModel: WORKERS_AI_LLAMA_MODEL,
+    });
+
+    // Short Workers AI model aliases normalize and auto-pair in both directions
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'cf-key',
+        AI_API_BASE_URL: cfBase,
+        AI_MODEL: 'llama-3.3-70b-instruct-fp8-fast',
+      })
+    ).toMatchObject({
+      model: WORKERS_AI_LLAMA_MODEL,
+      fallbackModel: WORKERS_AI_MISTRAL_MODEL,
+    });
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'cf-key',
+        AI_API_BASE_URL: cfBase,
+        AI_MODEL: 'mistral-small-3.1-24b-instruct',
+      })
+    ).toMatchObject({
+      model: WORKERS_AI_MISTRAL_MODEL,
+      fallbackModel: WORKERS_AI_LLAMA_MODEL,
+    });
+
+    // Default model on Workers AI URL is Llama 3.3 70B with Mistral fallback
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'cf-key',
+        AI_API_BASE_URL: cfBase,
+      })
+    ).toMatchObject({
+      model: WORKERS_AI_LLAMA_MODEL,
+      fallbackModel: WORKERS_AI_MISTRAL_MODEL,
+    });
+
+    // Explicit AI_FALLBACK_MODEL disable values
+    for (const off of ['none', 'NONE', 'off', 'false', 'disabled']) {
+      const cfgOff = resolveLlmConfig({
+        AI_API_KEY: 'cf-key',
+        AI_API_BASE_URL: cfBase,
+        AI_MODEL: WORKERS_AI_LLAMA_MODEL,
+        AI_FALLBACK_MODEL: off,
+      });
+      expect(cfgOff?.fallbackModel, `fallback should be disabled for "${off}"`).toBeUndefined();
+    }
+
+    // Explicit custom AI_FALLBACK_MODEL works even on non-Workers-AI base URLs; identical model dedupes
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'sk-key',
+        AI_BASE_URL: 'https://api.openai.com/v1',
+        AI_MODEL: 'gpt-4o-mini',
+        AI_FALLBACK_MODEL: 'gpt-4.1-mini',
+      })?.fallbackModel
+    ).toBe('gpt-4.1-mini');
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'cf-key',
+        AI_API_BASE_URL: cfBase,
+        AI_MODEL: WORKERS_AI_LLAMA_MODEL,
+        AI_FALLBACK_MODEL: `  ${WORKERS_AI_LLAMA_MODEL}  `,
+      })?.fallbackModel
+    ).toBeUndefined();
+    expect(
+      resolveLlmConfig({
+        AI_API_KEY: 'sk-key',
+        AI_BASE_URL: 'https://api.openai.com/v1',
+        AI_MODEL: 'gpt-4o-mini',
+      })?.fallbackModel
+    ).toBeUndefined();
+  });
+
+  it('HLO-1388: dual-model failover recovers from AbortError timeout, HTTP 500, bad JSON, banned word, and unverified vendor', async () => {
+    const cfEnv = {
+      AI_API_KEY: 'cf-key',
+      AI_API_BASE_URL: 'https://api.cloudflare.com/client/v4/accounts/acc123/ai/v1',
+      AI_MODEL: WORKERS_AI_LLAMA_MODEL,
+    };
+    const validReply = makeValidLlmFixture();
+
+    const scenarios: Array<{
+      name: string;
+      primaryFail: () => Promise<Response>;
+    }> = [
+      {
+        name: 'AbortError timeout',
+        primaryFail: async () => {
+          throw new DOMException('Aborted', 'AbortError');
+        },
+      },
+      {
+        name: 'HTTP 500',
+        primaryFail: async () => new Response('server error', { status: 500 }),
+      },
+      {
+        name: 'malformed JSON',
+        primaryFail: async () => Response.json({ choices: [{ message: { content: '{broken' } }] }),
+      },
+      {
+        name: 'hard banned word',
+        primaryFail: async () => {
+          const bad = makeValidLlmFixture();
+          bad.executiveSummary.headline = 'Delve into vercel.com SPF tapestry';
+          return Response.json({ choices: [{ message: { content: JSON.stringify(bad) } }] });
+        },
+      },
+      {
+        name: 'unverified vendor',
+        primaryFail: async () => {
+          const bad = makeValidLlmFixture();
+          bad.pitchAngles[0].angleCopy = 'Detected Klaviyo on vercel.com.';
+          return Response.json({ choices: [{ message: { content: JSON.stringify(bad) } }] });
+        },
+      },
+    ];
+
+    for (const sc of scenarios) {
+      const modelsCalled: string[] = [];
+      const res = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        cfEnv,
+        vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+          const model = (JSON.parse(String(init?.body ?? '{}')) as { model: string }).model;
+          modelsCalled.push(model);
+          if (model === WORKERS_AI_LLAMA_MODEL) return sc.primaryFail();
+          return Response.json({ choices: [{ message: { content: JSON.stringify(validReply) } }] });
+        }) as unknown as typeof fetch
+      );
+      expect(res.status, sc.name).toBe(200);
+      expect(res.headers.get(AI_FALLBACK_REASON_HEADER), sc.name).toBe('none');
+      expect(((await res.json()) as AiAuditBriefResponse).mode, sc.name).toBe('ai');
+      expect(modelsCalled, sc.name).toEqual([WORKERS_AI_LLAMA_MODEL, WORKERS_AI_MISTRAL_MODEL]);
+    }
+
+    // AI_FALLBACK_MODEL=none disables fallback on Workers AI URL
+    const noFbModels: string[] = [];
+    const noFbRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { ...cfEnv, AI_FALLBACK_MODEL: 'none' },
+      vi.fn(async (_url: RequestInfo | URL, init?: RequestInit) => {
+        noFbModels.push((JSON.parse(String(init?.body ?? '{}')) as { model: string }).model);
+        return new Response('down', { status: 503 });
+      }) as unknown as typeof fetch
+    );
+    expect(noFbRes.status).toBe(200);
+    expect(noFbRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('upstream_http');
+    expect(((await noFbRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+    expect(noFbModels).toEqual([WORKERS_AI_LLAMA_MODEL]);
+  });
+
+  it('HLO-1388: extractJsonObject & extractUpstreamLlmPayload handle prose wrappers, braces in prose, fences, and Cloudflare native {result:{response}}', async () => {
+    const validReply = makeValidLlmFixture();
+    const jsonStr = JSON.stringify(validReply);
+
+    // Prose before & after markdown fence (even when trailing prose has braces)
+    expect(
+      extractJsonObject(`Here is the executive brief:\n\`\`\`json\n${jsonStr}\n\`\`\`\nNote: verify {host} DNS.`)
+    ).toEqual(validReply);
+
+    // Unfenced prose with leading non-JSON brace token and trailing brace note
+    expect(
+      extractJsonObject(`Context for {revops}: ${jsonStr} Follow-up {next-step} done.`)
+    ).toEqual(validReply);
+
+    // JSON containing escaped quotes & braces inside string fields
+    const withBraces = makeValidLlmFixture();
+    withBraces.executiveSummary.headline = 'Review "vercel.com" {SPF 8/10} posture cleanly';
+    expect(
+      extractJsonObject(`Summary:\n${JSON.stringify(withBraces)}\nEnd {ok}`)
+    ).toEqual(withBraces);
+
+    // Cloudflare native { result: { response } } object, string, and wrapped array
+    expect(extractUpstreamLlmPayload({ result: { response: validReply } })).toEqual(validReply);
+    expect(extractUpstreamLlmPayload({ result: { response: [validReply] } })).toEqual(validReply);
+    expect(
+      extractUpstreamLlmPayload({
+        result: { response: `Brief below:\n\`\`\`json\n${jsonStr}\n\`\`\`\nDone.` },
+      })
+    ).toEqual(validReply);
+    expect(
+      extractUpstreamLlmPayload({
+        choices: [{ message: { content: [{ type: 'text', text: jsonStr }] } }],
+      })
+    ).toEqual(validReply);
+
+    // End-to-end Cloudflare native { result: { response: object } } through handleAiAuditBrief
+    const resCf = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { AI_API_KEY: 'cf-key', AI_API_BASE_URL: 'https://api.cloudflare.com/client/v4/accounts/a/ai/v1' },
+      vi.fn(async () => Response.json({ result: { response: validReply } })) as unknown as typeof fetch
+    );
+    expect(resCf.status).toBe(200);
+    expect(resCf.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+    expect(((await resCf.json()) as AiAuditBriefResponse).mode).toBe('ai');
+  });
+
+  it('HLO-1388: normalizes Mistral ["..."] arrays, string stackHealthScore, case-insensitive topRiskLevel (high->Elevated), and pads/truncates discoveryQuestions & pitchAngles', async () => {
+    const base = makeValidLlmFixture();
+
+    // Mistral single-element string arrays + string score "135" -> 100 + "high" -> "Elevated"
+    // + 1 discoveryQuestion (padded to 2) + 2 pitchAngles (padded to 3)
+    const mistralPadded = {
+      executiveSummary: {
+        headline: [base.executiveSummary.headline],
+        stackHealthScore: '135',
+        extensionBlindSpotEdge: [base.executiveSummary.extensionBlindSpotEdge],
+        topRiskLevel: ['high'],
+      },
+      securityGapCard: {
+        dmarcRisk: [base.securityGapCard.dmarcRisk],
+        spfRisk: [base.securityGapCard.spfRisk],
+        urgentFinding: [base.securityGapCard.urgentFinding],
+        discoveryQuestions: [[base.securityGapCard.discoveryQuestions[0]]],
+      },
+      pitchAngles: [
+        {
+          title: [base.pitchAngles[0].title],
+          personaFit: [base.pitchAngles[0].personaFit],
+          evidenceCited: [[base.pitchAngles[0].evidenceCited[0]]],
+          angleCopy: [base.pitchAngles[0].angleCopy],
+          talkTrack: [base.pitchAngles[0].talkTrack],
+        },
+        base.pitchAngles[1],
+      ],
+      outreachPack: {
+        coldEmail: {
+          subject: [base.outreachPack.coldEmail.subject],
+          body: [base.outreachPack.coldEmail.body],
+        },
+        linkedinDm: {
+          body: [base.outreachPack.linkedinDm.body],
+        },
+        preCallBrief: [
+          [base.outreachPack.preCallBrief[0]],
+          base.outreachPack.preCallBrief[1],
+        ],
+      },
+    };
+
+    const resPadded = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { AI_API_KEY: 'cf-key', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+      vi.fn(async () =>
+        Response.json({ choices: [{ message: { content: JSON.stringify(mistralPadded) } }] })
+      ) as unknown as typeof fetch
+    );
+    expect(resPadded.status).toBe(200);
+    expect(resPadded.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+    const paddedData = (await resPadded.json()) as AiAuditBriefResponse;
+    expect(paddedData.mode).toBe('ai');
+    expect(paddedData.executiveSummary.stackHealthScore).toBe(100);
+    expect(paddedData.executiveSummary.topRiskLevel).toBe('Elevated');
+    expect(paddedData.securityGapCard.discoveryQuestions).toHaveLength(2);
+    expect(paddedData.securityGapCard.discoveryQuestions[0]).toBe(base.securityGapCard.discoveryQuestions[0]);
+    expect(paddedData.securityGapCard.discoveryQuestions[1].length).toBeGreaterThan(15);
+    expect(paddedData.pitchAngles).toHaveLength(3);
+    expect(paddedData.pitchAngles[0].title).toBe(base.pitchAngles[0].title);
+    expect(paddedData.pitchAngles[2].title.length).toBeGreaterThan(10);
+
+    // 4 pitchAngles truncated to 3 + string score "74" + negative clamp "-5" -> 0 + lowercase/synonym risk levels
+    const fourAngles = structuredClone(base);
+    fourAngles.executiveSummary.stackHealthScore = '74' as unknown as number;
+    fourAngles.executiveSummary.topRiskLevel = 'medium';
+    fourAngles.pitchAngles.push({
+      title: 'Fourth extra angle to truncate',
+      personaFit: 'Extra',
+      evidenceCited: ['stripe.com · p=reject'],
+      angleCopy: 'Extra copy that should be truncated cleanly.',
+      talkTrack: 'Extra opener.',
+    });
+    const resTrunc = validateAndNormalizeLlmBriefWithReason(
+      fourAngles,
+      { domains: SAMPLE_DOMAINS, persona: 'revops' },
+      0
+    );
+    expect(resTrunc.ok).toBe(true);
+    if (resTrunc.ok) {
+      expect(resTrunc.brief.executiveSummary.stackHealthScore).toBe(74);
+      expect(resTrunc.brief.executiveSummary.topRiskLevel).toBe('Moderate');
+      expect(resTrunc.brief.pitchAngles).toHaveLength(3);
+      expect(resTrunc.brief.pitchAngles.some((a) => a.title.includes('Fourth extra'))).toBe(false);
+    }
+
+    const negScore = structuredClone(base);
+    negScore.executiveSummary.stackHealthScore = '-12' as unknown as number;
+    negScore.executiveSummary.topRiskLevel = 'CRITICAL';
+    const resNeg = validateAndNormalizeLlmBriefWithReason(
+      negScore,
+      { domains: SAMPLE_DOMAINS, persona: 'revops' },
+      0
+    );
+    expect(resNeg.ok).toBe(true);
+    if (resNeg.ok) {
+      expect(resNeg.brief.executiveSummary.stackHealthScore).toBe(0);
+      expect(resNeg.brief.executiveSummary.topRiskLevel).toBe('Critical');
+    }
+
+    // Reject invalid schema variants: < 2 pitchAngles, 0 discoveryQuestions, non-numeric score, multi-element scalar array
+    const oneAngle = structuredClone(base);
+    oneAngle.pitchAngles = [base.pitchAngles[0]];
+    expect(
+      validateAndNormalizeLlmBriefWithReason(oneAngle, { domains: SAMPLE_DOMAINS, persona: 'revops' }, 0)
+    ).toEqual({ ok: false, reason: 'schema' });
+
+    const zeroQuestions = structuredClone(base);
+    zeroQuestions.securityGapCard.discoveryQuestions = [];
+    expect(
+      validateAndNormalizeLlmBriefWithReason(zeroQuestions, { domains: SAMPLE_DOMAINS, persona: 'revops' }, 0)
+    ).toEqual({ ok: false, reason: 'schema' });
+
+    const badMultiArray = structuredClone(base) as Record<string, unknown>;
+    (badMultiArray.executiveSummary as Record<string, unknown>).headline = ['part one', 'part two'];
+    expect(
+      validateAndNormalizeLlmBriefWithReason(badMultiArray, { domains: SAMPLE_DOMAINS, persona: 'revops' }, 0)
+    ).toEqual({ ok: false, reason: 'schema' });
+  });
+
+  it('HLO-1388: replaces benign B2B soft words (leverage/streamline) cleanly while hard-blocking strong AI cliches', async () => {
+    expect(
+      sanitizeSoftB2bWords(
+        'Leverage DNS telemetry by leveraging SPF counts to streamline, streamlined, and streamlining STREAMLINE workflows.'
+      )
+    ).toBe(
+      'Use DNS telemetry by using SPF counts to simplify, simplified, and simplifying SIMPLIFY workflows.'
+    );
+
+    const softLlm = makeValidLlmFixture();
+    softLlm.executiveSummary.headline = 'Leverage Vercel 8/10 SPF caution to streamline RevOps outreach';
+    softLlm.pitchAngles[0].angleCopy = 'Teams leveraging RFC 7208 proof get streamlined reviews while streamlining handoffs.';
+    softLlm.outreachPack.coldEmail.body =
+      'Public DNS on vercel.com shows 8/10 SPF lookups and Anthropic TXT records.\n\nWorth leveraging this breakdown to streamline your review?';
+
+    const softRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      { AI_API_KEY: 'sk-test', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+      vi.fn(async () =>
+        Response.json({ choices: [{ message: { content: JSON.stringify(softLlm) } }] })
+      ) as unknown as typeof fetch
+    );
+    expect(softRes.status).toBe(200);
+    expect(softRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+    const softData = (await softRes.json()) as AiAuditBriefResponse;
+    expect(softData.mode).toBe('ai');
+    expect(softData.executiveSummary.headline).toBe('Use Vercel 8/10 SPF caution to simplify RevOps outreach');
+    expect(softData.pitchAngles[0].angleCopy).toBe('Teams using RFC 7208 proof get simplified reviews while simplifying handoffs.');
+    expect(softData.outreachPack.coldEmail.body).toContain('using this breakdown to simplify your review?');
+    expect(BANNED_AI_WORDS_RE.test(JSON.stringify(softData))).toBe(false);
+
+    // Hard AI cliches must STILL trigger deterministic fallback with X-AI-Fallback-Reason: banned_word
+    for (const cliche of ['delve', 'tapestry', 'seamlessly', 'game-changer', 'unlock the power']) {
+      const bad = makeValidLlmFixture();
+      bad.executiveSummary.headline = `How teams ${cliche} on vercel.com DNS posture`;
+      const res = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        { AI_API_KEY: 'sk-test', AI_BASE_URL: 'https://mock-llm.invalid/v1' },
+        vi.fn(async () =>
+          Response.json({ choices: [{ message: { content: JSON.stringify(bad) } }] })
+        ) as unknown as typeof fetch
+      );
+      expect(res.status, cliche).toBe(200);
+      expect(res.headers.get(AI_FALLBACK_REASON_HEADER), cliche).toBe('banned_word');
+      expect(((await res.json()) as AiAuditBriefResponse).mode, cliche).toBe('deterministic');
+    }
+  });
+
+  it('HLO-1388: emits all 9 fixed X-AI-Fallback-Reason enum values with zero PII/secret leakage and 100% hard PII block', async () => {
+    const validReply = makeValidLlmFixture();
+    const env = { AI_API_KEY: 'sk-secret-never-leak-999', AI_BASE_URL: 'https://mock-llm.invalid/v1' };
+
+    // 1. no_key
+    const noKeyRes = await handleAiAuditBrief(makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }), {});
+    expect(noKeyRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('no_key');
+    expect(((await noKeyRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 2. none
+    const noneRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(validReply) } }] })) as unknown as typeof fetch
+    );
+    expect(noneRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('none');
+    expect(((await noneRes.json()) as AiAuditBriefResponse).mode).toBe('ai');
+
+    // 3. timeout
+    const timeoutRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => {
+        throw new DOMException('Timed out', 'AbortError');
+      }) as unknown as typeof fetch
+    );
+    expect(timeoutRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('timeout');
+    expect(((await timeoutRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 4. upstream_http
+    const httpRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => new Response('secret upstream body', { status: 502 })) as unknown as typeof fetch
+    );
+    expect(httpRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('upstream_http');
+    expect(((await httpRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 5. json_parse
+    const jsonParseRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => Response.json({ choices: [{ message: { content: 'Not JSON at all' } }] })) as unknown as typeof fetch
+    );
+    expect(jsonParseRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('json_parse');
+    expect(((await jsonParseRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 6. schema
+    const schemaRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify({ executiveSummary: {} }) } }] })) as unknown as typeof fetch
+    );
+    expect(schemaRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('schema');
+    expect(((await schemaRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 7. pii (email, phone, CRM ID — 100% hard block even in long body tail)
+    for (const leakedPii of [
+      'Reach maya@stripe.com directly about vercel.com.',
+      'Call 415-555-0192 regarding vercel.com SPF.',
+      'Reference Salesforce record 001Dn000003AbCdE on vercel.com.',
+    ]) {
+      const piiLlm = makeValidLlmFixture();
+      piiLlm.outreachPack.coldEmail.body = `${'Public DNS signal review for vercel.com. '.repeat(14)}${leakedPii}`;
+      const piiRes = await handleAiAuditBrief(
+        makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+        env,
+        vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(piiLlm) } }] })) as unknown as typeof fetch
+      );
+      expect(piiRes.status).toBe(200);
+      expect(piiRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('pii');
+      const piiText = await piiRes.text();
+      expect(piiText).not.toContain('maya@stripe.com');
+      expect(piiText).not.toContain('415-555-0192');
+      expect(piiText).not.toContain('001Dn000003AbCdE');
+      expect(piiText).not.toContain('sk-secret-never-leak-999');
+      expect((JSON.parse(piiText) as AiAuditBriefResponse).mode).toBe('deterministic');
+    }
+
+    // 8. banned_word
+    const bannedLlm = makeValidLlmFixture();
+    bannedLlm.securityGapCard.urgentFinding = 'This tapestry of DNS gaps needs attention.';
+    const bannedRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(bannedLlm) } }] })) as unknown as typeof fetch
+    );
+    expect(bannedRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('banned_word');
+    expect(((await bannedRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
+
+    // 9. unverified_vendor
+    const vendorLlm = makeValidLlmFixture();
+    vendorLlm.securityGapCard.dmarcRisk = 'Detected Mimecast gateway on vercel.com.';
+    const vendorRes = await handleAiAuditBrief(
+      makePost({ domains: SAMPLE_DOMAINS, persona: 'revops' }),
+      env,
+      vi.fn(async () => Response.json({ choices: [{ message: { content: JSON.stringify(vendorLlm) } }] })) as unknown as typeof fetch
+    );
+    expect(vendorRes.headers.get(AI_FALLBACK_REASON_HEADER)).toBe('unverified_vendor');
+    expect(((await vendorRes.json()) as AiAuditBriefResponse).mode).toBe('deterministic');
   });
 });
