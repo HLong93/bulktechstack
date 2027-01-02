@@ -43,6 +43,7 @@ export type RoutePath =
   | '/csv-tech-stack-checker/'
   | '/csv-batch-capacity-planner/'
   | '/compare/'
+  | '/builtwith-vs-wappalyzer/'
   | '/vs-builtwith/'
   | '/mxtoolbox-alternative/'
   | '/wappalyzer-alternative/'

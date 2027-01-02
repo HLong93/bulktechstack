@@ -25,6 +25,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
     heading: 'Compare',
     links: [
       { label: 'Compare Overview', path: '/compare/' },
+      { label: 'BuiltWith vs Wappalyzer', path: '/builtwith-vs-wappalyzer/' },
       { label: 'vs BuiltWith', path: '/vs-builtwith/' },
       { label: 'MXToolbox Alternative', path: '/mxtoolbox-alternative/' },
       { label: 'Wappalyzer Alternative', path: '/wappalyzer-alternative/' },

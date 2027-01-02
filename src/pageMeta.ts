@@ -8,6 +8,7 @@ export type CanonicalPath =
   | '/csv-tech-stack-checker/'
   | '/csv-batch-capacity-planner/'
   | '/compare/'
+  | '/builtwith-vs-wappalyzer/'
   | '/vs-builtwith/'
   | '/mxtoolbox-alternative/'
   | '/wappalyzer-alternative/'
@@ -27,6 +28,7 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
   '/csv-batch-capacity-planner/': 'CSV Batch Capacity Planner & Credit Calculator — BulkTechStack',
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
+  '/builtwith-vs-wappalyzer/': 'BuiltWith vs Wappalyzer: Cost & CSV Guide — BulkTechStack',
   '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
   '/mxtoolbox-alternative/': 'MXToolbox Alternative for Bulk SPF, DMARC & CSV Audits | BulkTechStack',
   '/wappalyzer-alternative/': 'Wappalyzer Alternative for Bulk CSV Lookups — BulkTechStack',
@@ -50,6 +52,8 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
     'Offline CSV batch credit calculator: deduplicate domains, audit shared-domain rows, and plan Free (10/batch) vs $29 once CSV Pack (5×250) runs locally.',
   '/compare/':
     'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
+  '/builtwith-vs-wappalyzer/':
+    'BuiltWith (~$295/mo) vs Wappalyzer (~$250/mo) for bulk domain checks. Already have a CSV? Audit SPF, DMARC & 134 DNS signals locally—10 free, $29 once.',
   '/vs-builtwith/':
     'Compare public DNS checks for your existing CSV with BuiltWith website technology reports. Try 10 domains free or get five batches for $29 with no monthly fee.',
   '/mxtoolbox-alternative/':

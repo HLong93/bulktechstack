@@ -15,7 +15,7 @@ const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
   ...bulk,
   '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
-  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', guide, '/mxtoolbox-alternative/',
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', '/builtwith-vs-wappalyzer/', guide, '/mxtoolbox-alternative/',
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
   '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
 ];
@@ -91,6 +91,32 @@ function checkSchemas(document, path, h1) {
     const offers = Array.isArray(app.offers) ? app.offers : [app.offers];
     const prices = new Set(offers.filter(o => o?.priceCurrency === 'USD').map(o => String(o.price)));
     assert(prices.has('0') && prices.has('29'), 'CSV checker WebApplication offers must include 0 and 29 USD');
+  }
+  if (path === '/builtwith-vs-wappalyzer/') {
+    const one = type => {
+      const entries = schemas.filter(s => s['@type'] === type);
+      assert.equal(entries.length, 1, `Expected one ${type} on /builtwith-vs-wappalyzer/`);
+      return entries[0];
+    };
+    const article = one('Article');
+    assert.equal(article.headline, h1);
+    assert.equal(article.mainEntityOfPage, origin + '/builtwith-vs-wappalyzer/');
+    assert(article.author?.name && article.description, 'Incomplete Article schema on /builtwith-vs-wappalyzer/');
+    const breadcrumb = one('BreadcrumbList');
+    assert.equal(breadcrumb.itemListElement?.length, 3, 'Expected 3-step BreadcrumbList on /builtwith-vs-wappalyzer/');
+    assert.equal(breadcrumb.itemListElement[2]?.item, origin + '/builtwith-vs-wappalyzer/');
+    const faqs = [...document.querySelectorAll('main details')].map(details => {
+      const name = text(details.querySelector('summary'));
+      const answer = text(details.querySelector('p'));
+      assert(name && answer, 'Missing visible FAQ text on /builtwith-vs-wappalyzer/');
+      return { '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer } };
+    });
+    assert.equal(faqs.length, 6);
+    assert.equal(new Set(faqs.map(q => q.name)).size, 6, 'Duplicate FAQ question on /builtwith-vs-wappalyzer/');
+    assert.deepEqual(one('FAQPage').mainEntity, faqs, 'FAQ schema must match displayed answers on /builtwith-vs-wappalyzer/');
+    assert(document.querySelector('article a[href="/csv-tech-stack-checker/"]'), 'Missing CSV Studio CTA on /builtwith-vs-wappalyzer/');
+    assert.match(text(document.querySelector('article a[href="/pricing/#csv-pack"]')), /\$29/);
+    return;
   }
   if (path === '/mxtoolbox-alternative/') {
     const one = type => {
@@ -226,7 +252,7 @@ async function run(port) {
   assert.match(llms, /\$29.*one-time/);
   const links = [...llms.matchAll(/\[[^\]]+\]\(([^)]+)\)/g)].map(m => m[1]);
   for (const url of links) assert(pages.has(new URL(url).pathname) && url === origin + new URL(url).pathname, url);
-  for (const p of ['/', '/csv-tech-stack-checker/', '/pricing/', guide, '/privacy/', ...bulk]) assert(links.includes(origin + p), `Missing llms.txt link: ${p}`);
+  for (const p of ['/', '/csv-tech-stack-checker/', '/pricing/', '/builtwith-vs-wappalyzer/', guide, '/privacy/', ...bulk]) assert(links.includes(origin + p), `Missing llms.txt link: ${p}`);
   for (const bot of bots) {
     for (const p of [...pages, '/llms.txt', '/sitemap.xml']) assert(robots.isAllowed(origin + p, bot), `${bot} blocked: ${p}`);
     for (const p of ['/api/pay/plan', '/exports/', '/?scan=example.com', '/?x=1&csv=test']) {
@@ -261,6 +287,8 @@ async function run(port) {
   }
   const dkimInbound = inbound.get('/bulk-dkim-checker/')?.size ?? 0;
   assert(dkimInbound >= 2, `Expected /bulk-dkim-checker/ static inbound links >= 2, got ${dkimInbound}`);
+  const bvwInbound = inbound.get('/builtwith-vs-wappalyzer/')?.size ?? 0;
+  assert(bvwInbound >= 3, `Expected /builtwith-vs-wappalyzer/ static inbound links >= 3, got ${bvwInbound}`);
   const singleInbound = [...inbound.entries()].filter(([, srcs]) => srcs.size < 2).map(([p, srcs]) => `${p} (${srcs.size})`);
   assert.deepEqual(singleInbound, [], `Single-inbound sitemap pages found: ${singleInbound.join(', ')}`);
   const miss = `/seo-gate-${randomUUID()}`;

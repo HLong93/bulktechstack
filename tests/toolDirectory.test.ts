@@ -16,7 +16,7 @@ it('links provider checks, setup guides and help from the initial home directory
 });
 
 it('keeps comparisons and prospect segmentation in context', () => {
-  for (const path of ['/vs-builtwith/', '/mxtoolbox-alternative/', '/wappalyzer-alternative/', '/vs-runsonwhat/']) {
+  for (const path of ['/builtwith-vs-wappalyzer/', '/vs-builtwith/', '/mxtoolbox-alternative/', '/wappalyzer-alternative/', '/vs-runsonwhat/']) {
     expect(render('/compare/')).toContain(`href="${path}"`);
   }
   expect(render('/csv-tech-stack-checker/')).toContain('href="/csv-batch-capacity-planner/"');

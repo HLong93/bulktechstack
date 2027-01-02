@@ -112,6 +112,7 @@ export default function MxToolboxAlternativePage({ onNavigate }: { onNavigate?: 
         <div className="bts-container">
           <div className="bw-crumb-bar">
             <a className="cmp-tab" href="/compare/" onClick={follow}>All comparisons</a>
+            <a className="cmp-tab" href="/builtwith-vs-wappalyzer/" onClick={follow}>BuiltWith vs Wappalyzer</a>
             <a className="cmp-tab" href="/vs-builtwith/" onClick={follow}>vs BuiltWith</a>
             <a className="cmp-tab" href="/wappalyzer-alternative/" onClick={follow}>vs Wappalyzer</a>
             <span className="cmp-tab is-active" aria-current="page">MXToolbox Alternative</span>
