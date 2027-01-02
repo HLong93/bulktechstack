@@ -1,5 +1,5 @@
 import { renderToString } from 'react-dom/server';
-import { canonicalUrl, englishPage, PAGE_DESCRIPTIONS, PAGE_TITLES } from '../pageMeta';
+import { canonicalUrl, englishPage, ogImageUrl, PAGE_DESCRIPTIONS, PAGE_TITLES } from '../pageMeta';
 import { StaticPage } from '../StaticPage';
 import { routeSchema } from '../pageSchema';
 import { copy } from './copy';
@@ -37,6 +37,7 @@ export function renderPage(shell: string, requestPath: string): string {
   const title = escape(lang ? copy[lang].title : PAGE_TITLES[path]);
   const description = escape(lang ? copy[lang].description : PAGE_DESCRIPTIONS[path]);
   const url = canonicalUrl(lang ? homePaths[lang] : path);
+  const image = ogImageUrl(lang ? homePaths[lang] : path);
   const head = [`<title>${title}</title>`, `<link rel="canonical" href="${url}" />`];
   const schemaTags = routeSchema(requestPath);
   if (schemaTags) head.push(schemaTags);
@@ -66,7 +67,9 @@ export function renderPage(shell: string, requestPath: string): string {
   html = html.replace(/<title>[^<]+<\/title>/, () => head.join('\n    '));
   for (const [name, value] of Object.entries({
     description, 'og:title': title, 'og:description': description,
+    'og:url': url, 'og:image': image,
     'twitter:title': title, 'twitter:description': description,
+    'twitter:image': image,
   })) {
     const attr = name.startsWith('og:') ? 'property' : 'name';
     const key = attr + '="' + name + '"';

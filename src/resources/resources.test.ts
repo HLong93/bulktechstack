@@ -84,10 +84,30 @@ describe('source HTML, before any client script runs', () => {
       expect(entry.match(/<p>(.*?)<\/p>/s)?.[1]).toBe(renderToStaticMarkup(item.acceptedAnswer.text));
     }
   });
-  it('keeps the expense form free of FAQ markup and named inputs', () => {
+  it('keeps the expense form free of FAQ markup and named inputs, with WebPage JSON-LD', () => {
     const html = renderResource('/invoice/');
     expect(html).not.toMatch(/<details\b|FAQPage/);
     expect(html).not.toMatch(/<input[^>]+\sname=/i);
+    const scripts = [...html.matchAll(/<script type="application\/ld\+json">(.*?)<\/script>/gs)];
+    expect(scripts).toHaveLength(1);
+    const schema = JSON.parse(scripts[0][1]);
+    expect(schema).toMatchObject({
+      '@context': 'https://schema.org',
+      '@type': 'WebPage',
+      url: 'https://bulktechstack.com/invoice/',
+      inLanguage: 'en',
+    });
+  });
+  it('publishes all five OG tags on every resource HTML shell', () => {
+    for (const { path } of resources) {
+      const url = `https://bulktechstack.com${path}`;
+      const shell = readFileSync(new URL(`../..${path}index.html`, import.meta.url), 'utf8');
+      expect(shell).toMatch(/<meta property="og:title" content="[^"]+"/);
+      expect(shell).toMatch(/<meta property="og:description" content="[^"]+"/);
+      expect(shell).toContain('<meta property="og:type" content="website"');
+      expect(shell).toContain(`<meta property="og:url" content="${url}"`);
+      expect(shell).toMatch(/<meta property="og:image" content="https:\/\/bulktechstack\.com\/press\/[a-z0-9-]+\.png"/);
+    }
   });
   it('provides an addressable answer for each of the ten FAQPage entries', () => {
     const html = renderResource('/help/');
