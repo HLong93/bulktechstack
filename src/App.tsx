@@ -348,11 +348,13 @@ export default function App() {
   // Sync theme to document root + meta theme-color + localStorage
   useEffect(() => {
     const root = document.documentElement;
+    const isLight = theme === 'daylight';
     root.setAttribute('data-theme', theme);
-    root.style.colorScheme = theme === 'daylight' ? 'light' : 'dark';
+    root.style.colorScheme = isLight ? 'light' : 'dark';
+    root.style.backgroundColor = isLight ? '#EFEFED' : '#090A0C';
     const meta = document.querySelector('meta[name="theme-color"]');
     if (meta) {
-      meta.setAttribute('content', theme === 'daylight' ? '#EFEFED' : '#090A0C');
+      meta.setAttribute('content', isLight ? '#EFEFED' : '#090A0C');
     }
     try {
       window.localStorage.setItem('bts_theme', theme);

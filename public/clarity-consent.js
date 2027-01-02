@@ -72,11 +72,11 @@
   panel.className = 'analytics-choice';
   panel.setAttribute('data-analytics-choice', '');
   panel.setAttribute('aria-label', copy.label);
-  panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:#172029;color:#fff;border-radius:10px;font:13px/1.5 system-ui;box-shadow:0 2px 12px #0002';
+  panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.5 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
   function button(label, action) {
     const el = document.createElement('button');
     el.type = 'button';
-    el.style.cssText = 'font:inherit;color:inherit;background:transparent;border:1px solid #ffffff50;border-radius:9px;min-height:44px;padding:6px 12px;cursor:pointer';
+    el.style.cssText = 'font:inherit;font-weight:600;color:var(--bts-ink-primary,#f3f2ee);background:var(--bts-bg-base,#0f1115);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:3px;min-height:44px;padding:6px 12px;cursor:pointer';
     el.textContent = label;
     el.onclick = action;
     panel.append(el);

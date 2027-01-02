@@ -21,8 +21,11 @@
         --signal-fg: #67dceb;
         --signal-bd: rgba(46, 196, 214, 0.42);
         --signal-bg: rgba(46, 196, 214, 0.14);
-        --btn-bg: #f3f2ee;
-        --btn-ink: #090a0c;
+        --btn-bg: #075462;
+        --btn-hover: #0a6170;
+        --btn-border: #2ec4d6;
+        --btn-hover-border: #67dceb;
+        --btn-ink: #ffffff;
       }
       * { box-sizing: border-box; }
       body {
@@ -102,9 +105,14 @@
       }
       .btn-primary {
         background: var(--btn-bg);
-        border-color: var(--btn-bg);
+        border-color: var(--btn-border);
         color: var(--btn-ink);
         font-weight: 600;
+      }
+      .btn-primary:hover, .btn-primary:focus-visible {
+        background: var(--btn-hover);
+        border-color: var(--btn-hover-border);
+        color: var(--btn-ink);
       }
       .btn:focus-visible { outline: 2px solid var(--signal); outline-offset: 2px; }
       .foot {
