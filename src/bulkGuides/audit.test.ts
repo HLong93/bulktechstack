@@ -48,6 +48,10 @@ it.each([['dmarc', '/bulk-dmarc-checker/'], ['spf', '/bulk-spf-lookup/'], ['agen
   expect(request).not.toHaveBeenCalled();
 });
 
+it.each(['dmarc', 'spf', 'policy'] as const)('links %s guide to /bulk-dkim-checker/', view => {
+  expect(renderBulk(view, '')).toContain('href="/bulk-dkim-checker/"');
+});
+
 it('compares exact DMARC tags, not sp, without following report destinations', async () => {
   const { request, results, submit } = open('dmarc', {
     '_dmarc.example.org': ['"v=DMARC1; p=no" "ne; sp=reject; rua=mailto:a@example.org,mailto:b@example.org"'],

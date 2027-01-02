@@ -43,6 +43,16 @@ function expectPrivate(response: Response) {
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
     expect(pages).toHaveLength(40);
+    const lastmods = Array.from(sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g), m => m[1]);
+    expect(lastmods).toHaveLength(40);
+    const today = new Date().toISOString().slice(0, 10);
+    for (const value of lastmods) {
+      expect(value).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      const parsed = new Date(`${value}T00:00:00Z`);
+      expect(Number.isNaN(parsed.getTime())).toBe(false);
+      expect(parsed.toISOString().slice(0, 10)).toBe(value);
+      expect(value <= today).toBe(true);
+    }
     expect(pages.slice().sort()).toEqual([
       ...Object.keys(PAGE_TITLES).filter(p => p !== '/404'),
       ...STATIC_DOCUMENT_PATHS,
@@ -231,7 +241,7 @@ describe('cache isolation', () => {
     const ok = await send(path);
     expect(ok.headers.get('Cache-Control')).toBe('public, max-age=31536000, immutable');
     expect(ok.headers.get('ETag')).toBe('"asset"');
-    for (const file of ['/indexnow-key.txt', '/BingSiteAuth.xml', '/assets/app.js']) expectPrivate(await send(file));
+    for (const file of ['/4e8a1c6d9b2f5a73c0e4d8b1f6a39c52.txt', '/BingSiteAuth.xml', '/assets/app.js']) expectPrivate(await send(file));
     for (const url of [path, '/pricing/']) {
       expectPrivate(await send(url + '?waffo=return'));
       expectPrivate(await send(url, { headers: { Cookie: 'fixture=1' } }));
