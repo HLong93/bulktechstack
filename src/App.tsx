@@ -291,7 +291,13 @@ export default function App() {
     const res = await requestRecoveryEmail(email);
     setBackupBusy(false);
     if (!res.ok) {
-      setBackupResult({ message: res.error === 'invalid_email' ? 'Enter a valid email address.' : 'Could not create backup link. Try again.' });
+      setBackupResult({
+        message: res.error === 'invalid_email'
+          ? 'Enter a valid email address.'
+          : res.error === 'rate_limited'
+            ? 'A recovery link was just sent. Wait 60 seconds before requesting another.'
+            : 'Could not create backup link. Try again.',
+      });
       return;
     }
     setBackupEmail('');

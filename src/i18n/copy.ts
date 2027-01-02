@@ -53,7 +53,7 @@ export const copy: Record<Translation, HomeCopy> = {
       'Anota las diferencias o exporta el CSV y cruza los resultados con los ID de tu CRM.',
     ],
     offer: 'CSV Pack: 29 USD por 5 lotes de hasta 250 dominios únicos cada uno. Pago único, sin caducidad ni renovación.',
-    trust: 'Inicia sesión antes de pagar. Tras el pago, usa la misma cuenta de Google para recuperar los lotes disponibles.',
+    trust: 'No necesitas iniciar sesión antes de pagar: los créditos se activan en este navegador y puedes guardar un enlace o código de recuperación opcional por correo.',
     pricing: 'Ver el CSV Pack',
     faq: [
       ['¿Consulto el dominio o la dirección de correo completa?', 'Solo el dominio. Para una dirección que acaba en @example.org, introduce example.org, sin el nombre del buzón.'],
@@ -95,7 +95,7 @@ export const copy: Record<Translation, HomeCopy> = {
       'Starten Sie die DNS-Abfrage und gleichen Sie den Export über die Konto-IDs ab.',
     ],
     offer: 'CSV Pack: einmalig 29 USD für fünf Durchläufe mit je bis zu 250 eindeutigen Domains. Kein Abonnement.',
-    trust: 'Melden Sie sich vor dem Kauf an. Das Guthaben ist nach der Zahlungsbestätigung über dasselbe Google-Konto abrufbar. Bewahren Sie den Zahlungsbeleg auf.',
+    trust: 'Kein Konto vor dem Kauf erforderlich: Das Guthaben wird direkt in diesem Browser aktiviert, optional mit E-Mail-Wiederherstellungslink oder Einlösecode. Bewahren Sie den Zahlungsbeleg auf.',
     pricing: 'CSV Pack ansehen',
     faq: [
       ['Bleibt die gesamte Prüfung auf meinem Rechner?', 'Nein. Die CSV wird lokal vorbereitet. Für die DNS-Abfrage werden die ausgewählten Domainnamen benötigt. Lassen Sie unnötige personenbezogene Daten vorab weg.'],
@@ -105,7 +105,7 @@ export const copy: Record<Translation, HomeCopy> = {
       ['Was bedeutet ein nicht eindeutiges Ergebnis?', 'Die öffentlichen Einträge reichen für eine sichere Zuordnung nicht aus. Lassen Sie den bisherigen CRM-Wert stehen, bis Sie ihn anderweitig geprüft haben.'],
       ['Wie viele Domains umfasst ein bezahlter Durchlauf?', 'Mit dem CSV Pack können Sie je Durchlauf bis zu 250 unterschiedliche Domains prüfen. Das Paket umfasst fünf Durchläufe.'],
       ['Wann wird ein Guthaben abgebucht?', 'Erst wenn ein bestätigter kostenpflichtiger Durchlauf mehr als zehn verwertbare Ergebnisse liefert. Abgebrochene oder fehlgeschlagene Durchläufe werden nicht berechnet.'],
-      ['Verfällt das Restguthaben nach dem Quartal?', 'Nein. Ungenutzte Durchläufe verfallen nicht. Melden Sie sich später mit demselben Google-Konto an, um darauf zuzugreifen.'],
+      ['Verfällt das Restguthaben nach dem Quartal?', 'Nein. Ungenutzte Durchläufe verfallen nicht. Sie bleiben in diesem Browser aktiv und lassen sich jederzeit per optionalem E-Mail-Wiederherstellungslink oder Einlösecode wiederherstellen.'],
     ],
     navigation: 'Auf dieser Seite',
     legal: 'Rechtliches und Kontakt',

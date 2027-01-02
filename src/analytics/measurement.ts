@@ -65,10 +65,22 @@ function hasPrivacyBlock(): boolean {
     [nav.doNotTrack, nav.msDoNotTrack, legacy].some((v) => /^(1|yes)$/i.test(String(v)));
 }
 
+function hasDeclinedAnalytics(): boolean {
+  try {
+    const choice = localStorage.getItem('analytics-choice-v3');
+    if (choice === 'no') return true;
+    if (choice === 'yes') return false;
+    return localStorage.getItem('analytics-choice-v2') === 'no' ||
+      localStorage.getItem('clarity-choice-v1') === 'no';
+  } catch {
+    return false;
+  }
+}
+
 function eligibleForSiteEvents(): boolean {
   if (hasPrivacyBlock()) return false;
   if (isProduction()) {
-    try { return localStorage.getItem('analytics-choice-v3') !== 'no'; } catch { return true; }
+    return !hasDeclinedAnalytics();
   }
   // Only an explicitly provisioned, exact HTTPS preview origin is eligible.
   const preview = import.meta.env.VITE_SHIPSITE_PREVIEW_ORIGIN;
@@ -232,7 +244,8 @@ export function installMeasurement(): void {
   };
   window.addEventListener('bts:analytics-choice', choiceChanged);
   window.addEventListener('storage', (event) => {
-    if (event.key === null || event.key === 'analytics-choice-v3') choiceChanged();
+    if (event.key === null || event.key === 'analytics-choice-v3' ||
+        event.key === 'analytics-choice-v2' || event.key === 'clarity-choice-v1') choiceChanged();
   });
   window.addEventListener('pagehide', () => jobNext('leave'));
   document.addEventListener('visibilitychange', () => {

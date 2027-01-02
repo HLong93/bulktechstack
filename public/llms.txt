@@ -40,5 +40,5 @@
 
 ## Cost and data handling
 
-- [Pricing](https://bulktechstack.com/pricing/): Free batches allow up to 10 unique domains each. The $29 CSV Pack is a one-time purchase for five batches of up to 250 unique domains each, not one batch of 1,250. Google sign-in is required before payment.
+- [Pricing](https://bulktechstack.com/pricing/): Free batches allow up to 10 unique domains each. The $29 CSV Pack is a one-time purchase for five batches of up to 250 unique domains each, not one batch of 1,250. No Google sign-in required before payment — credits activate in this browser with optional backup email recovery link or redeem code.
 - [Privacy](https://bulktechstack.com/privacy/): Observatory and CSV Studio parse lists locally. The browser sends queried domains to external DNS resolvers, not the original CSV. Lookups require a network connection. The embedded checker follows a different path: BulkTechStack receives the submitted domain and queries Cloudflare for NS and MX records.

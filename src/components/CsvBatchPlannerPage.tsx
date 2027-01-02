@@ -119,7 +119,7 @@ const RELATED_WORKFLOWS: ReadonlyArray<{
   {
     href: '/pricing/#csv-pack',
     title: 'Pricing & $29 CSV Pack',
-    desc: 'Review exact one-time pack terms, Google sign-in requirement, and non-expiring batch credits.',
+    desc: 'Review exact one-time pack terms, no-account direct checkout, optional email recovery, and non-expiring batch credits.',
   },
   {
     href: '/dns-stack-decoder/',
@@ -812,7 +812,7 @@ export function CsvBatchPlannerPage({ onNavigate }: CsvBatchPlannerPageProps) {
                     ? `All ${plan.uniqueDomains} unique domains finish in 1 Free batch. Keep the $${PACK_PRICE_USD} once CSV Pack (5 × ${PACK_BATCH_LIMIT}) in reserve for larger territory exports.`
                     : plan.packPath.packsToBuy === 0
                       ? `Covered entirely by your ${plan.existingPackCredits} existing credits with ${plan.packPath.remainingCreditsAfter} unused credits left. No new purchase needed.`
-                      : `Requires ${plan.packPath.packsToBuy} CSV ${plan.packPath.packsToBuy === 1 ? 'Pack' : 'Packs'} ($${plan.packPath.totalCostUsd} USD once, before tax · no subscription or auto-renewal). Google sign-in is required before payment; stopped or failed runs consume 0 credits.`}
+                      : `Requires ${plan.packPath.packsToBuy} CSV ${plan.packPath.packsToBuy === 1 ? 'Pack' : 'Packs'} ($${plan.packPath.totalCostUsd} USD once, before tax · no subscription or auto-renewal). No Google sign-in required before payment — optional email recovery link or redeem code available; stopped or failed runs consume 0 credits.`}
                 </p>
                 {plan.packPath.batches.length > 0 && (
                   <>

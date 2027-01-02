@@ -18,7 +18,7 @@ const questions = [
   ],
   [
     'How much does BulkTechStack cost for bulk lists?',
-    'You can scan up to 10 unique domains per batch for free — no credit card required. For larger audits, the CSV Pack is $29 one-time and gives you 5 batches of up to 250 unique domains each (no monthly subscription or auto-renewal; Google sign-in is used at checkout to save your pack).',
+    'You can scan up to 10 unique domains per batch for free — no credit card required. For larger audits, the CSV Pack is $29 one-time and gives you 5 batches of up to 250 unique domains each (no monthly subscription or auto-renewal; no Google sign-in required before payment — credits activate in this browser with an optional backup email recovery link or redeem code).',
   ],
   [
     'Does BulkTechStack catch the RFC 7208 10-DNS-lookup SPF limit?',

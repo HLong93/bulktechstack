@@ -37,7 +37,7 @@ export const PLANNER_FAQS: ReadonlyArray<PlannerFaqItem> = [
   },
   {
     q: 'Do unused CSV Pack credits expire, and what if a batch stops midway?',
-    a: 'Unused CSV Pack batch credits do not expire, making the one-time $29 pack suitable for quarterly territory sweeps or event lists. Google sign-in is required before payment so credits stay attached to your account. A paid credit is only consumed when a confirmed batch above 10 unique domains completes with more than 10 usable results; stopped or failed runs consume 0 credits.',
+    a: 'Unused CSV Pack batch credits do not expire, making the one-time $29 pack suitable for quarterly territory sweeps or event lists. No Google sign-in required before payment — credits activate in this browser, and you can save an optional backup email recovery link or redeem code anytime. A paid credit is only consumed when a confirmed batch above 10 unique domains completes with more than 10 usable results; stopped or failed runs consume 0 credits.',
   },
   {
     q: 'When should I choose BuiltWith or Wappalyzer instead of BulkTechStack?',

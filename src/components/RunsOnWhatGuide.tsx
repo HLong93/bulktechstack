@@ -108,7 +108,7 @@ const GUIDE_FAQS: ReadonlyArray<{ readonly q: string; readonly a: string }> = [
   },
   {
     q: 'Does the $29 CSV Pack renew automatically or expire if I only audit quarterly?',
-    a: `No. The CSV Pack is a single $29 one-time payment for 5 batches of up to ${PACK_ROWS} unique domains each (up to 1,250 unique domains across five runs). There is no monthly fee, no recurring subscription, and unused batch credits never expire. Sign in with Google before payment and use the same Google account to restore your balance. A credit is only deducted when a paid run completes with more than ${FREE_ROWS} usable results; stopped or failed runs use zero credits.`,
+    a: `No. The CSV Pack is a single $29 one-time payment for 5 batches of up to ${PACK_ROWS} unique domains each (up to 1,250 unique domains across five runs). There is no monthly fee, no recurring subscription, and unused batch credits never expire. No Google sign-in required before payment — credits activate in this browser with an optional backup email recovery link or redeem code. A credit is only deducted when a paid run completes with more than ${FREE_ROWS} usable results; stopped or failed runs use zero credits.`,
   },
   {
     q: 'Does an SPF include or TXT verification token prove a company pays for a vendor?',
@@ -637,8 +637,8 @@ export function RunsOnWhatGuide({ onNavigate }: RunsOnWhatGuideProps) {
                 Keeping a recurring $199/month reverse-discovery plan active year-round costs $2,388
                 per year ($3,588/year on $299/month Pro)—justified when your team mines reverse
                 tool lists every week, but unnecessary overhead if your main goal is verifying
-                existing CRM spreadsheets. Sign in with Google before paying for CSV Pack so you can
-                restore unused batches anytime.
+                existing CRM spreadsheets. No Google sign-in required before paying for CSV Pack —
+                credits activate immediately in your browser, with an optional backup email recovery link or redeem code to restore unused batches anytime.
               </p>
               <div className="rowg-card-cta">
                 <a

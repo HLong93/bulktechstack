@@ -326,13 +326,18 @@ describe('anonymous event ingestion', () => {
   });
 
   it('limits bursts per QA visitor, not across all QA visits', async () => {
-    const visit = crypto.randomUUID();
-    for (let i = 0; i < 120; i++) {
-      expect((await post(event, { 'x-shipsite-qa-visit': visit })).status).toBe(204);
+    const nowSpy = vi.spyOn(Date, 'now').mockReturnValue(1_800_000_000_000);
+    try {
+      const visit = crypto.randomUUID();
+      for (let i = 0; i < 120; i++) {
+        expect((await post(event, { 'x-shipsite-qa-visit': visit })).status).toBe(204);
+      }
+      expect((await post(event, { 'x-shipsite-qa-visit': visit })).status).toBe(429);
+      expect((await post(event, { 'x-shipsite-qa-visit': crypto.randomUUID() })).status).toBe(204);
+    } finally {
+      nowSpy.mockRestore();
     }
-    expect((await post(event, { 'x-shipsite-qa-visit': visit })).status).toBe(429);
-    expect((await post(event, { 'x-shipsite-qa-visit': crypto.randomUUID() })).status).toBe(204);
-  });
+  }, 15_000);
 
   it('does not disclose storage errors or fall back to another database', async () => {
     const env = makeEnv();
