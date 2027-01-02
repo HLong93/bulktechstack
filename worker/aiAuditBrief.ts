@@ -1,3 +1,5 @@
+import { VENDOR_CATALOG } from '../src/engine/vendorCatalog';
+
 export type AuditPersona = 'revops' | 'security' | 'engineering';
 export type AuditDmarcPolicy = 'p=reject' | 'p=quarantine' | 'p=none' | null;
 export type AuditSpfStatus = 'safe' | 'warning' | 'overflow' | 'missing';
@@ -80,6 +82,128 @@ const LLM_TIMEOUT_MS = 12_000;
 const RATE_LIMIT_WINDOW_MS = 60_000;
 const RATE_LIMIT_MAX_REQUESTS = 20;
 const RATE_LIMIT_MAX_KEYS = 500;
+const LLM_MAX_TOKENS = 1500;
+
+export const BANNED_AI_WORDS_RE =
+  /\b(?:delve|seamless|seamlessly|streamline|streamlined|streamlining|synergy|leverage|leveraging|revolutionize|game-changer|unlock the power|elevate|unleash|cutting-edge|tapestry|vibrant|embark|in today's fast-paced)\b/i;
+
+const CASE_SENSITIVE_VENDOR_NAMES = new Set<string>([
+  'Box',
+  'Canary',
+  'Cursor',
+  'Drift',
+  'Dust',
+  'Envoy',
+  'Front',
+  'Gamma',
+  'Gong',
+  'Heap',
+  'Launch',
+  'Lever',
+  'Linear',
+  'Loom',
+  'Lovable',
+  'Mercury',
+  'Notion',
+  'Outreach',
+  'Pitch',
+  'Ramp',
+  'Remote',
+  'Render',
+  'Scale',
+  'Segment',
+  'Sentry',
+  'Signal',
+  'Slack',
+  'Spark',
+  'Square',
+  'Status',
+  'Stripe',
+  'Zoom',
+]);
+
+const SKIP_VENDOR_CHECK_NAMES = new Set<string>(['SPF', 'DMARC']);
+
+export const AI_AUDIT_SYSTEM_PROMPT_V2 = [
+  'You are a Principal B2B GTM & DNS Security Strategist at BulkTechStack writing evidence-locked executive prospect briefs for RevOps, SecOps, and Platform Engineering leaders.',
+  '',
+  'ZERO-HALLUCINATION GROUNDING CONTRACT:',
+  '- Every vendor name, domain host, DMARC policy (p=reject/p=quarantine/p=none/missing), SPF lookup count (X/10), and CAA issuer MUST come verbatim from verifiedDnsDomains in the user JSON.',
+  '- NEVER invent vendors, employee counts, funding rounds, revenue, contact names, or DNS records not in the input.',
+  '- Write crisp, peer-to-peer B2B copy (average sentence <= 19 words). Zero exclamation marks. Zero salesy fluff.',
+  '- outreachPack.coldEmail (subject + body combined) MUST be <= 85 words, end with a clean low-friction question, and never cut words mid-sentence.',
+  '- outreachPack.linkedinDm.body MUST be <= 280 characters.',
+  '',
+  'HARD COMPLIANCE & ANTI-CLICHE RULES:',
+  '- Zero PII: never output emails, phone numbers, personal names, or CRM IDs.',
+  "- BANNED AI WORDS (output rejected if present): delve, seamless, seamlessly, streamline, synergy, leverage, revolutionize, game-changer, unlock the power, elevate, unleash, cutting-edge, tapestry, vibrant, embark, in today's fast-paced.",
+  '',
+  'OUTPUT CONTRACT:',
+  'Return ONE valid minified JSON object with no markdown fences matching:',
+  '{"executiveSummary":{"headline":"<=140 chars naming exact count of hosts, mail-auth gaps, and verified DNS vendors","stackHealthScore":0,"extensionBlindSpotEdge":"<=220 chars quantifying % of DNS-only signals invisible to DOM browser extensions","topRiskLevel":"Critical|Elevated|Moderate|Low"},"securityGapCard":{"dmarcRisk":"<=220 chars citing exact hosts","spfRisk":"<=220 chars citing exact X/10 RFC 7208 lookup counts","urgentFinding":"<=190 chars single sharpest technical hook","discoveryQuestions":["<=170 chars question 1","<=170 chars question 2"]},"pitchAngles":[{"title":"<=110 chars","personaFit":"<=60 chars","evidenceCited":["host · exact DNS proof"],"angleCopy":"2 crisp sentences <=280 chars","talkTrack":"1 quoted spoken opener <=220 chars"}],"outreachPack":{"coldEmail":{"subject":"<=65 chars","body":"<=75 words so subject+body<=85 words"},"linkedinDm":{"body":"<=275 chars"},"preCallBrief":["bullet 1","bullet 2","bullet 3","bullet 4"]}}',
+  'Always return exactly 3 pitchAngles and 4 preCallBrief bullets.',
+].join('\n');
+
+export function trimAtWordBoundary(text: string, maxChars: number): string {
+  const clean = text.replace(/\s+/g, ' ').trim();
+  if (maxChars <= 0 || !clean) return '';
+  if (clean.length <= maxChars) {
+    return clean.replace(/[,;:\s\-–—/.?!]+$/, '');
+  }
+  const window = clean.slice(0, maxChars + 1);
+  const lastSpace = window.lastIndexOf(' ');
+  const cut = lastSpace > Math.floor(maxChars * 0.45) ? window.slice(0, lastSpace) : clean.slice(0, maxChars);
+  return cut.replace(/[,;:\s\-–—/.?!]+$/, '');
+}
+
+function escapeRegExp(value: string): string {
+  return value.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+}
+
+export function findUnverifiedVendorMention(
+  proseText: string,
+  domains: AiAuditDomainInput[]
+): string | null {
+  const allowedVendorLower = new Set<string>();
+  const hostRootLower = new Set<string>();
+
+  for (const d of domains) {
+    const rootLabel = d.host.split('.')[0]?.toLowerCase();
+    if (rootLabel) hostRootLower.add(rootLabel);
+    for (const v of d.vendors) {
+      const lower = v.trim().toLowerCase();
+      if (lower) allowedVendorLower.add(lower);
+    }
+    for (const issuer of d.caaIssuers ?? []) {
+      const lower = issuer.trim().toLowerCase();
+      if (lower) allowedVendorLower.add(lower);
+    }
+  }
+
+  for (const spec of VENDOR_CATALOG) {
+    if (spec.isSelfVerification || SKIP_VENDOR_CHECK_NAMES.has(spec.name)) continue;
+    const lowerName = spec.name.toLowerCase();
+    if (allowedVendorLower.has(lowerName)) continue;
+    if (hostRootLower.has(lowerName.replace(/\s+/g, ''))) continue;
+
+    let coveredByAllowed = false;
+    for (const allowed of allowedVendorLower) {
+      if (allowed.includes(lowerName) || lowerName.includes(allowed)) {
+        coveredByAllowed = true;
+        break;
+      }
+    }
+    if (coveredByAllowed) continue;
+
+    const flags = CASE_SENSITIVE_VENDOR_NAMES.has(spec.name) ? '' : 'i';
+    const pattern = new RegExp(`\\b${escapeRegExp(spec.name)}\\b`, flags);
+    if (pattern.test(proseText)) {
+      return spec.name;
+    }
+  }
+
+  return null;
+}
 
 export const AI_AUDIT_PRIVATE_HEADERS: Record<string, string> = {
   'Cache-Control': 'private, no-store',
@@ -611,8 +735,11 @@ export function sanitizeFreeTextPii(raw: string, maxLen = MAX_GOAL_CHARS): { tex
     .replace(/[<>]/g, '')
     .replace(/\s+([,.;:])/g, '$1')
     .replace(/\s{2,}/g, ' ')
-    .trim()
-    .slice(0, maxLen);
+    .trim();
+
+  if (cleaned.length > maxLen) {
+    cleaned = trimAtWordBoundary(cleaned, maxLen);
+  }
 
   return { text: cleaned, strippedCount };
 }
@@ -1308,7 +1435,7 @@ export function generateDeterministicAuditBrief(
       {
         title: aiLabel
           ? `Scale ${aiLabel} engineering workflows on top of ${cloudLabel}`
-          : `Streamline platform delivery across ${cloudLabel}`,
+          : `Standardize platform delivery across ${cloudLabel}`,
         personaFit: 'VP Engineering · AI & Platform Velocity',
         evidenceCited: ensureEvidence(
           aiLabel
@@ -1330,7 +1457,7 @@ export function generateDeterministicAuditBrief(
         title:
           spfOverflow.length > 0 || spfWarning.length > 0 || dmarcWeak.length > 0
             ? `Protect transactional mail reliability on ${leadDomain.host}`
-            : `Leverage strict DNS/PKI maturity (${stackHealthScore}/100) for enterprise readiness`,
+            : `Use strict DNS/PKI maturity (${stackHealthScore}/100) as an enterprise readiness proof`,
         personaFit: 'Head of Platform · Transactional Infrastructure',
         evidenceCited: ensureEvidence(angle2Evidence, `${leadDomain.host} · SPF ${leadDomain.spfLookupCount}/10`),
         angleCopy:
@@ -1346,7 +1473,7 @@ export function generateDeterministicAuditBrief(
         title:
           sharedVendors.length > 0
             ? `Exploit shared stack convergence (${sharedVendors.slice(0, 3).map(([v]) => v).join(', ')})`
-            : `Unlock the ${avgBlindSpotPct}% extension blind-spot in technical account research`,
+            : `Surface the ${avgBlindSpotPct}% extension blind-spot in technical account research`,
         personaFit: 'Platform Lead · Ecosystem Integration',
         evidenceCited: ensureEvidence(
           sharedVendors.length > 0
@@ -1403,7 +1530,7 @@ export function generateDeterministicAuditBrief(
         angleCopy:
           spfOverflow.length > 0 || spfWarning.length > 0 || dmarcWeak.length > 0
             ? `${urgentFinding} Outbound sequences and lifecycle emails tank into spam when SPF approaches 10 lookups or DMARC stays unenforced — giving reps a concrete, measurable pain point.`
-            : `Strict DMARC p=reject and clean SPF records prove RevOps and IT already coordinate closely on sender reputation — position around higher-leverage enrichment and pipeline velocity.`,
+            : `Strict DMARC p=reject and clean SPF records prove RevOps and IT already coordinate closely on sender reputation — position around higher-impact enrichment and pipeline velocity.`,
         talkTrack:
           spfOverflow.length > 0 || spfWarning.length > 0
             ? `"Saw ${(spfOverflow[0] ?? spfWarning[0]).host} is at ${(spfOverflow[0] ?? spfWarning[0]).spfLookupCount}/10 direct SPF lookups — adding another SDR or marketing sender risks PermError inbox drops."`
@@ -1460,17 +1587,19 @@ export function generateDeterministicAuditBrief(
   let rawBody: string;
   let rawDm: string;
 
+  const trimmedGoal = goal ? trimAtWordBoundary(goal, 55) : '';
+
   if (persona === 'security') {
     rawSubject = `${leadCompany} DNS posture: ${authTrigger.split('(')[0].trim()}`;
-    rawBody = `Public DNS on ${leadDomain.host} shows ${anchorText} alongside ${authTrigger}.\n\nSecurity teams at this stage usually tighten DMARC/SPF enforcement and audit newly verified SaaS TXT tokens before renewal.\n\nOpen to a 10-minute review of the exact DNS record breakdown for ${leadCompany}${goal ? ` focused on ${goal.slice(0, 60)}` : ''}?`;
+    rawBody = `Public DNS on ${leadDomain.host} shows ${anchorText} alongside ${authTrigger}.\n\nSecurity teams at this stage usually tighten DMARC/SPF enforcement and audit newly verified SaaS TXT tokens before renewal.\n\nOpen to a 10-minute review of the exact DNS record breakdown for ${leadCompany}${trimmedGoal ? ` focused on ${trimmedGoal}` : ''}?`;
     rawDm = `Hi — reviewed public DNS on ${leadDomain.host}: saw ${anchorText} with ${authTrigger}. Peer security leads use this record view to close mail-auth and shadow-SaaS gaps fast. Open to comparing a 1-page DNS breakdown?`;
   } else if (persona === 'engineering') {
     rawSubject = `${leadCompany}'s ${leadAnchors[0] ?? 'DNS'} + platform stack`;
-    rawBody = `Public DNS on ${leadDomain.host} verifies ${anchorText} with ${authTrigger}.\n\nPlatform leaders running this footprint usually flag AI workspace governance and transactional mail resilience before the next release cycle.\n\nWorth a brief 10-minute benchmark on how peer engineering teams streamline that stack${goal ? ` around ${goal.slice(0, 55)}` : ''}?`;
+    rawBody = `Public DNS on ${leadDomain.host} verifies ${anchorText} with ${authTrigger}.\n\nPlatform leaders running this footprint usually flag AI workspace governance and transactional mail resilience before the next release cycle.\n\nWorth a brief 10-minute benchmark on how peer engineering teams standardize that stack${trimmedGoal ? ` around ${trimmedGoal}` : ''}?`;
     rawDm = `Hi — saw ${leadDomain.host} pairs ${anchorText} (${authTrigger}). Engineering teams at this cadence usually tighten AI workspace governance and transactional mail reliability next. Worth a quick 2-minute benchmark note?`;
   } else {
     rawSubject = `${leadCompany}: ${leadAnchors[0] ?? 'stack'} & deliverability signals`;
-    rawBody = `Public DNS on ${leadDomain.host} confirms ${anchorText} alongside ${authTrigger}.\n\nRevOps teams managing this sender and SaaS footprint often hit inbox placement drag and manual territory research before reps even dial.\n\nOpen to a quick 10-minute walkthrough of how peer GTM teams act on these DNS signals${goal ? ` for ${goal.slice(0, 55)}` : ''}?`;
+    rawBody = `Public DNS on ${leadDomain.host} confirms ${anchorText} alongside ${authTrigger}.\n\nRevOps teams managing this sender and SaaS footprint often hit inbox placement drag and manual territory research before reps even dial.\n\nOpen to a quick 10-minute walkthrough of how peer GTM teams act on these DNS signals${trimmedGoal ? ` for ${trimmedGoal}` : ''}?`;
     rawDm = `Hi — public DNS on ${leadDomain.host} shows ${anchorText} with ${authTrigger}. Peer RevOps leads use these DNS-only signals to spot deliverability risk and prioritize accounts faster. Open to a quick benchmark note?`;
   }
 
@@ -1677,6 +1806,35 @@ function validateAndNormalizeLlmBrief(
     return null;
   }
 
+  // Collect all prose fields (excluding topRiskLevel enum 'Elevated' and metadata)
+  const proseText = [
+    response.executiveSummary.headline,
+    response.executiveSummary.extensionBlindSpotEdge,
+    response.securityGapCard.dmarcRisk,
+    response.securityGapCard.spfRisk,
+    response.securityGapCard.urgentFinding,
+    ...response.securityGapCard.discoveryQuestions,
+    ...response.pitchAngles.flatMap((a) => [
+      a.title,
+      a.personaFit,
+      ...a.evidenceCited,
+      a.angleCopy,
+      a.talkTrack,
+    ]),
+    response.outreachPack.coldEmail.subject,
+    response.outreachPack.coldEmail.body,
+    response.outreachPack.linkedinDm.body,
+    ...response.outreachPack.preCallBrief,
+  ].join('\n');
+
+  if (BANNED_AI_WORDS_RE.test(proseText)) {
+    return null;
+  }
+
+  if (findUnverifiedVendorMention(proseText, request.domains) !== null) {
+    return null;
+  }
+
   return response;
 }
 
@@ -1690,18 +1848,6 @@ async function requestLlmAuditBrief(
   if (!cfg) return null;
 
   const personaMeta = PERSONA_META[request.persona];
-  const systemPrompt = [
-    'You are an executive B2B GTM and DNS infrastructure strategist for BulkTechStack.',
-    'Generate a strictly grounded JSON executive audit brief using ONLY the verified public DNS signals provided in the user input.',
-    'HARD RULES:',
-    '1. NEVER invent, guess, or mention any vendor, tool, employee count, revenue figure, or DNS record not present in the input JSON.',
-    '2. NEVER output emails, phone numbers, CRM Account IDs, or personal names.',
-    '3. Keep outreachPack.coldEmail (subject + body combined) strictly <= 85 words. No exclamation marks.',
-    '4. Keep outreachPack.linkedinDm.body strictly <= 280 characters.',
-    '5. Output ONLY a valid JSON object matching this exact schema:',
-    '{"executiveSummary":{"headline":"string","stackHealthScore":0,"extensionBlindSpotEdge":"string","topRiskLevel":"Critical|Elevated|Moderate|Low"},"securityGapCard":{"dmarcRisk":"string","spfRisk":"string","urgentFinding":"string","discoveryQuestions":["string","string"]},"pitchAngles":[{"title":"string","personaFit":"string","evidenceCited":["string"],"angleCopy":"string","talkTrack":"string"},{"title":"string","personaFit":"string","evidenceCited":["string"],"angleCopy":"string","talkTrack":"string"},{"title":"string","personaFit":"string","evidenceCited":["string"],"angleCopy":"string","talkTrack":"string"}],"outreachPack":{"coldEmail":{"subject":"string","body":"string"},"linkedinDm":{"body":"string"},"preCallBrief":["string","string","string","string"]}}',
-  ].join('\n');
-
   const userPayload = {
     targetPersona: personaMeta.title,
     personaFocus: personaMeta.focus,
@@ -1719,9 +1865,10 @@ async function requestLlmAuditBrief(
       body: JSON.stringify({
         model: cfg.model,
         temperature: 0.25,
+        max_tokens: LLM_MAX_TOKENS,
         response_format: { type: 'json_object' },
         messages: [
-          { role: 'system', content: systemPrompt },
+          { role: 'system', content: AI_AUDIT_SYSTEM_PROMPT_V2 },
           { role: 'user', content: JSON.stringify(userPayload) },
         ],
       }),
@@ -1765,6 +1912,14 @@ export async function handleAiAuditBrief(
     return Response.json(
       { error: 'INVALID_ORIGIN', message: 'Same-origin Origin header is required.' },
       { status: 403, headers: AI_AUDIT_PRIVATE_HEADERS }
+    );
+  }
+
+  const mediaType = request.headers.get('content-type')?.split(';')[0]?.trim().toLowerCase() ?? '';
+  if (mediaType !== 'application/json') {
+    return Response.json(
+      { error: 'UNSUPPORTED_MEDIA_TYPE', message: 'Content-Type must be application/json.' },
+      { status: 415, headers: AI_AUDIT_PRIVATE_HEADERS }
     );
   }
 

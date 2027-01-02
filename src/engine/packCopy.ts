@@ -119,3 +119,30 @@ export function formatWorkbenchPackLead(
   const freeRunsForPack = Math.ceil(packRows / safeFreeRows);
   return `Both Free and CSV Pack use 1 upload and produce 1 unified CSV export. For ${packRows} unique domains, Free takes ${freeRunsForPack} free ${freeRunsForPack === 1 ? 'run' : 'runs'} (${safeFreeRows}/run) — CSV Pack finishes all ${packRows} unique domains in 1 paid run.`;
 }
+
+/**
+ * Exact deliverable-preview formula matching PRD Section 6B & 13:
+ * - For deferredCount > 0, calculates remaining free rounds strictly from
+ *   deferredCount (so 11 / 37 / 250 / 251 unique domains with 10 scanned yield
+ *   1 / 3 / 24 / 25 remaining free rounds respectively).
+ * - For uniqueCount > packRows (e.g. 251), discloses 250/run + remainder explicitly.
+ */
+export function formatDeliverablePackSummary(
+  uniqueCount: number,
+  deferredCount: number,
+  freeRows: number = FREE_ROWS,
+  packRows: number = PACK_ROWS
+): string {
+  const safeFreeRows = Math.max(1, freeRows);
+  if (deferredCount <= 0) {
+    const freeRunsForPack = Math.ceil(packRows / safeFreeRows);
+    return `${uniqueCount} unique domains resolved · For ${packRows} unique domains: ${freeRunsForPack} free rounds vs. 1 paid batch credit (up to ${packRows}/run).`;
+  }
+  const remainingFreeRuns = getRemainingFreeRuns(deferredCount, safeFreeRows);
+  const roundLabel = remainingFreeRuns === 1 ? 'manual free round' : 'manual free rounds';
+  if (uniqueCount > packRows) {
+    const remainder = uniqueCount - packRows;
+    return `${uniqueCount} unique domains → ${remainingFreeRuns} more ${roundLabel} vs. 1 paid batch credit (${packRows}/run, ${remainder} remaining)`;
+  }
+  return `${uniqueCount} unique domains → ${remainingFreeRuns} more ${roundLabel} vs. 1 paid batch credit (up to ${packRows}/run)`;
+}

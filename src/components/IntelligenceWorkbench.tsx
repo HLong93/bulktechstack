@@ -86,14 +86,21 @@ import {
 } from '../engine/watchlistStore';
 import { buildExportCsv, triggerCsvDownload } from '../engine/csvParser';
 import { recordExport } from '../analytics/measurement';
+import { useOffer } from '../analytics/funnel';
 import { useBilling } from '../billing';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
 import {
   canShowPackUpgrade,
+  formatDeliverablePackSummary,
   formatWorkbenchPackHeadline,
   formatWorkbenchPackLead,
   getRemainingFreeRuns,
 } from '../engine/packCopy';
+import {
+  formatSample120AccountingLine,
+  isRevopsSample120Sheet,
+} from '../engine/revopsSample120';
+import { auditSpfRecord } from '../engine/spfAudit';
 import { GlassSelect, type GlassSelectOption } from './GlassSelect';
 import {
   copyTextReliable,
@@ -141,6 +148,8 @@ export interface IntelligenceWorkbenchProps {
   isSnapshot?: boolean;
   /** Bundled demonstration only; saved user snapshots are not samples. */
   isSample?: boolean;
+  /** True when the 120-account RevOps synthetic sample CSV is active. */
+  isSample120?: boolean;
   /** True while a live browser DoH batch scan is running. */
   isScanning?: boolean;
   /** Unique hosts deferred beyond the current 10-host browser slice. */
@@ -234,6 +243,17 @@ function fitBadgeClass(tier: AccountIcpAssessment['priorityTier']): string {
   return 'wb-fit-badge is-monitor';
 }
 
+function extractPreservedAccountId(row: BatchRow): string {
+  const extras = row.extraColumns;
+  const preferredKeys = ['account_id', 'Account ID', 'accountId', 'AccountId', 'crm_id', 'CRM ID'];
+  for (const key of preferredKeys) {
+    const val = extras[key];
+    if (val && val.trim()) return val.trim();
+  }
+  const firstVal = Object.values(extras).find((v) => v && v.trim());
+  return firstVal ? firstVal.trim() : `Row #${row.rowNumber}`;
+}
+
 function PaneLoadingFallback() {
   return (
     <div style={{ padding: '24px' }} aria-busy="true">
@@ -248,6 +268,7 @@ export function IntelligenceWorkbench({
   sheet,
   isSnapshot,
   isSample,
+  isSample120 = false,
   isScanning = false,
   deferredHosts = [],
   viewMode,
@@ -288,6 +309,8 @@ export function IntelligenceWorkbench({
   const wbId = useId();
   const billing = useBilling();
   const showPackUpgrade = canShowPackUpgrade(billing);
+  const sample120Active = isSample120 || isRevopsSample120Sheet(sheet);
+  const [deliverableToggled, setDeliverableToggled] = useState<boolean | null>(null);
   const isSnapshotMode = Boolean(isSnapshot ?? isSample);
   const isDeepSubdomains = Boolean(deepSubdomains ?? deepSubdomainScan);
 
@@ -536,6 +559,18 @@ export function IntelligenceWorkbench({
   );
   const remainingFreeRuns = getRemainingFreeRuns(deferredList.length, FREE_ROWS);
 
+  const deliverableOfferInstance = useMemo(
+    () => Symbol(),
+    [sheet.sourceName, deferredList.length > 0]
+  );
+  const deliverableOpen =
+    deliverableToggled ?? (deferredList.length > 0 && !isScanning);
+  const deliverableOffer = useOffer(
+    'deliverable_preview',
+    deliverableOpen && showPackUpgrade && Boolean(onViewPack),
+    deliverableOfferInstance
+  );
+
   // Scanned unique results (strictly excluding deferred & invalid hosts)
   const scannedResults = useMemo(() => {
     const list: DomainScanResult[] = [];
@@ -675,6 +710,103 @@ export function IntelligenceWorkbench({
       lookupsSaved: sheet.duplicateRows,
     };
   }, [scannedResults, sheet.duplicateRows]);
+
+  // Executive Territory Deliverable Preview metrics (100% real scanned results only)
+  const deliverableMetrics = useMemo(() => {
+    let blindSpotSignals = 0;
+    let totalVendorSignals = 0;
+    let spoofingRiskHosts = 0;
+    let spfOverflowHosts = 0;
+
+    for (const res of scannedResults) {
+      const ext = getVendorExtensionStats(res);
+      blindSpotSignals += ext.blindSpotCount;
+      totalVendorSignals += ext.total;
+      if (
+        res.status !== 'Inconclusive' &&
+        res.status !== 'Domain not found' &&
+        (!res.dmarcPolicy || res.dmarcPolicy === 'p=none')
+      ) {
+        spoofingRiskHosts += 1;
+      }
+      if (res.status !== 'Inconclusive' && res.status !== 'Domain not found') {
+        const spf = auditSpfRecord(res);
+        if (spf.lookupCount > 10 || spf.status === 'overflow') {
+          spfOverflowHosts += 1;
+        }
+      }
+    }
+
+    const blindSpotPct =
+      totalVendorSignals > 0
+        ? Math.round((blindSpotSignals / totalVendorSignals) * 100)
+        : 0;
+
+    const livePreviewRows: Array<{
+      row: BatchRow;
+      res: DomainScanResult;
+      accountId: string;
+      vendors: string[];
+      blindSpotPct: number;
+      spfLookups: number;
+      spfStatus: ReturnType<typeof auditSpfRecord>['status'];
+      priorityHook: string;
+    }> = [];
+    const seenLiveHosts = new Set<string>();
+    for (const row of rows) {
+      if (!row.host || row.isInvalid || row.isDuplicate || seenLiveHosts.has(row.host)) continue;
+      if (deferredSet.has(row.host)) continue;
+      const res = results[row.host];
+      if (!res || res.status === 'Deferred' || res.status === 'Invalid') continue;
+      seenLiveHosts.add(row.host);
+      const vendors = getDetectedVendors(res).map((s) => s.name);
+      const ext = getVendorExtensionStats(res);
+      const spf = auditSpfRecord(res);
+      const hook =
+        spf.lookupCount > 10
+          ? `SPF ${spf.lookupCount}/10 RFC 7208 overflow`
+          : !res.dmarcPolicy || res.dmarcPolicy === 'p=none'
+            ? `DMARC ${res.dmarcPolicy ?? 'missing'} spoofing risk`
+            : ext.blindSpotPct >= 50
+              ? `${ext.blindSpotPct}% DNS-only blind-spot`
+              : `${vendors.length} verified DNS signals`;
+      livePreviewRows.push({
+        row,
+        res,
+        accountId: extractPreservedAccountId(row),
+        vendors,
+        blindSpotPct: ext.blindSpotPct,
+        spfLookups: spf.lookupCount,
+        spfStatus: spf.status,
+        priorityHook: hook,
+      });
+      if (livePreviewRows.length >= FREE_ROWS) break;
+    }
+
+    const deferredPreviewRows: Array<{ row: BatchRow; accountId: string }> = [];
+    const seenDeferredHosts = new Set<string>();
+    for (const row of rows) {
+      if (!row.host || row.isInvalid || row.isDuplicate || seenDeferredHosts.has(row.host)) continue;
+      if (!deferredSet.has(row.host)) continue;
+      seenDeferredHosts.add(row.host);
+      deferredPreviewRows.push({
+        row,
+        accountId: extractPreservedAccountId(row),
+      });
+      if (deferredPreviewRows.length >= 4) break;
+    }
+
+    return {
+      blindSpotSignals,
+      totalVendorSignals,
+      blindSpotPct,
+      spoofingRiskHosts,
+      spfOverflowHosts,
+      uniqueVendors: kpis.uniqueVendorCount,
+      livePreviewRows,
+      deferredPreviewRows,
+    };
+  }, [deferredSet, kpis.uniqueVendorCount, results, rows, scannedResults]);
 
   // Category chip counts across scanned unique hosts
   const categoryHostCounts = useMemo(() => {
@@ -1842,6 +1974,24 @@ export function IntelligenceWorkbench({
             Export Plate PNG
           </button>
 
+          {scannedResults.length > 0 && !isScanning && (
+            <button
+              type="button"
+              className={`bts-btn ${deliverableOpen ? 'bts-btn-signal' : 'bts-btn-secondary'} bts-btn-sm`}
+              data-testid="toggle-deliverable-preview"
+              aria-expanded={deliverableOpen}
+              onClick={() => {
+                const next = !deliverableOpen;
+                setDeliverableToggled(next);
+                if (next) {
+                  deliverableOffer.funnel.deliverablePreview();
+                }
+              }}
+            >
+              Preview Executive Territory Deliverable
+            </button>
+          )}
+
           <button
             type="button"
             className="bts-btn bts-btn-primary bts-btn-sm"
@@ -1888,6 +2038,29 @@ export function IntelligenceWorkbench({
               Retry {kpis.failedHosts.length} Failed
             </button>
           )}
+        </div>
+      )}
+
+      {/* 120-Account RevOps Sample Accounting Strip */}
+      {sample120Active && (
+        <div
+          className="wb-sample120-bar"
+          role="status"
+          aria-live="polite"
+          data-testid="sample-120-accounting"
+        >
+          <span className="bts-badge bts-badge-warn bts-mono">
+            SAMPLE · Synthetic CRM IDs
+          </span>
+          <span className="bts-mono bts-num wb-sample120-copy">
+            {formatSample120AccountingLine(
+              sheet.uniqueHosts.length,
+              sheet.duplicateRows,
+              Math.min(scannedResults.length, sheet.uniqueHosts.length),
+              deferredList.length,
+              FREE_ROWS
+            )}
+          </span>
         </div>
       )}
 
@@ -3053,6 +3226,217 @@ export function IntelligenceWorkbench({
           </Suspense>
         )}
       </div>
+
+      {/* Three-Tier Executive Territory Deliverable Preview (Tier 1 Free + Tier 2 Soft Fade) */}
+      {scannedResults.length > 0 && !isScanning && deliverableOpen && (
+        <section
+          className="wb-deliverable"
+          aria-label="Executive Territory Deliverable Preview"
+          data-testid="executive-deliverable-preview"
+        >
+          <div className="wb-deliv-head">
+            <div className="wb-deliv-head-copy">
+              <div className="wb-deliv-eyebrow bts-mono">
+                <span>EXECUTIVE TERRITORY DELIVERABLE PREVIEW</span>
+                {sample120Active && (
+                  <span className="bts-badge bts-badge-warn bts-mono">
+                    SAMPLE · Synthetic CRM IDs
+                  </span>
+                )}
+              </div>
+              <h3 className="bts-display wb-deliv-title">
+                Tier 1 Live Scorecard &amp; CRM-Enriched Territory Table
+              </h3>
+            </div>
+            <div className="wb-deliv-head-actions">
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                onClick={handleDownloadCsv}
+              >
+                <Download size={13} aria-hidden="true" />
+                <span>Download Free 10-Domain CSV</span>
+              </button>
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                onClick={handleOpenPlate}
+              >
+                <ImageDown size={13} aria-hidden="true" />
+                <span>Export 16:9 QBR PNG</span>
+              </button>
+            </div>
+          </div>
+
+          {/* Tier 1: 100% Free & Clear 4-KPI Scorecard */}
+          <div className="wb-deliv-kpis" role="list" aria-label="Live scanned executive scorecard">
+            <div className="wb-deliv-kpi" role="listitem">
+              <span className="wb-deliv-kpi-k bts-mono">DNS-Only Blind-Spot Signals</span>
+              <span className="wb-deliv-kpi-v bts-mono bts-num">
+                {deliverableMetrics.blindSpotPct}%
+              </span>
+              <span className="wb-deliv-kpi-sub bts-mono bts-num">
+                {deliverableMetrics.blindSpotSignals}/{deliverableMetrics.totalVendorSignals} invisible to DOM extensions
+              </span>
+            </div>
+            <div className="wb-deliv-kpi" role="listitem">
+              <span className="wb-deliv-kpi-k bts-mono">Mail-Auth Spoofing Risk</span>
+              <span className="wb-deliv-kpi-v bts-mono bts-num">
+                {deliverableMetrics.spoofingRiskHosts}/{scannedResults.length}
+              </span>
+              <span className="wb-deliv-kpi-sub bts-mono">
+                DMARC p=none or missing
+              </span>
+            </div>
+            <div className="wb-deliv-kpi" role="listitem">
+              <span className="wb-deliv-kpi-k bts-mono">SPF RFC 7208 Overflow</span>
+              <span className="wb-deliv-kpi-v bts-mono bts-num">
+                {deliverableMetrics.spfOverflowHosts}/{scannedResults.length}
+              </span>
+              <span className="wb-deliv-kpi-sub bts-mono">
+                &gt;10 DNS lookups detected
+              </span>
+            </div>
+            <div className="wb-deliv-kpi" role="listitem">
+              <span className="wb-deliv-kpi-k bts-mono">Verified Vendors Detected</span>
+              <span className="wb-deliv-kpi-v bts-mono bts-num">
+                {deliverableMetrics.uniqueVendors}
+              </span>
+              <span className="wb-deliv-kpi-sub bts-mono">
+                Across {scannedResults.length} live host{scannedResults.length === 1 ? '' : 's'}
+              </span>
+            </div>
+          </div>
+
+          {/* Tier 2: Rows 1-10 Real Results + Rows 11-14 Gradient Fade Placeholder */}
+          <div className="wb-deliv-table-wrap">
+            <table className="wb-deliv-table" aria-label="Territory deliverable enrichment preview">
+              <thead>
+                <tr>
+                  <th>account_id (preserved locally)</th>
+                  <th>domain</th>
+                  <th>verified_stack</th>
+                  <th>dns_only_edge</th>
+                  <th>dmarc_status</th>
+                  <th>spf_lookups</th>
+                  <th>ai_priority_hook</th>
+                </tr>
+              </thead>
+              <tbody>
+                {deliverableMetrics.livePreviewRows.map((item) => (
+                  <tr key={`deliv-live-${item.row.rowNumber}-${item.row.host}`}>
+                    <td className="bts-mono">{item.accountId}</td>
+                    <td className="bts-mono wb-deliv-host">{item.row.host}</td>
+                    <td>
+                      {item.vendors.length > 0 ? (
+                        <div className="wb-deliv-vendors">
+                          {item.vendors.slice(0, 3).map((v) => (
+                            <span key={v} className="wb-vendor-tick">
+                              {v}
+                            </span>
+                          ))}
+                          {item.vendors.length > 3 && (
+                            <span className="bts-badge bts-badge-neutral bts-mono">
+                              +{item.vendors.length - 3}
+                            </span>
+                          )}
+                        </div>
+                      ) : (
+                        <span className="bts-mono bts-subtle">No vendor token</span>
+                      )}
+                    </td>
+                    <td className="bts-mono bts-num">{item.blindSpotPct}%</td>
+                    <td>
+                      <span className={dmarcPillClass(item.res.dmarcPolicy)}>
+                        {item.res.dmarcPolicy ?? 'missing'}
+                      </span>
+                    </td>
+                    <td className="bts-mono bts-num">
+                      <span className={spfBadgeClass(item.spfStatus)}>
+                        {item.spfLookups}/10
+                      </span>
+                    </td>
+                    <td className="wb-deliv-hook">{item.priorityHook}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+
+            {deliverableMetrics.deferredPreviewRows.length > 0 && (
+              <div
+                className="wb-deliv-fade-wrap"
+                data-testid="deliverable-deferred-preview"
+              >
+                <table className="wb-deliv-table wb-deliv-table-deferred" aria-label="Pending batch rows preview">
+                  <tbody>
+                    {deliverableMetrics.deferredPreviewRows.map((item) => (
+                      <tr key={`deliv-def-${item.row.rowNumber}-${item.row.host}`}>
+                        <td className="bts-mono">{item.accountId}</td>
+                        <td className="bts-mono wb-deliv-host">{item.row.host}</td>
+                        <td>
+                          <span className="bts-badge bts-badge-neutral bts-mono">
+                            Pending batch run
+                          </span>
+                        </td>
+                        <td className="bts-mono bts-subtle">—</td>
+                        <td className="bts-mono bts-subtle">—</td>
+                        <td className="bts-mono bts-subtle">—</td>
+                        <td className="bts-mono bts-subtle">Pending batch run</td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+                <div className="wb-deliv-fade-mask" aria-hidden="true" />
+              </div>
+            )}
+          </div>
+
+          <div className="wb-deliv-foot" ref={deliverableOffer.offer}>
+            <div className="wb-deliv-foot-copy">
+              <p className="wb-deliv-formula bts-mono bts-num">
+                {formatDeliverablePackSummary(
+                  sheet.uniqueHosts.length,
+                  deferredList.length,
+                  FREE_ROWS,
+                  PACK_ROWS
+                )}
+              </p>
+              {sample120Active && (
+                <p className="wb-deliv-sample-note bts-mono">
+                  Replace with your own CSV anytime — credits apply to your real lists.
+                </p>
+              )}
+            </div>
+            <div className="wb-deliv-foot-actions">
+              {showPackUpgrade && onViewPack && (
+                <button
+                  ref={deliverableOffer.action}
+                  type="button"
+                  className="bts-btn bts-btn-signal"
+                  onClick={() => {
+                    deliverableOffer.funnel.bridgeCta('deliverable_preview', 'buy_cta_click');
+                    onViewPack();
+                  }}
+                >
+                  Review CSV Pack — $29 once (5 × 250 domains)
+                </button>
+              )}
+              {deferredList.length > 0 && onScanNextSlice && (
+                <button
+                  type="button"
+                  className="bts-btn bts-btn-secondary"
+                  onClick={() => {
+                    deliverableOffer.funnel.bridgeCta('deliverable_preview', 'free_continue');
+                    onScanNextSlice();
+                  }}
+                >
+                  Scan the next 10 domains free
+                </button>
+              )}
+            </div>
+          </div>
+        </section>
+      )}
 
       {/* Calm, non-pushy Free vs $29 once CSV Pack scale strip shown only when balance is known to be 0 */}
       {scannedResults.length > 0 && !isScanning && onViewPack && showPackUpgrade && (

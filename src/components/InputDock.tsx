@@ -35,6 +35,8 @@ export interface InputDockProps {
   onSelectColumn: (column: string) => void;
   onLoadPreset: (presetId: PresetBatch['id']) => void;
   onLoadIndustryDemo?: (demoId: IndustryDemoId) => void;
+  onLoadSample120?: () => void;
+  isSample120?: boolean;
   activeIndustryDemoId?: IndustryDemoId | null;
   loadingIndustryDemoId?: IndustryDemoId | null;
   industryDemoError?: { demoId: IndustryDemoId; message: string } | null;
@@ -90,6 +92,8 @@ export function InputDock({
   onSelectColumn,
   onLoadPreset,
   onLoadIndustryDemo,
+  onLoadSample120,
+  isSample120 = false,
   activeIndustryDemoId = null,
   loadingIndustryDemoId = null,
   industryDemoError = null,
@@ -380,6 +384,18 @@ export function InputDock({
             );
           })}
         </div>
+        {onLoadSample120 && (
+          <button
+            type="button"
+            className={`obs-sample120-btn${isSample120 ? ' is-active' : ''}`}
+            data-testid="load-sample-120"
+            data-shipsite-sample=""
+            disabled={busy}
+            onClick={onLoadSample120}
+          >
+            Try 120-Account RevOps Sample CSV (10 live + 110 preview)
+          </button>
+        )}
         {loadingDemoOption && !busy && (
           <div className="obs-demo-loading" role="status" aria-live="polite">
             <span className="bts-mono">Loading {loadingDemoOption.shortLabel} sample…</span>
@@ -630,6 +646,11 @@ export function InputDock({
           <p className="pack-limit-copy">
             {formatPackLimitCopy(liveStats.uniqueCount, FREE_BATCH_LIMIT, PACK_ROWS)}
           </p>
+          {isSample120 && (
+            <p className="pack-limit-sample-note bts-mono">
+              Replace with your own CSV anytime — credits apply to your real lists.
+            </p>
+          )}
           <button
             ref={action}
             type="button"

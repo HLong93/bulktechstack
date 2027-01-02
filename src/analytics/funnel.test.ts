@@ -29,7 +29,18 @@ describe('CSV Pack funnel', () => {
     const { fetch } = browser();
     fetch.mockRejectedValueOnce(new Error('no network'));
     const f = createFunnel();
-    for (let i = 0; i < 2; i++) { f.sample(); f.pricing(); f.pricing('limit'); f.buy(); }
+    for (let i = 0; i < 2; i++) {
+      f.sample();
+      f.sample120();
+      f.deliverablePreview();
+      f.pricing();
+      f.pricing('limit');
+      f.buy();
+      f.bridgeCta('ai_brief', 'buy_cta_click');
+      f.bridgeCta('ai_brief', 'free_continue');
+      f.bridgeCta('deliverable_preview', 'buy_cta_click');
+      f.bridgeCta('deliverable_preview', 'free_continue');
+    }
     expect(fetch.mock.calls.map(([url, init]) => {
       expect(url).toBe('/_funnel');
       expect(init).toMatchObject({ credentials: 'omit', redirect: 'error', mode: 'same-origin',
@@ -37,9 +48,15 @@ describe('CSV Pack funnel', () => {
       return JSON.parse(String(init.body));
     })).toEqual([
       { v: 1, event: 'sample_demo_click', surface: 'tool' },
+      { v: 1, event: 'sample_120_loaded', surface: 'tool' },
+      { v: 1, event: 'deliverable_preview_opened', surface: 'workbench' },
       { v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'nav_pricing_click' },
       { v: 1, event: 'paywall_cta_click', surface: 'limit', cta_kind: 'nav_pricing_click' },
       { v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'ai_brief', cta_kind: 'free_continue' },
+      { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'deliverable_preview', cta_kind: 'free_continue' },
     ]);
     expect(JSON.stringify(fetch.mock.calls)).not.toContain('private.example');
   });

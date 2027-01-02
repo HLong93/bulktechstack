@@ -18,6 +18,7 @@ vi.mock('../billing', () => ({
   checkout: vi.fn(),
 }));
 
+import { buildRevopsSample120Sheet } from '../engine/revopsSample120';
 import { IntelligenceWorkbench } from './IntelligenceWorkbench';
 
 (globalThis as unknown as { IS_REACT_ACT_ENVIRONMENT: boolean }).IS_REACT_ACT_ENVIRONMENT = true;
@@ -348,5 +349,90 @@ describe('BT1: IntelligenceWorkbench renders accurate deferred counts, duplicate
     expect(container.textContent).toContain('Resolve 250 of 251 unique domains in 1 paid run (1 remaining)');
     expect(container.textContent).not.toContain('Finish all');
     expect(container.textContent).not.toContain('all 251');
+  }, 15_000);
+
+  it('HLO-1270: renders 120-account sample accounting strip and 3-tier Deliverable Preview without fabricating deferred vendors', async () => {
+    const sampleSheet = buildRevopsSample120Sheet();
+    const firstTen = sampleSheet.uniqueHosts.slice(0, 10);
+    const deferredHosts = sampleSheet.uniqueHosts.slice(10);
+    const results: Record<string, DomainScanResult> = {};
+    firstTen.forEach((host) => {
+      results[host] = {
+        host,
+        normalizedHost: host,
+        status: 'Match',
+        latencyMs: 24,
+        resolverUsed: 'cloudflare-dns.com',
+        dmarcPolicy: 'p=reject',
+        hasSpf: true,
+        groupedSignals: [
+          {
+            name: 'Google Workspace',
+            category: 'workspace',
+            highestConfidence: 'high',
+            recordTypes: ['MX'],
+            bestExcerpt: 'aspmx.l.google.com',
+            matchCount: 1,
+            excerpts: ['aspmx.l.google.com'],
+            isSelfVerification: false,
+            isPolicy: false,
+          },
+        ],
+        rawSignals: [],
+        failedSources: [],
+        checkedUtc: '2027-01-01T00:00:00.000Z',
+      };
+    });
+
+    const onViewPack = vi.fn();
+    const onScanNextSlice = vi.fn();
+
+    await act(async () => {
+      root.render(
+        createElement(IntelligenceWorkbench, {
+          rows: sampleSheet.rows,
+          results,
+          sheet: sampleSheet,
+          isSnapshot: false,
+          isSample: false,
+          isSample120: true,
+          isScanning: false,
+          deferredHosts,
+          onOpenBrief: vi.fn(),
+          onExportCsv: vi.fn(),
+          onViewPack,
+          onScanNextSlice,
+        })
+      );
+    });
+
+    const accounting = container.querySelector('[data-testid="sample-120-accounting"]');
+    expect(accounting).not.toBeNull();
+    expect(accounting?.textContent).toContain('SAMPLE · Synthetic CRM IDs');
+    expect(accounting?.textContent).toContain(
+      '105 unique domains (15 duplicates deduped free) · 10 resolved live · 95 remaining = 10 more free rounds vs. 1 credit in CSV Pack ($29 once).'
+    );
+
+    const preview = container.querySelector('[data-testid="executive-deliverable-preview"]');
+    expect(preview).not.toBeNull();
+    expect(preview?.textContent).toContain('DNS-Only Blind-Spot Signals');
+    expect(preview?.textContent).toContain('Mail-Auth Spoofing Risk');
+    expect(preview?.textContent).toContain('SPF RFC 7208 Overflow');
+    expect(preview?.textContent).toContain('Verified Vendors Detected');
+    expect(preview?.textContent).toContain('Download Free 10-Domain CSV');
+    expect(preview?.textContent).toContain('Export 16:9 QBR PNG');
+    expect(preview?.textContent).toContain('Replace with your own CSV anytime — credits apply to your real lists.');
+    expect(preview?.textContent).toContain('Review CSV Pack — $29 once (5 × 250 domains)');
+    expect(preview?.textContent).toContain('Scan the next 10 domains free');
+
+    const deferredPreview = container.querySelector('[data-testid="deliverable-deferred-preview"]');
+    expect(deferredPreview).not.toBeNull();
+    const deferredRows = deferredPreview!.querySelectorAll('tbody tr');
+    expect(deferredRows).toHaveLength(4);
+    for (const tr of deferredRows) {
+      expect(tr.textContent).toContain('Pending batch run');
+      expect(tr.textContent).not.toContain('Cloudflare');
+      expect(tr.textContent).not.toContain('Google Workspace');
+    }
   }, 15_000);
 });
