@@ -8,6 +8,7 @@ import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import BuiltWithPage from './pages/BuiltWithPage';
 import MxToolboxAlternativePage from './pages/MxToolboxAlternativePage';
 import { LegalPage } from './pages/LegalPages';
+import { PricingStaticContent } from './pages/PricingStaticContent';
 
 // Build-only. The app replaces this first paint with the interactive tools via createRoot.
 const policies = {
@@ -60,8 +61,21 @@ function content(path: Exclude<CanonicalPath, '/404'>) {
       </>
     );
   }
+  if (path === '/pricing/') {
+    return (
+      <>
+        <section className="bts-page-head">
+          <div className="bts-container-wide">
+            <h1 className="bts-page-title">{heading}</h1>
+            <p className="bts-page-lead">{summary}</p>
+          </div>
+        </section>
+        <PricingStaticContent />
+      </>
+    );
+  }
   return (
-    <section className="bts-page-head" id={path === '/pricing/' ? 'csv-pack' : undefined}>
+    <section className="bts-page-head">
       <div className="bts-container">
         <h1 className="bts-page-title">{heading}</h1>
         <p className="bts-page-lead">{summary}</p>

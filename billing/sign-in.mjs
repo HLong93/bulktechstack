@@ -550,7 +550,7 @@ ${privacy?`<main class="stage-privacy"><article class="privacy-sheet"><p class="
     <p class="kicker">${kicker}</p>
     <h1 id="heading">${title}</h1>
     <p class="sku-line">${sku?sku.replaceAll('_',' ')+' · $'+(prices[sku]/100).toFixed(2)+' USD before tax':''}</p>
-    <p id="intro">Sign in to buy or restore purchases. Free features are available without an account.</p>
+    <p id="intro">Sign in with Google to restore or manage purchases across devices. One-time CSV Packs can also be bought directly on <a href="/pricing/#csv-pack" style="color:var(--cyan)">/pricing/</a> without signing in.</p>
     <p id="msg" role="status">Checking your account…</p>
     <div class="actions">
       <div id="google"></div>

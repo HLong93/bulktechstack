@@ -278,7 +278,7 @@ describe('anonymous event ingestion', () => {
   });
 
   it('honors privacy and consent denial even for synthetic traffic', async () => {
-    for (const [key, value] of [['dnt', '1'], ['sec-gpc', '1'], ['x-shipsite-consent', 'denied'], ['x-shipsite-analytics-consent', 'false']]) {
+    for (const [key, value] of [['dnt', '1'], ['dnt', 'yes'], ['sec-gpc', '1'], ['sec-gpc', 'yes'], ['x-shipsite-consent', 'denied'], ['x-shipsite-analytics-consent', 'false']]) {
       expect((await post(event, { [key]: value, 'x-shipsite-probe': '1' })).status).toBe(403);
     }
     for (const props of [{ consent: false }, { analytics_consent: 'declined' }, { dnt: 1 }, { gpc: true }]) {
@@ -289,6 +289,17 @@ describe('anonymous event ingestion', () => {
       expect((await post({ ...event, consent: true }, {}, production, env)).status).toBe(403);
     }
     expect(rows()).toEqual([]);
+  });
+
+  it('writes non-probe aggregate page_view and task_complete without x-shipsite-analytics-consent header', async () => {
+    expect((await post({ name: 'page_view', path: '/', props: { entrance: true, utm_source: 'bluesky' }, sid: '' })).status).toBe(204);
+    expect((await post({ name: 'task_complete', path: '/csv-tech-stack-checker/', props: {}, sid: '' })).status).toBe(204);
+    const saved = rows();
+    expect(saved).toHaveLength(2);
+    expect(saved[0].sid).toBe('');
+    expect(JSON.parse(saved[0].props)).toEqual({ entrance: true, utm_source: 'bluesky' });
+    expect(saved[1].sid).toBe('');
+    expect(JSON.parse(saved[1].props)).toEqual({});
   });
 
   it('rejects malformed, oversized and server-only events without inserting', async () => {

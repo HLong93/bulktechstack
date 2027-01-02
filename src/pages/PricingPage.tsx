@@ -1,157 +1,24 @@
-import {useBilling, checkout} from '../billing';
+import {useBilling, checkout, claimRecovery} from '../billing';
 import { useOffer } from '../analytics/funnel';
 import React, { useMemo, useState } from 'react';
 import { Check, Copy, Download, ExternalLink, ShieldCheck } from 'lucide-react';
 import { sampleAccountsCsv, triggerCsvDownload } from '../engine/csvParser';
-import { TOTAL_CHECK_COUNT, TOTAL_VENDOR_COUNT } from '../engine/vendorCatalog';
+import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import { FREE_ROWS, PACK_ROWS } from '../credits';
 import type { IndustryDemoId } from '../engine/types';
+import {
+  ANNUAL_BENCHMARK_ROWS,
+  BILLING_FAQS,
+  COMPARISON_ROWS,
+  FREE_HIGHLIGHTS,
+  PACK_HIGHLIGHTS,
+} from './pricingData';
 
 export interface PricingPageProps {
   onNavigate: (path: string) => void;
   onLoadSampleCsv?: () => boolean | void;
   onLaunchIndustryDemo?: (demoId: IndustryDemoId) => void;
 }
-
-interface MatrixRow {
-  feature: string;
-  free: string | boolean;
-  pack: string | boolean;
-}
-
-const COMPARISON_ROWS: readonly MatrixRow[] = [
-  {
-    feature: 'Domains per browser batch',
-    free: 'Up to 10',
-    pack: 'Up to 250 unique / batch',
-  },
-  {
-    feature: 'Vendor & auth checks',
-    free: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
-    pack: `${TOTAL_VENDOR_COUNT} + SPF/DMARC`,
-  },
-  {
-    feature: 'Duplicate-host lookup dedupe',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'Custom CSV column preservation',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'UTF-8 BOM-safe CSV export',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'Account Brief PNG (16:9 & 9:16)',
-    free: 'Watermark-free',
-    pack: 'Watermark-free',
-  },
-  {
-    feature: 'Hedged DoH dual-resolver failover',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'Zero server domain storage',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'DNS record coverage & RFC 7208 SPF audit',
-    free: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
-    pack: 'MX, TXT, NS, CNAME, CAA, _dmarc + SUB',
-  },
-  {
-    feature: 'ICP Playbooks & Clay / Claude AI Bridge',
-    free: true,
-    pack: true,
-  },
-  {
-    feature: 'Anti-flake Watchlist (local drift)',
-    free: 'Up to 50 local hosts',
-    pack: 'Up to 50 local hosts',
-  },
-  {
-    feature: 'Saved batch snapshots (local)',
-    free: 'Up to 15 local',
-    pack: 'Up to 15 local',
-  },
-  {
-    feature: 'Client workspaces & seats',
-    free: '1 seat',
-    pack: '1 seat',
-  },
-  {
-    feature: 'Commercial invoices & support',
-    free: 'Self-serve docs',
-    pack: 'Waffo receipt',
-  },
-];
-
-const ANNUAL_BENCHMARK_ROWS: ReadonlyArray<{
-  tool: string;
-  annualSpend: string;
-  scope: string;
-  highlight?: boolean;
-}> = [
-  {
-    tool: 'BulkTechStack CSV Pack',
-    annualSpend: '$29 once (no annual renewal)',
-    scope: '5 × 250 unique domains · Live DoH DNS + SPF/DMARC · Lossless CRM IDs',
-    highlight: true,
-  },
-  {
-    tool: 'BuiltWith',
-    annualSpend: '$3,540 – $11,940 / year',
-    scope: 'Periodic server crawl · Basic caps at 2 technologies & 1 login',
-  },
-  {
-    tool: 'Wappalyzer',
-    annualSpend: '$2,400 – $5,400 / year',
-    scope: 'Frontend DOM & CRM sync · Annual Pro commitment',
-  },
-  {
-    tool: 'WhatRuns',
-    annualSpend: 'Free tab plugin · Enterprise ~$12,000 / year',
-    scope: 'Browser-tab DOM only · No bulk CSV in free plugin · No DNS/SPF/DMARC',
-  },
-  {
-    tool: 'RunsOnWhat',
-    annualSpend: '$2,388 – $3,588 / year',
-    scope: 'Reverse tool-to-company lists · No bring-your-own-CSV rejoin',
-  },
-];
-
-const BILLING_FAQS: ReadonlyArray<{ q: string; a: string }> = [
-  {
-    q: 'How does CSV Pack billing work?',
-    a: 'The CSV Pack is a one-time $29 purchase for five batches. Sign in with Google before payment. Use the same Google account to restore your credits. Subscription plans are not yet available.',
-  },
-  {
-    q: 'Do CSV Pack credits expire?',
-    a: 'No. The $29 one-time CSV Pack is built for occasional enrichment sweeps — quarterly QBR lists, conference CSVs, or SDR territory refreshes. Unused batch credits roll forward with no expiration date. A confirmed paid batch uses one credit when it finishes with more than 10 usable results. Stopped or failed batches use no credit.',
-  },
-  {
-    q: 'Can I receive a formal PDF invoice for procurement?',
-    a: 'Keep your Waffo receipt for reimbursement. If you need a specific invoice format, contact hello@bulktechstack.com before purchasing.',
-  },
-  {
-    q: 'How do monthly and yearly renewals and cancellations work?',
-    a: 'CSV Pack is a one-time purchase. Pro and Agency are planned and are not available for checkout.',
-  },
-  {
-    q: 'What if a paid delivery fails or fails to activate?',
-    a: 'Any duplicate charge, billing error, or undelivered paid pack that cannot be provisioned promptly qualifies for a full refund back to the original payment method. See the Refund Policy for exact processing details.',
-  },
-  {
-    q: 'Does upgrading change how DNS records are queried?',
-    a: 'No. Every tier runs the exact same browser-local DoH engine against dns.google and cloudflare-dns.com with zero server-side domain storage.',
-  },
-];
 
 function fallbackCopyText(text: string): boolean {
   try {
@@ -201,12 +68,33 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
   const billing = useBilling();
   const available = billing.phase === 'loaded' && billing.ready && billing.products.includes('csv');
   const pending = billing.returning || billing.opening;
+  const [guestEmail, setGuestEmail] = useState('');
+  const [restoreOpen, setRestoreOpen] = useState(false);
+  const [restoreCode, setRestoreCode] = useState('');
+  const [restoreBusy, setRestoreBusy] = useState(false);
+  const [restoreMsg, setRestoreMsg] = useState<string | null>(null);
   const { offer, action, funnel } = useOffer('page', available && !pending && billing.credits === 0);
   const buyPack = () => {
     if (!available || pending) return;
     if (billing.credits > 0 && !window.confirm(`You have ${billing.credits} credits left. Buy another 5 for $29?`)) return;
     if (!billing.credits) funnel.buy();
-    void checkout('csv');
+    const email = !billing.account ? guestEmail.trim() : '';
+    void checkout('csv', email ? { email } : undefined);
+  };
+  const handleRestoreCode = async (event: React.FormEvent) => {
+    event.preventDefault();
+    const code = restoreCode.trim();
+    if (!code || restoreBusy) return;
+    setRestoreBusy(true);
+    setRestoreMsg(null);
+    const result = await claimRecovery({ code });
+    setRestoreBusy(false);
+    if (result.ok) {
+      setRestoreCode('');
+      setRestoreMsg(`Restored ${result.credits ?? 0} CSV batch credit${result.credits === 1 ? '' : 's'} to this browser.`);
+    } else {
+      setRestoreMsg('Recovery code not found or no active credits remain for that purchase.');
+    }
   };
   const [copiedCsv, setCopiedCsv] = useState(false);
 
@@ -259,10 +147,64 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
               </p>
             </div>
 
-            <a href="/api/pay/account" className="bts-btn bts-btn-secondary bts-btn-sm pricing-restore-link">
-              Restore purchases with Google
-            </a>
+            <div style={{ display: 'flex', flexWrap: 'wrap', alignItems: 'center', gap: '8px' }}>
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                aria-expanded={restoreOpen}
+                onClick={() => setRestoreOpen((open) => !open)}
+              >
+                Restore purchase
+              </button>
+              <a href="/api/pay/account" className="bts-btn bts-btn-secondary bts-btn-sm pricing-restore-link">
+                Restore with Google
+              </a>
+            </div>
           </div>
+          {restoreOpen && (
+            <form
+              onSubmit={handleRestoreCode}
+              style={{
+                marginTop: '14px',
+                padding: '12px 14px',
+                border: 'var(--bd)',
+                background: 'var(--bts-bg-base)',
+                display: 'flex',
+                flexWrap: 'wrap',
+                alignItems: 'center',
+                gap: '10px',
+              }}
+            >
+              <label htmlFor="bts-restore-code" style={{ fontSize: '0.84rem', color: 'var(--bts-ink-secondary)' }}>
+                Recovery code
+              </label>
+              <input
+                id="bts-restore-code"
+                type="text"
+                className="bts-input bts-mono"
+                value={restoreCode}
+                onChange={(e) => setRestoreCode(e.target.value)}
+                placeholder="BTS-XXXX-XXXX-XXXX"
+                autoComplete="off"
+                style={{ width: '210px', maxWidth: '100%' }}
+              />
+              <button
+                type="submit"
+                className="bts-btn bts-btn-primary bts-btn-sm"
+                disabled={restoreBusy || !restoreCode.trim()}
+              >
+                {restoreBusy ? 'Checking…' : 'Restore credits'}
+              </button>
+              <a href="/api/pay/account" style={{ fontSize: '0.8125rem', color: 'var(--bts-signal-bright)', textDecoration: 'underline' }}>
+                Or restore with Google
+              </a>
+              {restoreMsg && (
+                <p role="status" style={{ margin: 0, width: '100%', fontSize: '0.8125rem', color: 'var(--bts-ink-secondary)' }}>
+                  {restoreMsg}
+                </p>
+              )}
+            </form>
+          )}
         </div>
       </section>
 
@@ -310,6 +252,27 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                       </div>
                     </dl>
 
+                    {available && !billing.account && (
+                      <div style={{ display: 'flex', flexDirection: 'column', gap: '5px', marginBottom: '10px' }}>
+                        <label
+                          htmlFor="bts-guest-email"
+                          style={{ fontSize: '0.78rem', color: 'var(--bts-ink-secondary)' }}
+                        >
+                          Optional backup email (for recovery link after payment)
+                        </label>
+                        <input
+                          id="bts-guest-email"
+                          type="email"
+                          className="bts-input"
+                          value={guestEmail}
+                          onChange={(e) => setGuestEmail(e.target.value)}
+                          placeholder="you@company.com"
+                          autoComplete="email"
+                          style={{ width: '100%' }}
+                        />
+                      </div>
+                    )}
+
                     {available ? (
                       <button
                         ref={action}
@@ -353,20 +316,14 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                     <p className="pack-trust">
                       <ShieldCheck size={14} aria-hidden="true" />
                       <span>
-                        Sign in with Google before paying via Waffo. Use the same account to restore
-                        credits.
+                        No account required — pay directly via Waffo. Activates instantly in this
+                        browser; optional email recovery link or Google restore available.
                       </span>
                     </p>
                   </div>
 
                   <ul className="pricing-features">
-                    {[
-                      `Resolve ${PACK_ROWS} unique domains in 1 paid run instead of 25 free runs`,
-                      `All ${TOTAL_VENDOR_COUNT} vendors + RFC 7208 SPF & DMARC`,
-                      'Duplicate-host lookup dedupe with Account ID rejoin',
-                      'Runs locally via browser DoH — zero server storage',
-                      'Stopped or failed batches use zero credits',
-                    ].map((line) => (
+                    {PACK_HIGHLIGHTS.map((line) => (
                       <li key={line}>
                         <Check
                           size={14}
@@ -418,13 +375,7 @@ export function PricingPage({ onNavigate, onLoadSampleCsv, onLaunchIndustryDemo 
                   </div>
 
                   <ul className="pricing-features">
-                    {[
-                      `All ${TOTAL_VENDOR_COUNT} vendors + SPF & DMARC`,
-                      `Up to ${FREE_ROWS} unique domains per batch (free CSV export)`,
-                      '3 instant 10-domain industry demos ready to test',
-                      'Custom CSV column & dup-ID preservation',
-                      'UTF-8 BOM CSV & Plate PNG export',
-                    ].map((line) => (
+                    {FREE_HIGHLIGHTS.map((line) => (
                       <li key={line}>
                         <Check
                           size={14}
