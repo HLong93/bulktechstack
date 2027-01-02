@@ -15,12 +15,13 @@ const required = [
   '/', '/es/', '/de/', '/fr/', '/ja/', '/pt/',
   ...bulk,
   '/dns/google-workspace/', '/dns/microsoft-365/', '/dns/cloudflare/', '/dns/route-53/', '/dns/digitalocean/',
-  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', '/builtwith-alternative/', guide,
+  '/dns-stack-decoder/', '/csv-tech-stack-checker/', '/csv-batch-capacity-planner/', '/compare/', guide, '/mxtoolbox-alternative/',
   '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/', '/contact/',
   '/help/', '/for-outbound-sdrs/', '/invoice/', '/privacy/', '/terms/', '/refunds/', '/cookies/',
 ];
 const aliases = {
   '/csv-studio/': '/csv-tech-stack-checker/', '/alternatives/': '/compare/',
+  '/builtwith-alternative/': '/vs-builtwith/',
   '/vs-wappalyzer/': '/wappalyzer-alternative/', '/runsonwhat-alternative/': '/vs-runsonwhat/',
   '/support/': '/contact/', '/security/': '/privacy/',
   '/refund/': '/refunds/', '/vendors/': '/#signals',
@@ -83,6 +84,27 @@ function checkSchemas(document, path, h1) {
     const offers = Array.isArray(app.offers) ? app.offers : [app.offers];
     const prices = new Set(offers.filter(o => o?.priceCurrency === 'USD').map(o => String(o.price)));
     assert(prices.has('0') && prices.has('29'), 'CSV checker WebApplication offers must include 0 and 29 USD');
+  }
+  if (path === '/mxtoolbox-alternative/') {
+    const one = type => {
+      const entries = schemas.filter(s => s['@type'] === type);
+      assert.equal(entries.length, 1, `Expected one ${type} on /mxtoolbox-alternative/`);
+      return entries[0];
+    };
+    const article = one('Article');
+    assert.equal(article.headline, h1);
+    assert.equal(article.mainEntityOfPage, origin + '/mxtoolbox-alternative/');
+    const faqs = [...document.querySelectorAll('main details')].map(details => {
+      const name = text(details.querySelector('summary'));
+      const answer = text(details.querySelector('p'));
+      assert(name && answer, 'Missing visible FAQ text on /mxtoolbox-alternative/');
+      return { '@type': 'Question', name, acceptedAnswer: { '@type': 'Answer', text: answer } };
+    });
+    assert.equal(faqs.length, 4);
+    assert.deepEqual(one('FAQPage').mainEntity, faqs, 'FAQ schema must match displayed answers on /mxtoolbox-alternative/');
+    assert(document.querySelector('article a[href="/bulk-spf-dmarc-checker/"]'), 'Missing bulk SPF/DMARC CTA');
+    assert.match(text(document.querySelector('article a[href="/pricing/#csv-pack"]')), /\$29/);
+    return;
   }
   if (path !== guide) return;
   const one = type => {

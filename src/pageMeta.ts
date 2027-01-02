@@ -8,8 +8,8 @@ export type CanonicalPath =
   | '/csv-tech-stack-checker/'
   | '/csv-batch-capacity-planner/'
   | '/compare/'
-  | '/builtwith-alternative/'
   | '/vs-builtwith/'
+  | '/mxtoolbox-alternative/'
   | '/wappalyzer-alternative/'
   | '/vs-runsonwhat/'
   | '/pricing/'
@@ -27,8 +27,8 @@ export const PAGE_TITLES: Record<CanonicalPath, string> = {
   '/csv-tech-stack-checker/': 'CSV Tech Stack Studio — BulkTechStack',
   '/csv-batch-capacity-planner/': 'CSV Batch Capacity Planner & Credit Calculator — BulkTechStack',
   '/compare/': 'DNS Stack Checkers Compared — BulkTechStack',
-  '/builtwith-alternative/': 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
   '/vs-builtwith/': 'BulkTechStack vs BuiltWith: CSV Enrichment or Website Research?',
+  '/mxtoolbox-alternative/': 'MXToolbox Alternative for Bulk SPF, DMARC & CSV Audits | BulkTechStack',
   '/wappalyzer-alternative/': 'Wappalyzer Alternative for Bulk CSV Lookups — BulkTechStack',
   '/vs-runsonwhat/': 'BulkTechStack vs RunsOnWhat — DNS Observatory Comparison',
   '/pricing/': 'Pricing — BulkTechStack',
@@ -50,10 +50,10 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
     'Offline CSV batch credit calculator: deduplicate domains, audit shared-domain rows, and plan Free (10/batch) vs $29 once CSV Pack (5×250) runs locally.',
   '/compare/':
     'Compare BulkTechStack vs BuiltWith, Wappalyzer, TechnologyChecker.io, and RunsOnWhat across live DoH DNS truth, SPF audits, CSV rejoin, and pricing.',
-  '/builtwith-alternative/':
-    'Transparent BuiltWith alternative for RevOps: live RFC 8484 DNS records, lossless CRM CSV rejoin, 134 B2B vendor fingerprints, and zero server storage.',
   '/vs-builtwith/':
     'Compare public DNS checks for your existing CSV with BuiltWith website technology reports. Try 10 domains free or get five batches for $29 with no monthly fee.',
+  '/mxtoolbox-alternative/':
+    'Need an MXToolbox alternative for bulk domain lists? Audit SPF 10-lookup limits, MX, DMARC & 134 B2B vendor signals from your CSV in-browser. 10 domains free, $29 once for 5×250.',
   '/wappalyzer-alternative/':
     'Wappalyzer bulk lookup alternative for existing CSVs: skip $2,400/yr CRM syncs. Check 10 domains free in your browser or 5×250 for $29 once.',
   '/vs-runsonwhat/':
@@ -73,6 +73,7 @@ export const PAGE_DESCRIPTIONS: Record<CanonicalPath, string> = {
 // The app, static alias shells and event ingestion must agree on every legacy URL.
 export const ENGLISH_ALIASES = new Map<string, CanonicalPath>([
   ['/csv-studio/', '/csv-tech-stack-checker/'], ['/alternatives/', '/compare/'],
+  ['/builtwith-alternative/', '/vs-builtwith/'],
   ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative/', '/vs-runsonwhat/'],
   ['/support/', '/contact/'], ['/security/', '/privacy/'], ['/refund/', '/refunds/'],

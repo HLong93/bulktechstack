@@ -111,6 +111,7 @@ const CsvBatchPlannerPage = lazy(() =>
   import('./components/CsvBatchPlannerPage').then((m) => ({ default: m.CsvBatchPlannerPage }))
 );
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
+const MxToolboxAlternativePage = lazy(() => import('./pages/MxToolboxAlternativePage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
 );
@@ -1690,15 +1691,13 @@ export default function App() {
 
   const hasResults = scanResultsList.length > 0;
   const compareFocusTab =
-    route.path === '/builtwith-alternative/'
-      ? 'builtwith'
-      : route.path === '/wappalyzer-alternative/'
-        ? 'wappalyzer'
-        : route.path === '/vs-runsonwhat/'
-          ? 'runsonwhat'
-          : route.path === '/compare/'
-            ? 'overview'
-            : null;
+    route.path === '/wappalyzer-alternative/'
+      ? 'wappalyzer'
+      : route.path === '/vs-runsonwhat/'
+        ? 'runsonwhat'
+        : route.path === '/compare/'
+          ? 'overview'
+          : null;
 
   return (
     <div className="bts-shell">
@@ -1973,6 +1972,12 @@ export default function App() {
         {route.path === '/vs-builtwith/' && (
           <Suspense fallback={<RouteFallback />}>
             <BuiltWithPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.path === '/mxtoolbox-alternative/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <MxToolboxAlternativePage onNavigate={navigate} />
           </Suspense>
         )}
 

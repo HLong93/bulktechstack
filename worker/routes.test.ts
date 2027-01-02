@@ -13,6 +13,7 @@ const sitemap = read('public/sitemap.xml');
 const pages = Array.from(sitemap.matchAll(/<loc>([^<]+)<\/loc>/g), m => new URL(m[1]).pathname);
 const aliases = {
   '/csv-studio': '/csv-tech-stack-checker/', '/alternatives': '/compare/',
+  '/builtwith-alternative': '/vs-builtwith/',
   '/vs-wappalyzer': '/wappalyzer-alternative/',
   '/runsonwhat-alternative': '/vs-runsonwhat/',
   '/support': '/contact/', '/security': '/privacy/', '/refund': '/refunds/', '/vendors': '/#signals',

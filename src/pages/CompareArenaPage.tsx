@@ -69,7 +69,7 @@ const HERO_BY_TAB: Record<CompareFocusTab, HeroCopy> = {
     defaultIncumbentId: 'builtwith-basic',
   },
   builtwith: {
-    path: '/builtwith-alternative/',
+    path: '/vs-builtwith/',
     tabLabel: 'vs BuiltWith',
     title: 'BuiltWith Alternative for Bulk DNS Enrichment — BulkTechStack',
     h1: 'The transparent BuiltWith alternative for RevOps.',
@@ -402,6 +402,13 @@ export function CompareArenaPage({
                 </a>
               );
             })}
+            <a
+              href="/mxtoolbox-alternative/"
+              onClick={(e) => go(e, '/mxtoolbox-alternative/')}
+              className="cmp-tab"
+            >
+              vs MXToolbox
+            </a>
           </nav>
 
           <div

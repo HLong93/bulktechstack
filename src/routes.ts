@@ -3,7 +3,7 @@ import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 // /methodology/ was the tenth alias. It now owns its URL and is not an SPA page.
 const aliases = new Map<string, CanonicalPath>([
   ['/csv-studio/', '/csv-tech-stack-checker/'], ['/alternatives/', '/compare/'],
-  ['/vs-builtwith/', '/builtwith-alternative/'], ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
+  ['/builtwith-alternative/', '/vs-builtwith/'], ['/vs-wappalyzer/', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative/', '/vs-runsonwhat/'], ['/support/', '/contact/'],
   ['/security/', '/privacy/'], ['/refund/', '/refunds/'], ['/vendors/', '/'],
 ]);

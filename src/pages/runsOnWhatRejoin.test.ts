@@ -120,7 +120,7 @@ describe('HLO-773 /vs-runsonwhat/ three-row, two-domain CSV rejoin walkthrough',
 
     const adjacentStaticPaths = [
       '/compare/',
-      '/builtwith-alternative/',
+      '/mxtoolbox-alternative/',
       '/wappalyzer-alternative/',
       '/vs-builtwith/',
       '/csv-tech-stack-checker/',

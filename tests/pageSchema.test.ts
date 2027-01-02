@@ -38,7 +38,7 @@ it('escapes script terminators in structured copy', () => {
 const site = 'https://bulktechstack.com';
 const context = 'https://schema.org';
 const tool = '/csv-tech-stack-checker/';
-const comparisons = ['/compare/', '/builtwith-alternative/', '/wappalyzer-alternative/', '/vs-runsonwhat/'] as const;
+const comparisons = ['/compare/', '/wappalyzer-alternative/', '/vs-runsonwhat/'] as const;
 const infoAndLegal = ['/pricing/', '/about/', '/contact/', '/privacy/', '/terms/', '/refunds/', '/cookies/'] as const;
 
 function checkOg(document: Document, path: string, expectedImage = `${site}/press/bulktechstack-home.png`) {
