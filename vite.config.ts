@@ -41,6 +41,7 @@ function stampVersion(html: string): string {
 // Preserve legacy entry points in Vite dev/preview (production redirects are owned by worker/index.ts).
 const aliases = new Map([
   ['/csv-studio', '/csv-tech-stack-checker/'], ['/alternatives', '/compare/'],
+  ['/builtwith-alternative', '/vs-builtwith/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative', '/vs-runsonwhat/'],
   ['/support', '/contact/'], ['/security', '/privacy/'], ['/refund', '/refunds/'], ['/vendors', '/#signals'],

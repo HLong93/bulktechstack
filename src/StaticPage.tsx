@@ -6,6 +6,7 @@ import { RunsOnWhatGuide } from './components/RunsOnWhatGuide';
 import { WappalyzerGuide } from './components/WappalyzerGuide';
 import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import BuiltWithPage from './pages/BuiltWithPage';
+import MxToolboxAlternativePage from './pages/MxToolboxAlternativePage';
 import { LegalPage } from './pages/LegalPages';
 
 // Build-only. The app replaces this first paint with the interactive tools via createRoot.
@@ -13,7 +14,7 @@ const policies = {
   '/privacy/': 'privacy', '/terms/': 'terms', '/refunds/': 'refunds', '/cookies/': 'cookies',
 } as const;
 
-type SummaryPath = Exclude<CanonicalPath, '/404' | '/vs-builtwith/' | keyof typeof policies>;
+type SummaryPath = Exclude<CanonicalPath, '/404' | '/vs-builtwith/' | '/mxtoolbox-alternative/' | keyof typeof policies>;
 export const summaries: Record<SummaryPath, [string, string]> = {
   '/': ['Catch the stack browser extensions miss.',
     'Check public DNS records for the domains you supply. Inspect mail routes, sender policies and verification signals in the browser. A match is a lead for review, not proof of a purchase.'],
@@ -24,6 +25,7 @@ export const summaries: Record<SummaryPath, [string, string]> = {
 
 function content(path: Exclude<CanonicalPath, '/404'>) {
   if (path === '/vs-builtwith/') return <BuiltWithPage />;
+  if (path === '/mxtoolbox-alternative/') return <MxToolboxAlternativePage />;
   if (path === '/csv-batch-capacity-planner/') return <CsvBatchPlannerPage />;
   if (path === '/privacy/' || path === '/terms/' || path === '/refunds/' || path === '/cookies/') {
     return <LegalPage kind={policies[path]} onNavigate={() => {}} />;

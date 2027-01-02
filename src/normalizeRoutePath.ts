@@ -2,10 +2,11 @@ import { bulkPages } from './bulkGuides/routes';
 import { paths as dnsPaths } from './dnsGuides/routes';
 import { PAGE_TITLES, type CanonicalPath } from './pageMeta';
 
-// /vs-builtwith/ and /methodology/ used to be aliases. Both now have canonical documents.
+// /builtwith-alternative/ consolidates via 308 redirect into the canonical /vs-builtwith/ guide.
 const aliases = new Map<string, CanonicalPath>([
   ['/csv-studio', '/csv-tech-stack-checker/'],
   ['/alternatives', '/compare/'],
+  ['/builtwith-alternative', '/vs-builtwith/'],
   ['/vs-wappalyzer', '/wappalyzer-alternative/'],
   ['/runsonwhat-alternative', '/vs-runsonwhat/'],
   ['/support', '/contact/'],

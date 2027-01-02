@@ -7,8 +7,6 @@ export const schemaSummaries = {
   '/csv-batch-capacity-planner/': [PLANNER_H1, PLANNER_LEAD],
   '/compare/': ['DNS truth vs browser scrapers.',
     'Compare BulkTechStack, BuiltWith, Wappalyzer, TechnologyChecker.io and RunsOnWhat. Consider whether you need to check a known list, inspect website technologies or discover new accounts.'],
-  '/builtwith-alternative/': ['The transparent BuiltWith alternative for RevOps.',
-    'Compare DNS evidence, CSV exports and costs for your existing CRM territory. Use the comparison calculator to explore a budget, then check coverage for the technology you need.'],
   '/wappalyzer-alternative/': ['See the enterprise stack Wappalyzer cannot scrape.',
     'Compare website technology detection with DNS signals for mail, identity and security. A public record may suggest a provider even when the website does not load its scripts.'],
   '/vs-runsonwhat/': ['Beyond single-domain lookups: bulk CSVs, SPF audits, and ICP scoring.',
