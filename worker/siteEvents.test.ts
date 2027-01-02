@@ -179,14 +179,15 @@ describe('event schema and Worker routing', () => {
     expect(miss.headers.get('X-Robots-Tag')).toContain('noindex');
   });
 
-  it('consolidates /builtwith-alternative/ into /vs-builtwith/ and records /mxtoolbox-alternative/ cleanly', async () => {
-    for (const path of ['/vs-builtwith/', '/builtwith-alternative/', '/mxtoolbox-alternative/']) {
+  it('consolidates /builtwith-alternative/ into /vs-builtwith/ and records /mxtoolbox-alternative/ and /dmarcian-alternative/ cleanly', async () => {
+    for (const path of ['/vs-builtwith/', '/builtwith-alternative/', '/mxtoolbox-alternative/', '/dmarcian-alternative/']) {
       expect((await post({ ...event, path: path + '?csv=private' })).status).toBe(204);
     }
     expect(rows().map((row: { path: string }) => row.path)).toEqual([
       '/vs-builtwith/',
       '/vs-builtwith/',
       '/mxtoolbox-alternative/',
+      '/dmarcian-alternative/',
     ]);
   });
 });

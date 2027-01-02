@@ -5,6 +5,7 @@ export function ToolDirectory({ path }: { path: string }) {
     <nav className="bts-container bts-section bts-footer-col" aria-label="Compare tools">
       <a href="/vs-builtwith/">BulkTechStack vs BuiltWith</a>
       <a href="/mxtoolbox-alternative/">MXToolbox alternative</a>
+      <a href="/dmarcian-alternative/">dmarcian alternative</a>
       <a href="/wappalyzer-alternative/">Wappalyzer alternative</a>
       <a href="/vs-runsonwhat/">BulkTechStack vs RunsOnWhat</a>
     </nav>

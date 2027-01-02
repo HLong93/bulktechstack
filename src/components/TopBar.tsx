@@ -68,6 +68,8 @@ const NAV_ITEMS: readonly NavItem[] = [
       '/vs-builtwith/',
       '/mxtoolbox-alternative',
       '/mxtoolbox-alternative/',
+      '/dmarcian-alternative',
+      '/dmarcian-alternative/',
       '/wappalyzer-alternative',
       '/wappalyzer-alternative/',
       '/vs-wappalyzer',

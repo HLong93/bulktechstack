@@ -1269,6 +1269,30 @@ aside.analytics-choice.is-prompt .analytics-choice-actions > button {
 @media (max-width: 860px) {
   .mx-pain-grid, .mx-decision-grid { grid-template-columns: minmax(0, 1fr); }
 }
+.dmarc-trust-strip { list-style: none; padding: 12px 0 0; margin: 18px 0 0; border-top: var(--bds); display: flex; flex-wrap: wrap; gap: 8px 18px; font: 500 0.78rem/1.45 var(--bts-font-mono); color: var(--bts-ink-muted); }
+.dmarc-trust-strip li { display: inline-flex; align-items: flex-start; gap: 7px; min-width: 0; }
+.dmarc-trust-strip li::before { content: ''; width: 5px; height: 5px; margin-top: 0.48em; border-radius: 50%; background: var(--bts-signal); flex-shrink: 0; }
+.dmarc-section-lead { margin: 0 0 18px; }
+.dmarc-table th, .dmarc-table td { overflow-wrap: anywhere; }
+@media (min-width: 861px) {
+  .dmarc-table th:first-child { width: 17%; }
+}
+.dmarc-steps { margin: 0; padding-left: 20px; display: grid; gap: 12px; font-size: 0.9rem; line-height: 1.6; color: var(--bts-ink-secondary); }
+.dmarc-steps strong { color: var(--bts-ink-primary); }
+.dmarc-buckets { margin: 8px 0 0; padding-left: 18px; display: grid; gap: 6px; font-size: 0.85rem; line-height: 1.55; color: var(--bts-ink-secondary); }
+.dmarc-inline-links { font-size: 0.84rem; color: var(--bts-ink-muted); }
+.dmarc-cta-band { position: relative; border: 1px solid var(--bts-signal-border); background: var(--bts-bg-elevated); padding: clamp(20px, 3vw, 28px); display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 18px 28px; }
+.dmarc-cta-band::before { content: ''; position: absolute; top: 0; left: 0; right: 0; height: 2px; background: var(--bts-signal); }
+.dmarc-cta-copy { display: grid; gap: 8px; max-width: 62ch; min-width: 0; }
+.dmarc-cta-copy p { margin: 0; }
+.dmarc-cta-micro { font-size: 0.74rem; color: var(--bts-ink-muted); }
+.dmarc-cta-actions { margin-top: 0; flex-shrink: 0; }
+@media (max-width: 640px) {
+  .dmarc-cta-actions { width: 100%; }
+}
+@media (max-width: 480px) {
+  .cmp-root .bts-badge { white-space: normal; max-width: 100%; }
+}
 .cmp-tabs { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; padding: 12px 0; border-bottom: var(--bd); }
 .cmp-tab { display: inline-flex; align-items: center; gap: 6px; height: 32px; max-width: 100%; padding: 0 12px; border-radius: 2px; border: var(--bds); background: var(--bts-bg-base); color: var(--bts-ink-muted); font-size: 0.8125rem; font-weight: 500; white-space: nowrap; transition: background-color var(--bts-t), border-color var(--bts-t), color var(--bts-t); }
 .cmp-tab:hover { border-color: var(--bts-border-default); background: var(--bts-bg-hover); color: var(--bts-ink-primary); }

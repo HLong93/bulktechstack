@@ -27,6 +27,7 @@ const FOOTER_COLUMNS: ReadonlyArray<{
       { label: 'Compare Overview', path: '/compare/' },
       { label: 'vs BuiltWith', path: '/vs-builtwith/' },
       { label: 'MXToolbox Alternative', path: '/mxtoolbox-alternative/' },
+      { label: 'dmarcian Alternative', path: '/dmarcian-alternative/' },
       { label: 'Wappalyzer Alternative', path: '/wappalyzer-alternative/' },
       { label: 'vs RunsOnWhat', path: '/vs-runsonwhat/' },
     ],

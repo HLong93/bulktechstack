@@ -5,7 +5,7 @@
   const key = 'analytics-choice-v3';
   const publicPages = new Set(['/', '/es/', '/de/', '/fr/', '/ja/', '/pt/', '/dns-stack-decoder/',
     '/csv-tech-stack-checker/', '/compare/', '/vs-builtwith/', '/mxtoolbox-alternative/',
-    '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/',
+    '/dmarcian-alternative/', '/wappalyzer-alternative/', '/vs-runsonwhat/', '/pricing/', '/about/', '/methodology/',
     '/contact/', '/help/', '/for-outbound-sdrs/', '/privacy/', '/terms/', '/refunds/', '/cookies/']);
   const blocked = () => location.origin !== 'https://bulktechstack.com' || location.hostname !== 'bulktechstack.com' ||
     location.search || location.hash || !publicPages.has(location.pathname) ||

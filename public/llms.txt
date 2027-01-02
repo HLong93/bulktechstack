@@ -34,6 +34,7 @@
 - [Installation guides](https://bulktechstack.com/): Chrome DNS Inspector sends the active tab's hostname to Google Public DNS only after you select Check DNS. The Node.js 22+ CLI queries Google Public DNS for up to 250 unique names per run and writes CSV or JSON.
 - [BulkTechStack vs BuiltWith](https://bulktechstack.com/vs-builtwith/): Compare DNS enrichment of a known list with website technology discovery.
 - [MXToolbox Alternative](https://bulktechstack.com/mxtoolbox-alternative/): Compare browser-local bulk CSV SPF/DMARC/MX snapshots (10 domains free, $29 once for 5 × 250) with MXToolbox single-domain diagnostics and continuous monitoring.
+- [dmarcian Alternative](https://bulktechstack.com/dmarcian-alternative/): Compare browser-local bulk CSV SPF/DMARC/MX triage (10 domains free, $29 once for 5 × 250, Account IDs preserved) with dmarcian and MXToolbox continuous DMARC XML monitoring.
 - [Wappalyzer Alternative](https://bulktechstack.com/wappalyzer-alternative/): Compare browser-local CSV DNS enrichment ($29 once for 5 × 250) with Wappalyzer's $2,400/yr annual Pro CRM workflow.
 - [For outbound SDRs](https://bulktechstack.com/for-outbound-sdrs/): Segment prospect domains using DNS evidence.
 - [Support](https://bulktechstack.com/contact/): Ask about a signal without sharing private rows or exports.

@@ -115,6 +115,7 @@ export default function MxToolboxAlternativePage({ onNavigate }: { onNavigate?: 
             <a className="cmp-tab" href="/vs-builtwith/" onClick={follow}>vs BuiltWith</a>
             <a className="cmp-tab" href="/wappalyzer-alternative/" onClick={follow}>vs Wappalyzer</a>
             <span className="cmp-tab is-active" aria-current="page">MXToolbox Alternative</span>
+            <a className="cmp-tab" href="/dmarcian-alternative/" onClick={follow}>vs dmarcian</a>
           </div>
 
           <div className="bw-split">

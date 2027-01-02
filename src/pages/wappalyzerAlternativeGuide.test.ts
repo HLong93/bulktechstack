@@ -256,6 +256,7 @@ describe('HLO-1138 /wappalyzer-alternative/ long-form B2B comparison guide', () 
     const adjacentStaticPaths = [
       '/compare/',
       '/mxtoolbox-alternative/',
+      '/dmarcian-alternative/',
       '/vs-runsonwhat/',
       '/vs-builtwith/',
       '/csv-tech-stack-checker/',
