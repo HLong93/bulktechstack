@@ -95,6 +95,7 @@ describe('HLO-1138 /wappalyzer-alternative/ long-form B2B comparison guide', () 
     expect(hrefs).toContain('/csv-tech-stack-checker/#ai-executive-brief');
     expect(hrefs).toContain('/pricing/#csv-pack');
     expect(hrefs).toContain('/dns-stack-decoder/');
+    expect(hrefs).toContain('/builtwith-vs-wappalyzer/');
     expect(hrefs).toContain('/vs-builtwith/');
     expect(hrefs).toContain('/vs-runsonwhat/');
     expect(hrefs).toContain('/bulk-mx-lookup/');
@@ -255,6 +256,7 @@ describe('HLO-1138 /wappalyzer-alternative/ long-form B2B comparison guide', () 
 
     const adjacentStaticPaths = [
       '/compare/',
+      '/builtwith-vs-wappalyzer/',
       '/mxtoolbox-alternative/',
       '/vs-runsonwhat/',
       '/vs-builtwith/',

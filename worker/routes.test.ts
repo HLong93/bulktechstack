@@ -42,9 +42,9 @@ function expectPrivate(response: Response) {
 
 describe('public route contract', () => {
   it('keeps the sitemap, build and page normalizer aligned', async () => {
-    expect(pages).toHaveLength(40);
+    expect(pages).toHaveLength(41);
     const lastmods = Array.from(sitemap.matchAll(/<lastmod>([^<]+)<\/lastmod>/g), m => m[1]);
-    expect(lastmods).toHaveLength(40);
+    expect(lastmods).toHaveLength(41);
     const today = new Date().toISOString().slice(0, 10);
     for (const value of lastmods) {
       expect(value).toMatch(/^\d{4}-\d{2}-\d{2}$/);

@@ -35,8 +35,8 @@ describe('product home language cluster', () => {
 
   it('preserves all canonical app pages and does not claim translations of English-only pages', () => {
     const paths = (Object.keys(PAGE_TITLES) as CanonicalPath[]).filter(path => path !== '/404');
-    expect(paths).toHaveLength(16);
-    expect(urls).toHaveLength(40);
+    expect(paths).toHaveLength(17);
+    expect(urls).toHaveLength(41);
     for (const path of paths) {
       const entry = urls.find(url => url.includes(`<loc>${site + path}</loc>`));
       expect(entry).toBeDefined();

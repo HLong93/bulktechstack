@@ -423,6 +423,13 @@ export function CompareArenaPage({
               );
             })}
             <a
+              href="/builtwith-vs-wappalyzer/"
+              onClick={(e) => go(e, '/builtwith-vs-wappalyzer/')}
+              className="cmp-tab"
+            >
+              BuiltWith vs Wappalyzer
+            </a>
+            <a
               href="/mxtoolbox-alternative/"
               onClick={(e) => go(e, '/mxtoolbox-alternative/')}
               className="cmp-tab"

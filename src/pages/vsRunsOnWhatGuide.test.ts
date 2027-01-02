@@ -218,6 +218,7 @@ describe('HLO-1065 /vs-runsonwhat/ long-form B2B comparison guide', () => {
 
     const adjacentStaticPaths = [
       '/compare/',
+      '/builtwith-vs-wappalyzer/',
       '/mxtoolbox-alternative/',
       '/wappalyzer-alternative/',
       '/vs-builtwith/',

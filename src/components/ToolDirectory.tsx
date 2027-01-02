@@ -3,6 +3,7 @@ import { installGuides, providers } from '../dnsGuides/routes';
 export function ToolDirectory({ path }: { path: string }) {
   if (path === '/compare/') return (
     <nav className="bts-container bts-section bts-footer-col" aria-label="Compare tools">
+      <a href="/builtwith-vs-wappalyzer/">BuiltWith vs Wappalyzer</a>
       <a href="/vs-builtwith/">BulkTechStack vs BuiltWith</a>
       <a href="/mxtoolbox-alternative/">MXToolbox alternative</a>
       <a href="/wappalyzer-alternative/">Wappalyzer alternative</a>

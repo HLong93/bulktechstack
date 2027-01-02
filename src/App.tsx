@@ -120,6 +120,7 @@ const CsvBatchPlannerPage = lazy(() =>
   import('./components/CsvBatchPlannerPage').then((m) => ({ default: m.CsvBatchPlannerPage }))
 );
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
+const BuiltWithVsWappalyzerPage = lazy(() => import('./pages/BuiltWithVsWappalyzerPage'));
 const MxToolboxAlternativePage = lazy(() => import('./pages/MxToolboxAlternativePage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
@@ -2274,6 +2275,12 @@ export default function App() {
         {route.path === '/vs-builtwith/' && (
           <Suspense fallback={<RouteFallback />}>
             <BuiltWithPage onNavigate={navigate} />
+          </Suspense>
+        )}
+
+        {route.path === '/builtwith-vs-wappalyzer/' && (
+          <Suspense fallback={<RouteFallback />}>
+            <BuiltWithVsWappalyzerPage onNavigate={navigate} />
           </Suspense>
         )}
 

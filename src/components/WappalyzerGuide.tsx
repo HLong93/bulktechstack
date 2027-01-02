@@ -978,6 +978,9 @@ export function WappalyzerGuide({ onNavigate }: WappalyzerGuideProps) {
                 >
                   <span>View $29 CSV Pack (5 × 250)</span>
                 </a>
+                <a href="/builtwith-vs-wappalyzer/" onClick={follow} className="bts-btn bts-btn-ghost">
+                  <span>BuiltWith vs Wappalyzer</span>
+                </a>
                 <a href="/vs-builtwith/" onClick={follow} className="bts-btn bts-btn-ghost">
                   <span>Compare vs BuiltWith</span>
                 </a>
