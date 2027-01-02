@@ -91,7 +91,10 @@ async function mountAppAt(path: string): Promise<MountedHarness> {
   await act(async () => {
     root.render(createElement(App));
   });
-  await flushUi(40);
+  const deadline = Date.now() + 3000;
+  do {
+    await flushUi(40);
+  } while (container.querySelector('[aria-busy="true"]') && Date.now() < deadline);
   return {
     container,
     root,

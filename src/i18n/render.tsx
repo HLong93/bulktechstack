@@ -57,6 +57,7 @@ export function renderPage(shell: string, requestPath: string): string {
           /\s*<link\b[^>]*href="https:\/\/fonts\.(?:googleapis|gstatic)\.com[^"]*"[^>]*\/?>/gi,
           ''
         );
+        html = html.replace(/\s*<noscript>\s*<\/noscript>/gi, '');
       }
       head.push(schema(lang));
     }

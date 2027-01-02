@@ -180,13 +180,49 @@ function routeMetadata(): Plugin {
         if (!shell.includes(root)) throw new Error('Missing React mount point');
         const escape = (value: string) => value.replaceAll('&', '&amp;').replaceAll('"', '&quot;')
           .replaceAll('<', '&lt;').replaceAll('>', '&gt;');
+        const findChunk = (suffix: string) =>
+          Object.values(bundle).find(
+            (item) =>
+              item.type === 'chunk' &&
+              (item.facadeModuleId?.replaceAll('\\', '/').endsWith(suffix) ||
+                item.moduleIds?.some((id) => id.replaceAll('\\', '/').endsWith(suffix)))
+          );
+        const buildPreloads = (chunks: Array<ReturnType<typeof findChunk>>) => {
+          const seen = new Set<string>();
+          const tags: string[] = [];
+          for (const chunk of chunks) {
+            if (!chunk || chunk.type !== 'chunk') continue;
+            for (const file of [chunk.fileName, ...(chunk.imports ?? [])]) {
+              if (seen.has(file)) continue;
+              seen.add(file);
+              const href = `/${file}`;
+              if (!shell.includes(`href="${href}"`)) {
+                tags.push(`<link rel="modulepreload" crossorigin href="${href}">`);
+              }
+            }
+          }
+          return tags;
+        };
+        const appChunk = findChunk('/src/App.tsx');
+        const routeChunkMap: Partial<Record<CanonicalPath, string>> = {
+          '/csv-tech-stack-checker/': '/src/pages/CsvStudioPage.tsx',
+          '/pricing/': '/src/pages/PricingPage.tsx',
+          '/csv-batch-capacity-planner/': '/src/components/CsvBatchPlannerPage.tsx',
+        };
+        const injectPreloads = (html: string, routePath: CanonicalPath) => {
+          const extra = routeChunkMap[routePath] ? findChunk(routeChunkMap[routePath]!) : undefined;
+          const tags = buildPreloads(extra ? [appChunk, extra] : [appChunk]);
+          return tags.length > 0
+            ? html.replace('</head>', () => `    ${tags.join('\n    ')}\n  </head>`)
+            : html;
+        };
         for (const path of Object.keys(PAGE_TITLES) as CanonicalPath[]) {
           if (path === '/404') continue;
           if (path === '/') {
-            index.source = stampVersion(renderPage(shell, '/'));
+            index.source = stampVersion(injectPreloads(renderPage(shell, '/'), '/'));
             continue;
           }
-          let html = renderPage(shell, path);
+          let html = injectPreloads(renderPage(shell, path), path);
           if (path === '/dns-stack-decoder/') {
             // createRoot replaces this entire fallback, including structured data, on SPA mount.
             html = html.replace(root, () => `<div id="root"><main class="decoder">

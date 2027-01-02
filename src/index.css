@@ -3,14 +3,43 @@
    Precision RF/DNS Instrumentation & Swiss Telecom Cartography Design System
    ============================================================================ */
 
+/* Metric-adjusted local font fallbacks to eliminate CLS during webfont swap */
+
+@font-face {
+  font-family: 'IBM Plex Sans Condensed Fallback';
+  src: local('Arial Narrow'), local('Roboto Condensed'), local('Arial');
+  size-adjust: 86%;
+  ascent-override: 112%;
+  descent-override: 30%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Sans Fallback';
+  src: local('Arial'), local('Roboto'), local('Helvetica Neue');
+  size-adjust: 100%;
+  ascent-override: 102%;
+  descent-override: 27%;
+  line-gap-override: 0%;
+}
+
+@font-face {
+  font-family: 'IBM Plex Mono Fallback';
+  src: local('Consolas'), local('DejaVu Sans Mono'), local('Roboto Mono'), local('Courier New');
+  size-adjust: 106%;
+  ascent-override: 96%;
+  descent-override: 26%;
+  line-gap-override: 0%;
+}
+
 /* 1. Theme Tokens — Carbon Observatory (obsidian) & Archival Drafting Lab (daylight) */
 
 :root,
 [data-theme='obsidian'] {
   color-scheme: dark;
-  --bts-font-display: 'IBM Plex Sans Condensed', 'IBM Plex Sans', system-ui, sans-serif;
-  --bts-font-sans: 'IBM Plex Sans', system-ui, -apple-system, sans-serif;
-  --bts-font-mono: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --bts-font-display: 'IBM Plex Sans Condensed', 'IBM Plex Sans Condensed Fallback', 'IBM Plex Sans', system-ui, sans-serif;
+  --bts-font-sans: 'IBM Plex Sans', 'IBM Plex Sans Fallback', system-ui, -apple-system, sans-serif;
+  --bts-font-mono: 'IBM Plex Mono', 'IBM Plex Mono Fallback', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   --bts-bg-void: #090a0c;
   --bts-bg-base: #0f1115;
@@ -248,6 +277,56 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true']), dialog[open]) > aside.analytics-choice {
   visibility: hidden;
 }
+aside.analytics-choice.is-prompt {
+  position: fixed;
+  left: 12px;
+  right: 12px;
+  bottom: 12px;
+  z-index: 60;
+  width: min(440px, calc(100vw - 24px));
+  margin: 0 auto;
+  padding: 10px 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  background: var(--bts-bg-elevated, #161920);
+  color: var(--bts-ink-primary, #f3f2ee);
+  border: 1px solid var(--bts-border-strong, rgba(243, 242, 238, 0.30));
+  border-radius: 6px;
+  box-shadow: var(--bts-shadow-hud, 0 8px 24px rgba(0, 0, 0, 0.48));
+}
+aside.analytics-choice.is-prompt p {
+  margin: 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  color: var(--bts-ink-primary, #f3f2ee);
+}
+aside.analytics-choice.is-prompt details {
+  font-size: 0.74rem;
+  color: var(--bts-ink-secondary, #c9c8c2);
+}
+aside.analytics-choice.is-prompt summary {
+  cursor: pointer;
+  color: var(--bts-signal-bright, #67dceb);
+  text-decoration: underline;
+  text-underline-offset: 2px;
+  width: fit-content;
+}
+aside.analytics-choice.is-prompt details p {
+  margin-top: 6px;
+  font-size: 0.74rem;
+  line-height: 1.45;
+  color: var(--bts-ink-secondary, #c9c8c2);
+}
+aside.analytics-choice.is-prompt .analytics-choice-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  align-items: center;
+}
+aside.analytics-choice.is-prompt .analytics-choice-actions > button {
+  min-height: 44px;
+}
 @media print {
   body > aside[data-analytics-choice], body > aside.analytics-choice { display: none; }
 }
@@ -425,7 +504,7 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 .obs-demo-panel::before { content: ''; position: absolute; left: 0; right: 0; top: 0; height: 2px; background: var(--bts-signal); z-index: 1; }
 .obs-demo-head { display: flex; align-items: center; justify-content: space-between; gap: 6px; padding: 7px 9px 5px; border-bottom: var(--bds); background: var(--bts-bg-elevated); }
 .obs-demo-title { font-size: 0.75rem; font-weight: 600; color: var(--bts-ink-primary); }
-.obs-demo-meta { font-size: 0.68rem; color: var(--bts-signal-bright); }
+.obs-demo-meta { font-size: 0.68rem; color: var(--bts-signal-bright); white-space: nowrap; flex-shrink: 0; }
 .obs-demo-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
 .obs-demo-btn { position: relative; display: flex; flex-direction: column; align-items: flex-start; gap: 2px; padding: 7px 8px; border: 0; border-right: var(--bds); background: transparent; color: var(--bts-ink-secondary); text-align: left; cursor: pointer; min-width: 0; transition: background-color var(--bts-t), color var(--bts-t); }
 .obs-demo-btn:last-child { border-right: 0; }
@@ -498,8 +577,8 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 /* 5b. v3 Hero X-Ray, Blind-Spot Split Meter, Canvas Lens & Hover Telemetry */
 .obs-xray-bar { display: flex; flex-direction: column; gap: 4px; padding-top: 6px; border-top: var(--bds); }
 .obs-xray-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; font: 600 0.69rem var(--bts-font-mono); letter-spacing: 0.04em; color: var(--bts-ink-muted); }
-.obs-xray-pills { display: flex; flex-wrap: wrap; align-items: center; gap: 4px; }
-.obs-xray-pill { display: inline-flex; align-items: center; gap: 4px; min-height: 22px; max-width: 100%; padding: 3px 6px; border-radius: 2px; border: var(--bds); background: var(--bts-bg-void); color: var(--bts-ink-secondary); font: 500 11px/1.15 var(--bts-font-mono); white-space: nowrap; transition: border-color var(--bts-t), background-color var(--bts-t), color var(--bts-t); }
+.obs-xray-pills { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: stretch; gap: 4px; }
+.obs-xray-pill { display: inline-flex; align-items: center; justify-content: center; width: 100%; min-width: 0; gap: 4px; min-height: 22px; max-width: 100%; padding: 3px 6px; border-radius: 2px; border: var(--bds); background: var(--bts-bg-void); color: var(--bts-ink-secondary); font: 500 11px/1.15 var(--bts-font-mono); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; transition: border-color var(--bts-t), background-color var(--bts-t), color var(--bts-t); }
 .obs-xray-pill:hover { border-color: var(--bts-border-strong); background: var(--bts-bg-hover); color: var(--bts-ink-primary); }
 .obs-xray-pill.is-active { border-color: var(--bts-signal-border); background: var(--bts-signal-dim); color: var(--bts-signal-bright); }
 .obs-xray-deep-toggle, .obs-deep-toggle { display: flex; align-items: center; justify-content: space-between; gap: 8px; min-height: 30px; padding: 6px 9px; border-radius: 3px; border: var(--bds); background: var(--bts-bg-void); color: var(--bts-ink-secondary); font-size: 0.75rem; cursor: pointer; transition: border-color var(--bts-t), background-color var(--bts-t); }
@@ -1410,6 +1489,7 @@ body:has([role='dialog'][aria-modal='true']:not([hidden]):not([aria-hidden='true
 }
 @media (max-width: 349px) {
   .bts-brand-mark { display: none; }
+  .obs-xray-pills { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }
 
 @media (pointer: coarse) {

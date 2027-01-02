@@ -202,6 +202,51 @@ function parseCsvMatrixLean(text: string): { rows: string[][]; error: boolean } 
   return { rows, error: false };
 }
 
+export interface DuplicateHeaderConflict {
+  name: string;
+  columns: number[];
+}
+
+export function findDuplicateCsvHeaders(headers: readonly string[]): DuplicateHeaderConflict[] {
+  const byName = new Map<string, number[]>();
+  headers.forEach((raw, idx) => {
+    const trimmed = (raw ?? '').trim();
+    if (!trimmed) return;
+    const cols = byName.get(trimmed);
+    if (cols) {
+      cols.push(idx + 1);
+    } else {
+      byName.set(trimmed, [idx + 1]);
+    }
+  });
+  const conflicts: DuplicateHeaderConflict[] = [];
+  for (const [name, columns] of byName.entries()) {
+    if (columns.length >= 2) {
+      conflicts.push({ name, columns });
+    }
+  }
+  return conflicts;
+}
+
+function formatColumnNumbers(columns: readonly number[]): string {
+  if (columns.length === 2) {
+    return `columns ${columns[0]} and ${columns[1]}`;
+  }
+  const head = columns.slice(0, -1).join(', ');
+  return `columns ${head}, and ${columns[columns.length - 1]}`;
+}
+
+export function formatDuplicateHeaderError(conflicts: readonly DuplicateHeaderConflict[]): string {
+  if (conflicts.length === 1) {
+    const [conflict] = conflicts;
+    return `Duplicate CSV column header "${conflict.name}" in ${formatColumnNumbers(conflict.columns)}. Rename the duplicate column in your CSV (for example, to a unique name like "Parent ID") and re-select the file so no Account IDs or values are overwritten.`;
+  }
+  const summary = conflicts
+    .map((conflict) => `"${conflict.name}" (${formatColumnNumbers(conflict.columns)})`)
+    .join(', ');
+  return `Duplicate CSV column headers found: ${summary}. Rename each duplicate column in your CSV to a unique header name and re-select the file so no Account IDs or values are overwritten.`;
+}
+
 function finalizeParsedMatrix(
   rawMatrix: string[][],
   sourceName: string,
@@ -221,6 +266,11 @@ function finalizeParsedMatrix(
   }
   if (rawHeaders.length === 0 || rawHeaders.every((h) => !h)) {
     return emptyErrorSheet(sourceName, UNSUPPORTED_FILE_ERROR);
+  }
+
+  const duplicateHeaders = findDuplicateCsvHeaders(rawHeaders);
+  if (duplicateHeaders.length > 0) {
+    return emptyErrorSheet(sourceName, formatDuplicateHeaderError(duplicateHeaders));
   }
 
   const expectedCols = rawHeaders.length;

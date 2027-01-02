@@ -45,41 +45,49 @@
   }
   const copy = {
     es: {
-      label: 'Análisis opcional', settings: 'Configurar el análisis', allow: 'Permitir', decline: 'Rechazar',
+      label: 'Análisis opcional', settings: 'Configurar el análisis', allow: 'Permitir', decline: 'Rechazar', details: 'Detalles',
+      short: 'Cookies opcionales de análisis (GA4 y Clarity).',
       prompt: '¿Permites que Google Analytics cuente las visitas y el uso de las herramientas y que Microsoft Clarity registre las interacciones con los datos enmascarados para crear mapas de calor y reproducir sesiones? Ambos usan cookies de análisis. Puedes cambiar tu elección aquí en cualquier momento.',
     },
     de: {
-      label: 'Optionale Analyse', settings: 'Analyseeinstellungen', allow: 'Erlauben', decline: 'Ablehnen',
+      label: 'Optionale Analyse', settings: 'Analyseeinstellungen', allow: 'Erlauben', decline: 'Ablehnen', details: 'Details',
+      short: 'Optionale Analyse-Cookies (GA4 & Clarity).',
       prompt: 'Darf Google Analytics Besuche und die Nutzung der Tools zählen? Darf Microsoft Clarity Interaktionen mit maskierten Daten für Heatmaps und Sitzungswiedergaben aufzeichnen? Beide Dienste verwenden Analyse-Cookies. Sie können Ihre Auswahl hier jederzeit ändern.',
     },
     fr: {
-      label: 'Analyse facultative', settings: 'Paramètres d’analyse', allow: 'Accepter', decline: 'Refuser',
+      label: 'Analyse facultative', settings: 'Paramètres d’analyse', allow: 'Accepter', decline: 'Refuser', details: 'Détails',
+      short: 'Cookies d’analyse facultatifs (GA4 et Clarity).',
       prompt: 'Autorisez-vous Google Analytics à compter les visites et les utilisations de l’outil, et Microsoft Clarity à enregistrer les interactions masquées pour les cartes de chaleur et la relecture des sessions ? Ces deux services utilisent des cookies d’analyse. Vous pouvez modifier votre choix ici à tout moment.',
     },
     ja: {
-      label: '任意のアクセス解析', settings: 'アクセス解析の設定', allow: '許可する', decline: '拒否する',
+      label: '任意のアクセス解析', settings: 'アクセス解析の設定', allow: '許可する', decline: '拒否する', details: '詳細',
+      short: '任意の解析 Cookie（GA4・Clarity）。',
       prompt: 'Google Analyticsによる訪問数・ツール利用回数の集計と、Microsoft Clarityによるヒートマップ作成・セッション再生用の操作記録（入力内容はマスク）を許可しますか？ どちらも解析用Cookieを使用します。設定はここでいつでも変更できます。',
     },
     pt: {
-      label: 'Análise opcional', settings: 'Configurações de análise', allow: 'Aceitar', decline: 'Recusar',
+      label: 'Análise opcional', settings: 'Configurações de análise', allow: 'Aceitar', decline: 'Recusar', details: 'Detalhes',
+      short: 'Cookies opcionais de análise (GA4 e Clarity).',
       prompt: 'Permite que o Google Analytics conte as visitas e o uso da ferramenta e que o Microsoft Clarity registre as interações com dados mascarados para mapas de calor e reprodução de sessões? Os dois usam cookies de análise. Você pode mudar sua escolha aqui a qualquer momento.',
     },
   }[document.documentElement.lang] ?? {
-    label: 'Optional analytics', settings: 'Analytics settings', allow: 'Allow', decline: 'Decline',
+    label: 'Optional analytics', settings: 'Analytics settings', allow: 'Allow', decline: 'Decline', details: 'Details',
+    short: 'Optional analytics: daily usage & checkout counts, Plausible, GA4 & Clarity cookies.',
     prompt: 'Allow daily counts of sample use, pricing and checkout steps, Plausible for traffic, Google Analytics for visits and tool use, and Microsoft Clarity for masked heatmaps and replay? Google and Microsoft use analytics cookies. You can change this here anytime.',
   };
   const panel = document.createElement('aside');
   panel.className = 'analytics-choice';
   panel.setAttribute('data-analytics-choice', '');
   panel.setAttribute('aria-label', copy.label);
-  panel.style.cssText = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.5 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
-  function button(label, action) {
+  const baseStyle = 'width:fit-content;margin:10px auto;max-width:min(640px,calc(100vw - 24px));box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.5 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
+  const promptStyle = 'position:fixed;left:12px;right:12px;bottom:12px;z-index:60;width:min(440px,calc(100vw - 24px));margin:0 auto;padding:10px 12px;box-sizing:border-box;background:var(--bts-bg-elevated,#161920);color:var(--bts-ink-primary,#f3f2ee);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:6px;font:13px/1.45 system-ui;box-shadow:var(--bts-shadow-hud,0 8px 24px rgba(0,0,0,0.48))';
+  panel.style.cssText = baseStyle;
+  function button(label, action, container = panel) {
     const el = document.createElement('button');
     el.type = 'button';
     el.style.cssText = 'font:inherit;font-weight:600;color:var(--bts-ink-primary,#f3f2ee);background:var(--bts-bg-base,#0f1115);border:1px solid var(--bts-border-strong,rgba(243,242,238,0.30));border-radius:3px;min-height:44px;padding:6px 12px;cursor:pointer';
     el.textContent = label;
     el.onclick = action;
-    panel.append(el);
+    container.append(el);
   }
   function clearAnalyticsCookies() {
     try {
@@ -100,6 +108,8 @@
     window.__btsAnalyticsChoice = allow;
     window.dispatchEvent?.(new CustomEvent('bts:analytics-choice', { detail: allow }));
     panel.replaceChildren();
+    panel.className = 'analytics-choice';
+    panel.style.cssText = baseStyle;
     panel.style.padding = '0';
     document.body.append(panel);
     if (!allow) clearAnalyticsCookies();
@@ -140,22 +150,34 @@
     });
   }
   function promptChoice() {
+    panel.className = 'analytics-choice is-prompt';
+    panel.style.cssText = promptStyle;
     const p = document.createElement('p');
-    panel.style.padding = '12px';
-    p.style.cssText = 'margin:0 0 10px;color:inherit;font:inherit';
-    p.textContent = copy.prompt;
-    panel.replaceChildren(p);
-    button(copy.allow, () => choose(true));
-    button(copy.decline, () => choose(false));
-    panel.lastElementChild.style.marginLeft = '8px';
+    p.style.cssText = 'margin:0 0 4px;color:inherit;font-size:12px;line-height:1.35';
+    p.textContent = copy.short;
+    const details = document.createElement('details');
+    details.style.cssText = 'margin:0 0 6px;font-size:12px;color:var(--bts-ink-secondary,#c9c8c2)';
+    const summary = document.createElement('summary');
+    summary.style.cssText = 'cursor:pointer;color:var(--bts-signal-bright,#67dceb);text-decoration:underline;width:fit-content';
+    summary.textContent = copy.details;
+    const full = document.createElement('p');
+    full.style.cssText = 'margin:6px 0 0;color:inherit;font:inherit';
+    full.textContent = copy.prompt;
+    details.append(summary, full);
+    const actions = document.createElement('div');
+    actions.className = 'analytics-choice-actions';
+    actions.style.cssText = 'display:flex;flex-wrap:wrap;gap:8px;align-items:center';
+    button(copy.allow, () => choose(true), actions);
+    button(copy.decline, () => choose(false), actions);
+    panel.replaceChildren(p, details, actions);
   }
   let saved;
   try { saved = localStorage.getItem(key); } catch {}
   if (saved === 'yes' || saved === 'no') choose(saved === 'yes');
   else if (localStorageSafeDecline()) choose(false);
   else {
-    // Keep the first choice in the page flow and the settings link below the app.
-    document.body.prepend(panel);
+    // Keep the first-visit prompt out of document flow (0 CLS) and the settings link below the app.
+    document.body.append(panel);
     promptChoice();
   }
   function localStorageSafeDecline() {

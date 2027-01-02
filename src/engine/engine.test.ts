@@ -36,6 +36,8 @@ import {
   buildClayExportCsv,
   buildExportCsv,
   detectDomainColumn,
+  findDuplicateCsvHeaders,
+  formatDuplicateHeaderError,
   hasBinaryOrPdfSignature,
   parseCsvFile,
   parseCsvText,
@@ -2120,5 +2122,112 @@ describe('v3 CSV Clay Export & Topology Blind-Spot Metadata', () => {
     expect(texts.every((t) => !t.includes('\u2192'))).toBe(true);
 
     vi.unstubAllGlobals();
+  });
+});
+
+describe('HLO-787 duplicate CSV header protection', () => {
+  it('rejects duplicate Account ID header identically in parseCsvText and parseUploadedFile', async () => {
+    const csv = 'Account ID,Domain,Account ID\nA01,example.com,P99\n';
+    const textSheet = parseCsvText(csv, 'dup.csv');
+    const file = new File([csv], 'dup.csv', { type: 'text/csv' });
+    const fileSheet = await parseUploadedFile(file);
+
+    expect(textSheet.error).toBeTruthy();
+    expect(fileSheet.error).toBe(textSheet.error);
+    expect(textSheet.error).toContain('"Account ID"');
+    expect(textSheet.error).toContain('columns 1 and 3');
+    expect(textSheet.error?.toLowerCase()).toContain('rename');
+    expect(textSheet.error?.toLowerCase()).toContain('re-select');
+
+    for (const s of [textSheet, fileSheet]) {
+      expect(s.headers).toEqual([]);
+      expect(s.rows).toEqual([]);
+      expect(s.uniqueHosts).toEqual([]);
+      expect(s.totalRows).toBe(0);
+    }
+  });
+
+  it('rejects whitespace-padded duplicate headers identically across text and file parsing', async () => {
+    const csv = 'Account ID,Domain, Account ID \nA01,example.com,P99\n';
+    const textSheet = parseCsvText(csv, 'dup-space.csv');
+    const fileSheet = await parseUploadedFile(new File([csv], 'dup-space.csv', { type: 'text/csv' }));
+
+    expect(textSheet.error).toBeTruthy();
+    expect(fileSheet.error).toBe(textSheet.error);
+    expect(textSheet.error).toContain('"Account ID"');
+    expect(textSheet.error).toContain('columns 1 and 3');
+  });
+
+  it('rejects UTF-8 BOM-prefixed duplicate headers identically across text and file parsing', async () => {
+    const csv = '\uFEFFAccount ID,Domain,Account ID\nA01,example.com,P99\n';
+    const textSheet = parseCsvText(csv, 'dup-bom.csv');
+    const fileSheet = await parseUploadedFile(new File([csv], 'dup-bom.csv', { type: 'text/csv' }));
+
+    expect(textSheet.error).toBeTruthy();
+    expect(fileSheet.error).toBe(textSheet.error);
+    expect(textSheet.error).toContain('"Account ID"');
+    expect(textSheet.error).toContain('columns 1 and 3');
+  });
+
+  it('rejects duplicate Domain headers and multiple conflicting header groups', async () => {
+    const dupDomain = 'Account ID,Domain,Domain\nA01,example.com,other.com\n';
+    const dupDomainSheet = parseCsvText(dupDomain, 'dup-domain.csv');
+    const dupDomainFile = await parseUploadedFile(new File([dupDomain], 'dup-domain.csv', { type: 'text/csv' }));
+    expect(dupDomainSheet.error).toBeTruthy();
+    expect(dupDomainFile.error).toBe(dupDomainSheet.error);
+    expect(dupDomainSheet.error).toContain('"Domain"');
+    expect(dupDomainSheet.error).toContain('columns 2 and 3');
+
+    const multi = 'Account ID,Domain,Account ID,Domain\nA01,example.com,P99,other.com\n';
+    const multiSheet = parseCsvText(multi, 'multi.csv');
+    expect(multiSheet.error).toContain('"Account ID" (columns 1 and 3)');
+    expect(multiSheet.error).toContain('"Domain" (columns 2 and 4)');
+
+    const conflicts = findDuplicateCsvHeaders(['A', 'B', 'A', 'A']);
+    expect(conflicts).toEqual([{ name: 'A', columns: [1, 3, 4] }]);
+    expect(formatDuplicateHeaderError(conflicts)).toContain('columns 1, 3, and 4');
+  });
+
+  it('accepts renamed Parent ID header and preserves A01/P99 in export without overwriting', async () => {
+    const csv = 'Account ID,Domain,Parent ID\nA01,example.com,P99\n';
+    const textSheet = parseCsvText(csv, 'fixed.csv');
+    const fileSheet = await parseUploadedFile(new File([csv], 'fixed.csv', { type: 'text/csv' }));
+
+    for (const sheet of [textSheet, fileSheet]) {
+      expect(sheet.error).toBeNull();
+      expect(sheet.headers).toEqual(['Account ID', 'Domain', 'Parent ID']);
+      expect(sheet.rows[0].extraColumns['Account ID']).toBe('A01');
+      expect(sheet.rows[0].extraColumns['Parent ID']).toBe('P99');
+
+      const exported = buildExportCsv(sheet, new Map(), { includeBom: false });
+      const lines = exported.split('\r\n');
+      expect(lines[0]).toContain('Account ID,Parent ID');
+      expect(lines[1]).toContain(',A01,P99,');
+    }
+  });
+
+  it('allows legitimate shared domains, quoted commas, and custom columns in original row order', async () => {
+    const csv = [
+      'Account ID,Domain,Company Name,Region',
+      'A01,stripe.com,"Acme, Inc.",West',
+      'A02,stripe.com,"Acme EMEA, Ltd.",East',
+      'B07,linear.app,"Linear, Orbit",North',
+    ].join('\n');
+    const sheet = await parseUploadedFile(new File([csv], 'crm-shared.csv', { type: 'text/csv' }));
+
+    expect(sheet.error).toBeNull();
+    expect(sheet.totalRows).toBe(3);
+    expect(sheet.uniqueHosts).toEqual(['stripe.com', 'linear.app']);
+    expect(sheet.duplicateRows).toBe(1);
+    expect(sheet.rows.map((r) => r.extraColumns['Account ID'])).toEqual(['A01', 'A02', 'B07']);
+    expect(sheet.rows[0].extraColumns['Company Name']).toBe('Acme, Inc.');
+    expect(sheet.rows[1].extraColumns['Company Name']).toBe('Acme EMEA, Ltd.');
+
+    const exported = buildExportCsv(sheet, new Map(), { includeBom: false });
+    const lines = exported.split('\r\n');
+    expect(lines).toHaveLength(4);
+    expect(lines[1]).toContain('A01,"Acme, Inc.",West');
+    expect(lines[2]).toContain('A02,"Acme EMEA, Ltd.",East');
+    expect(lines[3]).toContain('B07,"Linear, Orbit",North');
   });
 });

@@ -1,9 +1,6 @@
 import { canonicalUrl, ogImageUrl, PAGE_TITLES, PAGE_DESCRIPTIONS, type CanonicalPath } from './pageMeta';
 import { syncPageSchema } from './pageSchema';
 import { isStaticDocumentPath, normalizeRoutePath } from './normalizeRoutePath';
-import { CsvStudioPage } from './pages/CsvStudioPage';
-import { PricingPage } from './pages/PricingPage';
-import { CsvBatchPlannerPage } from './components/CsvBatchPlannerPage';
 import {readPlan, refreshBilling, useBilling} from './billing';
 import {FREE_ROWS, PACK_ROWS, shouldSettle, settleCredit} from './credits';
 import {
@@ -24,10 +21,7 @@ import { LanguageMenu, LocaleHint } from './i18n/Language';
 import { InputDock } from './components/InputDock';
 import { SignalTopologyCanvas } from './components/SignalTopologyCanvas';
 import { PacketWaterfall } from './components/PacketWaterfall';
-import {
-  IntelligenceWorkbench,
-  type ActiveSnapshotDiffState,
-} from './components/IntelligenceWorkbench';
+import type { ActiveSnapshotDiffState } from './components/IntelligenceWorkbench';
 import { ToolDirectory } from './components/ToolDirectory';
 import { Footer } from './components/Footer';
 import { EmailReportCard } from './components/EmailReportCard';
@@ -101,7 +95,21 @@ import type {
   WatchlistState,
 } from './engine/types';
 
+const IntelligenceWorkbench = lazy(() =>
+  import('./components/IntelligenceWorkbench').then((m) => ({
+    default: m.IntelligenceWorkbench,
+  }))
+);
 const DnsDecoderPage = lazy(() => import('./pages/DnsDecoderPage'));
+const CsvStudioPage = lazy(() =>
+  import('./pages/CsvStudioPage').then((m) => ({ default: m.CsvStudioPage }))
+);
+const PricingPage = lazy(() =>
+  import('./pages/PricingPage').then((m) => ({ default: m.PricingPage }))
+);
+const CsvBatchPlannerPage = lazy(() =>
+  import('./components/CsvBatchPlannerPage').then((m) => ({ default: m.CsvBatchPlannerPage }))
+);
 const BuiltWithPage = lazy(() => import('./pages/BuiltWithPage'));
 const CompareArenaPage = lazy(() =>
   import('./pages/CompareArenaPage').then((m) => ({ default: m.CompareArenaPage }))
@@ -1164,14 +1172,10 @@ export default function App() {
       const uploadToken = demoGateRef.current.next();
       setLoadingIndustryDemoId(null);
       setIndustryDemoError(null);
-      setError(null);
-      setNotice(null);
       const parsed = await parseUploadedFile(file);
       if (!demoGateRef.current.isCurrent(uploadToken)) return;
       if (parsed.error) {
         setError(parsed.error);
-        setSheet(null);
-        setCsvRawText(null);
         return;
       }
 
@@ -1182,8 +1186,6 @@ export default function App() {
         const bytes = new Uint8Array(buf);
         if (hasBinaryOrPdfSignature(bytes)) {
           setError(UNSUPPORTED_FILE_ERROR);
-          setSheet(null);
-          setCsvRawText(null);
           return;
         }
         decodedText = new TextDecoder('utf-8', { fatal: false }).decode(bytes);
@@ -1192,6 +1194,7 @@ export default function App() {
         decodedText = null;
       }
 
+      setError(null);
       markCustomBatchWork();
       setCsvRawText(decodedText);
       setSheet(parsed);
@@ -1228,22 +1231,28 @@ export default function App() {
     (column: string) => {
       invalidatePendingBatchRequests();
       markCustomBatchWork();
-      setSelectedColumn(column);
-      setActiveIndustryDemoId(null);
       if (csvRawText && sheet) {
         const reparsed = parseCsvText(csvRawText, sheet.sourceName, column);
-        if (!reparsed.error) {
-          setSheet(reparsed);
-          setDomainsText(reparsed.uniqueHosts.join('\n'));
-          setResults({});
-          setTraces([]);
-          setSnapshotKind(null);
-          setDeferredHosts(reparsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
-          setNotice(
-            `Mapped domain column to "${column}" (${reparsed.uniqueHosts.length} unique host${reparsed.uniqueHosts.length === 1 ? '' : 's'}).`
-          );
+        if (reparsed.error) {
+          setError(reparsed.error);
+          return;
         }
+        setError(null);
+        setSelectedColumn(column);
+        setActiveIndustryDemoId(null);
+        setSheet(reparsed);
+        setDomainsText(reparsed.uniqueHosts.join('\n'));
+        setResults({});
+        setTraces([]);
+        setSnapshotKind(null);
+        setDeferredHosts(reparsed.uniqueHosts.slice(FREE_BATCH_LIMIT));
+        setNotice(
+          `Mapped domain column to "${column}" (${reparsed.uniqueHosts.length} unique host${reparsed.uniqueHosts.length === 1 ? '' : 's'}).`
+        );
+        return;
       }
+      setSelectedColumn(column);
+      setActiveIndustryDemoId(null);
     },
     [csvRawText, invalidatePendingBatchRequests, markCustomBatchWork, sheet]
   );
@@ -1817,6 +1826,7 @@ export default function App() {
 
             {/* Act II — Continuous RevOps Workbench & Docked Forensic Inspector */}
             <section id="workbench" aria-label="RevOps Intelligence Workbench">
+              <Suspense fallback={<div className="wb-root" style={{ minHeight: '640px' }} aria-busy="true" />}>
               <IntelligenceWorkbench
                 key={sampleVersion}
                 isSample={isSample}
@@ -1860,6 +1870,7 @@ export default function App() {
                 shareUrlCopied={shareUrlCopied}
                 deepSubdomains={deepSubdomains}
               />
+              </Suspense>
             </section>
 
             {/* First-party CSV Summary Email Capture */}
@@ -1888,7 +1899,7 @@ export default function App() {
           </Suspense>
         )}
         {route.path === '/csv-tech-stack-checker/' && (
-          <Suspense fallback={<RouteFallback />}>
+          <Suspense fallback={<div className="bts-container bts-section" style={{ minHeight: '100dvh' }} aria-busy="true" />}>
             <CsvStudioPage
               sampleVersion={sampleVersion}
               isSample={isSample}
@@ -1966,7 +1977,9 @@ export default function App() {
         )}
 
         {route.path === '/csv-batch-capacity-planner/' && (
-          <CsvBatchPlannerPage onNavigate={navigate} />
+          <Suspense fallback={<div className="bts-container bts-section" style={{ minHeight: '100dvh' }} aria-busy="true" />}>
+            <CsvBatchPlannerPage onNavigate={navigate} />
+          </Suspense>
         )}
 
         {compareFocusTab && (
@@ -1981,7 +1994,7 @@ export default function App() {
         )}
 
         {route.path === '/pricing/' && (
-          <Suspense fallback={<RouteFallback />}>
+          <Suspense fallback={<div className="bts-container bts-section" style={{ minHeight: '100dvh' }} aria-busy="true" />}>
             <PricingPage
               onNavigate={navigate}
               onLoadSampleCsv={handleLoadCrmSampleLive}
