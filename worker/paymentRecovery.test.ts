@@ -205,7 +205,9 @@ describe('payment recovery hardening (HLO-1564)', () => {
         .run(h.scope, 'order.completed', 'ev_cap_1', ref, 'pay_cap_1', Date.now(), Date.now() + 500000);
       const intent = h.sql.prepare('SELECT owner FROM waffo_intents WHERE ref=?').get(ref) as { owner: string };
 
-      for (let i = 0; i < 8; i++) {
+      const now = Date.now();
+      for (let i = 0; i < 7; i++) {
+        const ts = now - 180_000 - i * 1000;
         h.sql
           .prepare('INSERT INTO purchase_recovery VALUES(?,?,?,?,?,?,?,?)')
           .run(
@@ -215,17 +217,22 @@ describe('payment recovery hardening (HLO-1564)', () => {
             `ord${i}@example.com`,
             null,
             null,
-            0,
-            Date.now() - 120_000 - i * 1000,
+            ts,
+            ts,
           );
       }
+      // Brand-new pending order (sent_at=0) should be retained over older sent rows
+      h.sql
+        .prepare('INSERT INTO purchase_recovery VALUES(?,?,?,?,?,?,?,?)')
+        .run('order-ref-newest-pending', h.scope, intent.owner, 'pending@example.com', null, null, 0, now - 90_000);
 
       const res = await h.request('recovery', guestCookie, { email: 'cap@example.com' });
       expect(res.status).toBe(200);
-      const total = (
-        h.sql.prepare('SELECT COUNT(*) AS n FROM purchase_recovery WHERE scope=? AND owner=?').get(h.scope, intent.owner) as { n: number }
-      ).n;
-      expect(total).toBeLessThanOrEqual(5);
+      const rows = h.sql
+        .prepare('SELECT ref FROM purchase_recovery WHERE scope=? AND owner=?')
+        .all(h.scope, intent.owner) as Array<{ ref: string }>;
+      expect(rows).toHaveLength(5);
+      expect(rows.map((r) => r.ref)).toContain('order-ref-newest-pending');
     } finally {
       h.cleanup();
     }
