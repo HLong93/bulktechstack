@@ -34,6 +34,9 @@ export function createFunnel() {
     sample: () => send({ v: 1, event: 'sample_demo_click', surface: 'tool' }),
     sample120: () => send({ v: 1, event: 'sample_120_loaded', surface: 'tool' }),
     deliverablePreview: () => send({ v: 1, event: 'deliverable_preview_opened', surface: 'workbench' }),
+    watchlistPinned: () => send({ v: 1, event: 'watchlist_pinned_post_scan', surface: 'workbench' }),
+    watchlistIcsDownloaded: (surface: 'workbench' | 'watchlist') =>
+      send({ v: 1, event: 'watchlist_ics_downloaded', surface }),
     pricing: (surface: 'page' | 'limit' = 'page') =>
       send({ v: 1, event: 'paywall_cta_click', surface, cta_kind: 'nav_pricing_click' }),
     buy: () => send({ v: 1, event: 'paywall_cta_click', surface: 'page', cta_kind: 'buy_cta_click' }),

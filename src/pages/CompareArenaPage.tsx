@@ -33,6 +33,7 @@ type IncumbentId =
   | 'builtwith-pro'
   | 'wappalyzer-pro'
   | 'wappalyzer-business'
+  | 'whatruns-enterprise'
   | 'runsonwhat-starter'
   | 'technologychecker-pro';
 
@@ -51,8 +52,9 @@ interface CompareRow {
   bulktechstack: string;
   builtwith: string;
   wappalyzer: string;
-  technologychecker: string;
+  whatruns: string;
   runsonwhat: string;
+  technologychecker: string;
 }
 
 const HERO_BY_TAB: Record<CompareFocusTab, HeroCopy> = {
@@ -145,6 +147,16 @@ const INCUMBENT_PLANS: readonly IncumbentPlan[] = [
     limitNote: 'Wappalyzer Business includes up to 5 seats and 20K bulk lookups/month.',
   },
   {
+    id: 'whatruns-enterprise',
+    label: 'WhatRuns Enterprise ($999/mo)',
+    meta: 'Bulk/enterprise leads · $11,988/yr list (free plugin has no bulk CSV)',
+    monthlyUsd: 999,
+    annualUsd: 999 * 12,
+    includedSeats: 1,
+    limitNote:
+      'WhatRuns offers a free single-tab Chrome extension with no bulk CSV or DNS/MX/DMARC checks; enterprise bulk access is listed up to $999/mo.',
+  },
+  {
     id: 'runsonwhat-starter',
     label: 'RunsOnWhat Starter ($199/mo)',
     meta: '3 tools · reverse lists · $2,388/yr list',
@@ -170,64 +182,72 @@ const COMPARE_ROWS: readonly CompareRow[] = [
     bulktechstack: 'Live browser DoH (dns.google + cloudflare-dns.com) with 750 ms failover',
     builtwith: 'Server-side periodic web crawl cache',
     wappalyzer: 'Server crawl index + live tab extension',
-    technologychecker: 'Server crawl index + third-party feeds',
+    whatruns: 'Free Chrome extension inspects active browser tab DOM; no live bulk DoH',
     runsonwhat: 'Scheduled server DNS & web crawler',
+    technologychecker: 'Server crawl index + third-party feeds',
   },
   {
     criterion: 'DNS / AI / CAA / Subdomain Evidence',
     bulktechstack: `${TOTAL_VENDOR_COUNT} MIT-clean rules across MX, TXT, NS, CNAME, CAA, _dmarc + opt-in SUB`,
     builtwith: 'Frontend scripts & HTTP headers primary; raw DNS receipts not exposed',
     wappalyzer: 'Frontend JS/DOM & headers; misses most DNS-only AI/IAM tools',
-    technologychecker: 'Broad crawled signatures; no raw DNS packet receipts pre-signup',
+    whatruns: 'Browser-tab frontend scripts & widgets only; zero DNS, MX, SPF, or DMARC',
     runsonwhat: 'DNS + subdomain + script receipts focused on reverse tool lists',
+    technologychecker: 'Broad crawled signatures; no raw DNS packet receipts pre-signup',
   },
   {
     criterion: 'RFC 7208 SPF 10-Lookup Audit',
     bulktechstack: 'Built-in 10-lookup gauge, duplicate v=spf1 & +all PermError diagnostics',
     builtwith: 'Not included',
     wappalyzer: 'Not included',
-    technologychecker: 'Not included',
+    whatruns: 'Not included',
     runsonwhat: 'Basic SPF vendor matching only',
+    technologychecker: 'Not included',
   },
   {
     criterion: 'Lossless CRM CSV Rejoin',
     bulktechstack: 'Preserves 100% of custom columns, Account IDs & duplicate rows (1× DoH)',
     builtwith: 'Exports separate crawler CSV; manual VLOOKUP required',
     wappalyzer: 'Bulk lookup CSV; requires paid Pro/Business credits',
-    technologychecker: 'Bulk CSV on paid plans; consumes 1 credit per domain',
+    whatruns: 'No bulk CSV upload in free extension; paid tiers lack lossless CRM ID rejoin',
     runsonwhat: 'Reverse tool-to-company CSV only; no bring-your-own-CSV rejoin',
+    technologychecker: 'Bulk CSV on paid plans; consumes 1 credit per domain',
   },
   {
     criterion: 'Zero-Server Privacy Boundary',
     bulktechstack: 'CSV stays in browser memory; public DoH queries reach dns.google / cloudflare-dns.com',
     builtwith: 'Uploads & lists stored on vendor servers',
     wappalyzer: 'Hosted lookups/CRM processed by Wappalyzer; extension detects locally (optional sharing)',
-    technologychecker: 'Uploads & lists stored on vendor servers',
+    whatruns: 'Extension inspects current tab locally; paid lead exports hosted on vendor servers',
     runsonwhat: 'Account lists stored on vendor servers',
+    technologychecker: 'Uploads & lists stored on vendor servers',
   },
   {
     criterion: 'Anti-Flake Watchlist',
     bulktechstack: 'Browser-local Watchlist (up to 50 hosts) with 2-consecutive-valid-absence guard',
     builtwith: 'Usage alerts on paid tiers',
     wappalyzer: 'Ongoing monitoring & CRM updates on Pro ($2,400/yr annual)',
-    technologychecker: 'Subscriber & churn alerts on Pro/Scale ($89–$249/mo)',
+    whatruns: 'Single-site Follow alerts in browser extension; no bulk drift CSV export',
     runsonwhat: 'Weekly start/stop emails with 2-check verification',
+    technologychecker: 'Subscriber & churn alerts on Pro/Scale ($89–$249/mo)',
   },
   {
     criterion: 'Clay / Claude AI Bridge',
     bulktechstack: '1-click Clay JSON, Clay CSV & zero-hallucination Claude/ChatGPT prompts',
     builtwith: 'API / MCP SDK on paid tiers',
     wappalyzer: 'Native Clay, Claude & ChatGPT integrations on paid plans',
-    technologychecker: 'API & webhook integrations on paid plans',
+    whatruns: 'Basic technology tags only; no sales brief or Clay/LLM export',
     runsonwhat: 'CSV exports & separate paid API ($99–$699/mo)',
+    technologychecker: 'API & webhook integrations on paid plans',
   },
   {
     criterion: 'Published Pricing (Dec 2026)',
     bulktechstack: 'Free up to 10 unique domains/batch · CSV Pack $29 once (5 × 250 unique domains, no monthly fee)',
     builtwith: 'Basic $295/mo · Pro $495/mo · Team $995/mo',
     wappalyzer: 'Free single-site · Pro $2,400/yr ($200/mo annual) · Business $450/mo',
-    technologychecker: 'Free 100/mo · Pro $89/mo · Scale $249/mo',
+    whatruns: 'Free single-tab Chrome extension · Paid lead tiers up to Enterprise ($999/mo)',
     runsonwhat: 'Starter $199/mo · Pro $299/mo · API $99–$699/mo',
+    technologychecker: 'Free 100/mo · Pro $89/mo · Scale $249/mo',
   },
 ];
 
@@ -246,7 +266,7 @@ const WHEN_TO_CHOOSE_THEM: ReadonlyArray<{ title: string; body: string }> = [
   },
   {
     title: 'Client-side DOM scripts and browser-tab widgets',
-    body: 'Choose Wappalyzer Chrome extension or HTML crawlers when you specifically need frontend CSS frameworks, analytics pixels, or tag managers that leave zero DNS records.',
+    body: 'Choose Wappalyzer or WhatRuns Chrome extensions or HTML crawlers when you specifically need frontend CSS frameworks, analytics pixels, or tag managers that leave zero DNS records.',
   },
 ];
 
@@ -443,6 +463,15 @@ export function CompareArenaPage({
               >
                 Open CSV Studio
               </a>
+              {focusTab === 'wappalyzer' && (
+                <a
+                  href="/csv-tech-stack-checker/?demo=agency-120"
+                  onClick={(e) => go(e, '/csv-tech-stack-checker/?demo=agency-120')}
+                  className="bts-btn bts-btn-secondary"
+                >
+                  Launch 120-account sample
+                </a>
+              )}
             </div>
           </div>
 
@@ -540,7 +569,7 @@ export function CompareArenaPage({
         </div>
       </section>
 
-      {/* 5-Way Factual Comparison Ledger (Desktop Table + Mobile Cards <= 768px) */}
+      {/* 6-Way Factual Comparison Ledger (Desktop/Tablet Table + Mobile Cards <= 768px) */}
       <section className="bts-section bts-section-rule">
         <div className="bts-container-wide">
           <div
@@ -555,7 +584,7 @@ export function CompareArenaPage({
           >
             <div>
               <h2 className="bts-display" style={{ margin: 0, fontSize: '1.5rem' }}>
-                Five-way factual comparison ledger
+                Six-way factual comparison ledger
               </h2>
               <p style={{ margin: '6px 0 0', fontSize: '0.875rem', color: 'var(--bts-ink-muted)' }}>
                 Published public list pricing as of Dec 2026. All {TOTAL_CHECK_COUNT} BulkTechStack
@@ -565,16 +594,21 @@ export function CompareArenaPage({
             <span className="bts-badge bts-mono">Published public list pricing as of Dec 2026</span>
           </div>
 
+          <span className="cmp-scroll-hint bts-mono">
+            Swipe table horizontally to compare all 6 tools →
+          </span>
+
           <div className="cmp-matrix-wrap">
-            <table className="cmp-matrix" aria-label="Five-way technographic tool comparison">
+            <table className="cmp-matrix" aria-label="Six-way technographic tool comparison">
               <thead>
                 <tr>
-                  <th style={{ minWidth: '185px' }}>Dimension</th>
+                  <th style={{ minWidth: '175px' }}>Dimension</th>
                   <th className="is-bts">BulkTechStack</th>
                   <th>BuiltWith ($295–$995/mo)</th>
                   <th>Wappalyzer ($2,400/yr Pro)</th>
-                  <th>TechnologyChecker.io ($89–$249/mo)</th>
+                  <th>WhatRuns (Free plugin · up to $999/mo)</th>
                   <th>RunsOnWhat ($199–$299/mo)</th>
+                  <th>TechnologyChecker.io ($89–$249/mo)</th>
                 </tr>
               </thead>
               <tbody>
@@ -584,8 +618,9 @@ export function CompareArenaPage({
                     <td className="is-bts">{row.bulktechstack}</td>
                     <td>{row.builtwith}</td>
                     <td>{row.wappalyzer}</td>
-                    <td>{row.technologychecker}</td>
+                    <td>{row.whatruns}</td>
                     <td>{row.runsonwhat}</td>
+                    <td>{row.technologychecker}</td>
                   </tr>
                 ))}
               </tbody>
@@ -593,7 +628,7 @@ export function CompareArenaPage({
           </div>
 
           {/* Auto-swapped mobile comparison cards on <= 768px */}
-          <div className="cmp-cards" aria-label="Five-way comparison cards">
+          <div className="cmp-cards" aria-label="Six-way comparison cards">
             {COMPARE_ROWS.map((row) => (
               <article key={`card-${row.criterion}`} className="cmp-card">
                 <h3 className="bts-display" style={{ margin: 0, fontSize: '1rem' }}>
@@ -623,17 +658,27 @@ export function CompareArenaPage({
                     <span style={{ color: 'var(--bts-ink-secondary)' }}>{row.wappalyzer}</span>
                   </div>
                   <div>
-                    <strong className="bts-mono" style={{ fontSize: '0.7rem' }}>TechnologyChecker.io: </strong>
-                    <span style={{ color: 'var(--bts-ink-secondary)' }}>{row.technologychecker}</span>
+                    <strong className="bts-mono" style={{ fontSize: '0.7rem' }}>WhatRuns: </strong>
+                    <span style={{ color: 'var(--bts-ink-secondary)' }}>{row.whatruns}</span>
                   </div>
                   <div>
                     <strong className="bts-mono" style={{ fontSize: '0.7rem' }}>RunsOnWhat: </strong>
                     <span style={{ color: 'var(--bts-ink-secondary)' }}>{row.runsonwhat}</span>
                   </div>
+                  <div>
+                    <strong className="bts-mono" style={{ fontSize: '0.7rem' }}>TechnologyChecker.io: </strong>
+                    <span style={{ color: 'var(--bts-ink-secondary)' }}>{row.technologychecker}</span>
+                  </div>
                 </div>
               </article>
             ))}
           </div>
+
+          <p className="cmp-trademark-note">
+            BuiltWith, Wappalyzer, WhatRuns, RunsOnWhat, and TechnologyChecker are trademarks of
+            their respective owners. BulkTechStack is independent and not affiliated with or
+            endorsed by them. Pricing reflects public list ranges verified as of Dec 2026.
+          </p>
         </div>
       </section>
 
@@ -798,12 +843,13 @@ export function CompareArenaPage({
 
             <p className="roi-footnote">
               Published public list pricing as of Dec 2026 (BuiltWith Basic $295/mo, Pro $495/mo;
-              Wappalyzer Pro $2,400/yr ($200/mo billed annually), Business $450/mo; RunsOnWhat Starter $199/mo;
-              TechnologyChecker.io Pro $89/mo; BulkTechStack Free up to 10 unique domains/batch,
-              CSV Pack $29 once for 5 × 250 unique domains with no monthly fee; planned Pro $49/mo
-              or $490/yr, Agency $99/mo or $990/yr). BulkTechStack Free and the $29 CSV Pack are
-              live today; Pro and Agency subscriptions are planned and not yet available for
-              checkout.
+              Wappalyzer Pro $2,400/yr ($200/mo billed annually), Business $450/mo; WhatRuns
+              Enterprise up to $999/mo (free single-tab Chrome extension has no bulk CSV);
+              RunsOnWhat Starter $199/mo; TechnologyChecker.io Pro $89/mo; BulkTechStack Free up
+              to 10 unique domains/batch, CSV Pack $29 once for 5 × 250 unique domains with no
+              monthly fee; planned Pro $49/mo or $490/yr, Agency $99/mo or $990/yr). BulkTechStack
+              Free and the $29 CSV Pack are live today; Pro and Agency subscriptions are planned
+              and not yet available for checkout.
             </p>
           </div>
         </div>

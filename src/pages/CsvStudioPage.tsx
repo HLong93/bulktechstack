@@ -9,6 +9,7 @@ import { EmailReportCard } from '../components/EmailReportCard';
 import { AiProspectBriefPanel } from '../components/AiProspectBriefPanel';
 import { useBilling } from '../billing';
 import { isRevopsSample120Sheet } from '../engine/revopsSample120';
+import type { BatchPinWatchlistResult } from '../engine/watchlistStore';
 import { getDetectedVendors } from '../engine/domainSignals';
 import { TOTAL_CHECK_COUNT } from '../engine/vendorCatalog';
 import type {
@@ -53,6 +54,8 @@ export interface CsvStudioPageProps {
   onSample: () => void;
   sampleVersion: number;
   onViewPack: () => void;
+  onViewPackFromBridge?: () => void;
+  onNavigate?: (path: string) => void;
   onStopScan: () => void;
   onQuickProbe: (domain: string) => void;
   onOpenCommandPalette: () => void;
@@ -92,6 +95,7 @@ export interface CsvStudioPageProps {
   onActivePlaybookChange?: (playbook: IcpPlaybook | null) => void;
   watchlistState?: WatchlistState;
   onToggleWatchHost?: (host: string) => void;
+  onPinHostsBatch?: (hosts: string[]) => BatchPinWatchlistResult;
   onRemoveWatchedHost?: (host: string) => void;
   onResweepWatchlist?: (hosts: string[]) => void;
   onAcknowledgeDrift?: (eventId?: string) => void;
@@ -192,6 +196,8 @@ export function CsvStudioPage({
   onRunScan,
   onSample,
   onViewPack,
+  onViewPackFromBridge,
+  onNavigate,
   onStopScan,
   onQuickProbe,
   onOpenCommandPalette,
@@ -231,6 +237,7 @@ export function CsvStudioPage({
   onActivePlaybookChange,
   watchlistState,
   onToggleWatchHost,
+  onPinHostsBatch,
   onRemoveWatchedHost,
   onResweepWatchlist,
   onAcknowledgeDrift,
@@ -619,6 +626,9 @@ export function CsvStudioPage({
           onOpenBrief={onOpenBrief}
           onExportCsv={onExportCsv}
           onViewPack={onViewPack}
+          onViewPackFromBridge={onViewPackFromBridge}
+          onPreviewSample120={onLoadSample120}
+          onNavigate={onNavigate}
           onRetryFailed={onRetryFailed}
           onScanNextSlice={onScanNextSlice}
           onLiveRescan={onLiveRescan}
@@ -635,6 +645,7 @@ export function CsvStudioPage({
           onActivePlaybookChange={onActivePlaybookChange}
           watchlistState={watchlistState}
           onToggleWatchHost={onToggleWatchHost}
+          onPinHostsBatch={onPinHostsBatch}
           onRemoveWatchedHost={onRemoveWatchedHost}
           onResweepWatchlist={onResweepWatchlist}
           onAcknowledgeDrift={onAcknowledgeDrift}

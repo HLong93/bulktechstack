@@ -1,5 +1,6 @@
-import { useCallback, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import {
+  CalendarPlus,
   Check,
   CheckCheck,
   Download,
@@ -8,6 +9,11 @@ import {
   Star,
   Trash2,
 } from 'lucide-react';
+import { useOffer } from '../../analytics/funnel';
+import { useBilling } from '../../billing';
+import { FREE_ROWS } from '../../credits';
+import { canShowPackUpgrade } from '../../engine/packCopy';
+import { downloadWatchlistResweepIcs } from '../../engine/watchlistCalendar';
 import type {
   BatchRow,
   DnsRecordType,
@@ -35,6 +41,9 @@ export interface WatchlistViewProps {
   onRemoveHost: (host: string) => void;
   onResweepWatchlist?: (hosts: string[]) => void;
   onAcknowledgeDrift: (eventId?: string) => void;
+  onViewPack?: () => void;
+  onPreviewSample120?: () => void;
+  onNavigate?: (path: string) => void;
 }
 
 function driftEventMeta(kind: WatchlistDriftKind): {
@@ -81,11 +90,27 @@ export function WatchlistView({
   onRemoveHost,
   onResweepWatchlist,
   onAcknowledgeDrift,
+  onViewPack,
+  onPreviewSample120,
+  onNavigate,
 }: WatchlistViewProps) {
+  const billing = useBilling();
   const [exportedFlag, setExportedFlag] = useState(false);
+  const [icsDownloaded, setIcsDownloaded] = useState(false);
   const timerRef = useRef<number | null>(null);
+  const icsTimerRef = useRef<number | null>(null);
 
   const { entries, events } = watchlistState;
+  const showResweepBridge = entries.length > FREE_ROWS && canShowPackUpgrade(billing);
+  const resweepOffer = useOffer('watchlist_resweep', showResweepBridge);
+  const freeRounds = Math.ceil(entries.length / FREE_ROWS);
+
+  useEffect(() => {
+    return () => {
+      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
+      if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+    };
+  }, []);
 
   const unacknowledgedCount = useMemo(
     () => events.filter((e) => !e.acknowledged).length,
@@ -123,7 +148,55 @@ export function WatchlistView({
     timerRef.current = window.setTimeout(() => setExportedFlag(false), 1800);
   }, [watchlistState]);
 
+  const handleDownloadIcs = useCallback(() => {
+    if (entries.length === 0) return;
+    const ok = downloadWatchlistResweepIcs(entries.length);
+    if (!ok) return;
+    resweepOffer.funnel.watchlistIcsDownloaded('watchlist');
+    setIcsDownloaded(true);
+    if (icsTimerRef.current !== null) window.clearTimeout(icsTimerRef.current);
+    icsTimerRef.current = window.setTimeout(() => setIcsDownloaded(false), 2400);
+  }, [entries.length, resweepOffer.funnel]);
+
+  const handleOpenPricing = useCallback(() => {
+    resweepOffer.funnel.bridgeCta('watchlist_resweep', 'buy_cta_click');
+    if (onViewPack) {
+      onViewPack();
+    } else if (onNavigate) {
+      onNavigate('/pricing/#csv-pack');
+    } else if (typeof window !== 'undefined') {
+      window.location.assign('/pricing/#csv-pack');
+    }
+  }, [onNavigate, onViewPack, resweepOffer.funnel]);
+
   const watchedHosts = useMemo(() => entries.map((e) => e.host), [entries]);
+
+  const handleFreeResweepTen = useCallback(() => {
+    resweepOffer.funnel.bridgeCta('watchlist_resweep', 'free_continue');
+    onResweepWatchlist?.(watchedHosts.slice(0, FREE_ROWS));
+  }, [onResweepWatchlist, resweepOffer.funnel, watchedHosts]);
+
+  const handleSampleLinkClick = useCallback(
+    (event: React.MouseEvent<HTMLAnchorElement>) => {
+      if (
+        event.metaKey ||
+        event.ctrlKey ||
+        event.shiftKey ||
+        event.altKey ||
+        event.button !== 0
+      ) {
+        return;
+      }
+      if (onPreviewSample120) {
+        event.preventDefault();
+        onPreviewSample120();
+      } else if (onNavigate) {
+        event.preventDefault();
+        onNavigate('/csv-tech-stack-checker/?demo=agency-120');
+      }
+    },
+    [onNavigate, onPreviewSample120]
+  );
 
   return (
     <div className="wb-watchlist-panel">
@@ -180,6 +253,25 @@ export function WatchlistView({
           )}
           <button
             type="button"
+            className={`bts-btn bts-btn-secondary bts-btn-sm${icsDownloaded ? ' is-copied' : ''}`}
+            data-testid="watchlist-ics-btn"
+            disabled={entries.length === 0}
+            onClick={handleDownloadIcs}
+          >
+            {icsDownloaded ? (
+              <>
+                <Check size={13} aria-hidden="true" />
+                Reminder .ics downloaded
+              </>
+            ) : (
+              <>
+                <CalendarPlus size={13} aria-hidden="true" />
+                30-Day Reminder (.ics)
+              </>
+            )}
+          </button>
+          <button
+            type="button"
             className={`bts-btn bts-btn-secondary bts-btn-sm${exportedFlag ? ' is-copied' : ''}`}
             disabled={entries.length === 0 && events.length === 0}
             onClick={handleExportJson}
@@ -223,6 +315,61 @@ export function WatchlistView({
           Browser-local storage · Zero server sync
         </span>
       </div>
+
+      {/* >10 Watched Accounts $29 Re-Sweep Bridge (gated strictly by canShowPackUpgrade) */}
+      {showResweepBridge && (
+        <aside
+          ref={resweepOffer.offer}
+          className="wb-resweep-bridge"
+          data-testid="watchlist-resweep-bridge"
+          aria-label="Scale Watchlist re-sweep with CSV Pack"
+        >
+          <span className="wb-resweep-bridge-kicker">
+            SCALE RE-SWEEP · <span className="bts-num">{entries.length}</span> WATCHED ACCOUNTS
+          </span>
+          <p className="wb-resweep-bridge-lead">
+            Monitoring <strong className="bts-num">{entries.length}</strong> target accounts for
+            vendor churn or DMARC breaks? Free re-sweeps 10 at a time (
+            <span className="bts-num">{freeRounds}</span> {freeRounds === 1 ? 'round' : 'rounds'}).
+            Re-sweep up to 250 accounts in 1 click with CSV Pack — $29 once (5 batches, never
+            expire).
+          </p>
+          <div className="wb-resweep-bridge-actions">
+            <button
+              ref={resweepOffer.action}
+              type="button"
+              className="bts-btn bts-btn-primary bts-btn-sm"
+              onClick={handleOpenPricing}
+            >
+              Review CSV Pack — $29 once (5 × 250 domains)
+            </button>
+            {onResweepWatchlist && (
+              <button
+                type="button"
+                className="bts-btn bts-btn-secondary bts-btn-sm"
+                disabled={isScanning}
+                onClick={handleFreeResweepTen}
+              >
+                Re-sweep next 10 free
+              </button>
+            )}
+            <a
+              href="/csv-tech-stack-checker/?demo=agency-120"
+              onClick={handleSampleLinkClick}
+              className="bts-btn bts-btn-ghost bts-btn-sm"
+            >
+              Preview 120-row sample
+            </a>
+          </div>
+          <div className="wb-resweep-trust">
+            <span>
+              $29 USD before tax · 5 × 250 unique domains · No subscription · Never expires.
+            </span>
+            <span>After confirmation, open CSV Studio and re-sweep in 1 run.</span>
+            <span>Watchlist &amp; CRM IDs stay in this browser. Zero server storage.</span>
+          </div>
+        </aside>
+      )}
 
       {entries.length === 0 ? (
         <div style={{ padding: '24px' }}>

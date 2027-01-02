@@ -119,6 +119,32 @@ describe('first-party CSV funnel', () => {
     }
     expect(JSON.stringify(rows())).not.toMatch(/SFDC-001|account_id/);
   });
+
+  it('HLO-1271: accepts watchlist pin, local .ics, and watchlist_resweep bridge events while rejecting PII', async () => {
+    const allowedHits = [
+      { v: 1, event: 'watchlist_pinned_post_scan', surface: 'workbench' },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'workbench' },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'watchlist' },
+      { v: 1, event: 'paywall_impression', surface: 'watchlist_resweep' },
+      { v: 1, event: 'paywall_cta_click', surface: 'watchlist_resweep', cta_kind: 'buy_cta_click' },
+      { v: 1, event: 'paywall_cta_click', surface: 'watchlist_resweep', cta_kind: 'free_continue' },
+    ];
+    for (const hit of allowedHits) {
+      expect((await post(hit)).status).toBe(204);
+    }
+
+    const badHits = [
+      { v: 1, event: 'watchlist_pinned_post_scan', surface: 'watchlist' },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'tool' },
+      { v: 1, event: 'watchlist_pinned_post_scan', surface: 'workbench', hosts: ['stripe.com'] },
+      { v: 1, event: 'watchlist_ics_downloaded', surface: 'watchlist', account_id: 'SFDC-009' },
+      { v: 1, event: 'paywall_cta_click', surface: 'watchlist_resweep', cta_kind: 'nav_pricing_click' },
+    ];
+    for (const bad of badHits) {
+      expect((await post(bad)).status).toBe(400);
+    }
+    expect(JSON.stringify(rows())).not.toMatch(/stripe\.com|SFDC-009|account_id/);
+  });
 });
 
 describe('trusted checkout boundary (mock provider, in-memory ledger only)', () => {
