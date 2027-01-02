@@ -14,6 +14,11 @@ if (!rootEl) {
 
 installMeasurement();
 
+const fontsLink = document.getElementById('bts-fonts-css');
+if (fontsLink && fontsLink.getAttribute('media') === 'print') {
+  fontsLink.setAttribute('media', 'all');
+}
+
 const lang = translationAt(window.location.pathname);
 if (lang) {
   const { Landing } = await import('./i18n/Landing');

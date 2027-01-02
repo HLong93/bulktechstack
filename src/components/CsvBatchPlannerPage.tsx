@@ -31,6 +31,7 @@ import {
   MAX_CSV_FILE_BYTES,
   UNSUPPORTED_FILE_ERROR,
   hasBinaryOrPdfSignature,
+  parseCsvText,
   triggerCsvDownload,
 } from '../engine/csvParser';
 import { isStaticDocumentPath } from '../normalizeRoutePath';
@@ -275,6 +276,11 @@ export function CsvBatchPlannerPage({ onNavigate }: CsvBatchPlannerPageProps) {
         return;
       }
       const text = new TextDecoder('utf-8').decode(buffer);
+      const parsed = parseCsvText(text, file.name);
+      if (parsed.error) {
+        setFileError(parsed.error);
+        return;
+      }
       setActiveFixtureId(null);
       setSourceName(file.name);
       setCsvText(text);

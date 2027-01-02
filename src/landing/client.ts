@@ -22,3 +22,8 @@ if (themeButton) {
 
 installMeasurement();
 pageView(location.pathname);
+
+const fontsLink = document.getElementById('bts-fonts-css');
+if (fontsLink && fontsLink.getAttribute('media') === 'print') {
+  fontsLink.setAttribute('media', 'all');
+}
